@@ -1,0 +1,256 @@
+{
+  "ranAt": "2026-11-30T08:48:34Z",
+  "suite": "p12-e2e",
+  "contract": "docs/P12_PLUGINS_CONTRACT.md \u00a76",
+  "hosts": {
+    "ppanel-lab-node-p1": "Ubuntu 24.04.5 LTS aarch64",
+    "ppanel-lab-node-p2": "Debian GNU/Linux 12 (bookworm) aarch64"
+  },
+  "steps": [
+    {
+      "step": "Center up with a catalog signed at run time; p1 agent = hardened ppanel-agent.service (+ firewall drop-in), p2 agent run directly; both online",
+      "ok": true,
+      "retired": 2,
+      "unit": "active | FragmentPath=/etc/systemd/system/ppanel-agent.service | DropInPaths=/etc/systemd/system/ppanel-agent.service.d/firewall.conf"
+    },
+    {
+      "step": "p1 heartbeat carries the P12 facts (adapters / runtimes / databases)",
+      "ok": true,
+      "factsReportedAt": "2026-11-30T08:44:57.589Z"
+    },
+    {
+      "step": "T1 catalog: fail2ban trusted + installable; unsupported entries (nginx) listed but not installable",
+      "ok": true,
+      "fail2ban": true,
+      "nginx": "PLUGIN_UNSUPPORTED"
+    },
+    {
+      "step": "T1 a manifest with a broken signature is untrusted and not installable",
+      "ok": true,
+      "trustError": "SIGNATURE_INVALID"
+    },
+    {
+      "step": "T1 fail2ban plan: preflight ok on p1",
+      "ok": true,
+      "status": "ready",
+      "findings": []
+    },
+    {
+      "step": "T1 fail2ban installed + verified (dpkg ii, service active, ping -> pong, sshd jail)",
+      "ok": true,
+      "op": "succeeded",
+      "result": "installed",
+      "checks": [
+        {
+          "ok": true,
+          "name": "service_active:fail2ban.service",
+          "detail": "active"
+        },
+        {
+          "ok": true,
+          "name": "fail2ban_ping",
+          "detail": "Server replied: pong"
+        },
+        {
+          "ok": true,
+          "name": "sshd_jail",
+          "detail": "`- Jail list:\tsshd"
+        }
+      ]
+    },
+    {
+      "step": "T1 package operations ran in the transient unit ppanel-plugin-<operationId> (privilege separation)",
+      "ok": true,
+      "operationId": "01a22ba1-2f9f-7660-ae6e-bc0906eb3305"
+    },
+    {
+      "step": "T1 fail2ban restart -> restarted, active again",
+      "ok": true,
+      "result": "restarted"
+    },
+    {
+      "step": "T2 Debian 12 node -> UNSUPPORTED_OS, nothing installed",
+      "ok": true,
+      "findings": ["UNSUPPORTED_OS"]
+    },
+    {
+      "step": "T2 a listener already on 5432 -> PostgreSQL PORT_IN_USE (blocked, nothing installed)",
+      "ok": true,
+      "findings": ["PORT_IN_USE"]
+    },
+    {
+      "step": "T2 docker-engine with podman-docker installed -> PACKAGE_CONFLICT (blocked)",
+      "ok": true,
+      "findings": ["PACKAGE_CONFLICT"]
+    },
+    {
+      "step": "T2 forced verify failure (lab hook) -> rolled_back, dpkg state identical, recovery text present",
+      "ok": true,
+      "op": "rolled_back",
+      "state": "rolled_back",
+      "recovery": [
+        "The php-fpm install did not pass: verification failed (failed checks: lab_forced_failure).",
+        "pPanel removed only the packages this operation installed (libbsd0, libedit2, libicu74, libonig5, libsodium23, libxml2, libxslt1.1, php-common, php8.3-cli, php8.3-common, php8.3-curl, php8.3-fpm, php8.3-mbstring, php8.3-opcache, php8.3-readline, php8.3-xml, psmisc, ucf) and restored its configuration files; the package state equals the state before the install.",
+        "Fix the cause shown in the verification checks, then run the install again."
+      ]
+    },
+    {
+      "step": "T3 hostile options -> 422 INVALID_OPTION at the API (no plan)",
+      "ok": true,
+      "results": {
+        "shell in enum": [422, "INVALID_OPTION"],
+        "command substitution": [422, "INVALID_OPTION"],
+        "option flag": [422, "INVALID_OPTION"],
+        "newline": [422, "INVALID_OPTION"],
+        "public bind": [422, "INVALID_OPTION"],
+        "package via option": [422, "INVALID_OPTION"],
+        "port string": [422, "INVALID_OPTION"],
+        "enum outside values": [422, "INVALID_OPTION"]
+      }
+    },
+    {
+      "step": "T3 hostile versionId refused",
+      "ok": true,
+      "status": 422,
+      "code": "INVALID_OPTION"
+    },
+    {
+      "step": "T3 signed manifest with an unknown adapter -> not installable (ADAPTER_MISSING), plan refused",
+      "ok": true,
+      "reason": "ADAPTER_MISSING",
+      "status": 422,
+      "code": "ADAPTER_MISSING"
+    },
+    {
+      "step": "T3 artifact URL off the trust list -> manifest untrusted",
+      "ok": true,
+      "trustError": "MANIFEST_INVALID",
+      "detail": "versions.0.artifacts.amd64.url: artifact url must be https on a trusted host (nodejs.org)"
+    },
+    {
+      "step": "T3 sha256 mismatch on the Node tarball -> UNTRUSTED_SOURCE at the agent, nothing extracted",
+      "ok": true,
+      "op": "failed",
+      "code": "UNTRUSTED_SOURCE",
+      "plan": "ready"
+    },
+    {
+      "step": "T3 nothing executed: canary absent, dpkg.log unchanged",
+      "ok": true,
+      "dpkgLogLines": "3498"
+    },
+    {
+      "step": "RT nodejs-system (archive) + nodejs-app side by side; host node unchanged by the app runtime",
+      "ok": true,
+      "hostNode": "v18.19.1",
+      "appNode": "v22.23.5",
+      "nsys": "succeeded",
+      "napp": "succeeded"
+    },
+    {
+      "step": "RT GET /servers/:id/runtimes lists system + app node",
+      "ok": true,
+      "node": [
+        ["18.19.1", "system", "nodejs-system"],
+        ["22.23.5", "app", "nodejs-app"]
+      ]
+    },
+    {
+      "step": "RT runtime binding recorded (host untouched)",
+      "ok": true,
+      "binding": {
+        "id": "01a22ba2-ca1b-7961-96fb-c347f7c3cae4",
+        "applicationId": "01a22ba2-ca06-7f06-8041-0d9217fe67ce",
+        "applicationName": "p12-app-28290",
+        "serverId": "01a22ba0-f175-7867-b8b8-2484bb5cb51d",
+        "runtime": "node",
+        "version": "22.23.5",
+        "scope": "app",
+        "providedBy": {
+          "installationId": "01a22ba2-96a8-7860-b0a1-3c9657ab1eec",
+          "pluginId": "nodejs-app"
+        },
+        "updatedAt": "2026-11-30T08:46:58.587Z"
+      }
+    },
+    {
+      "step": "RT removing a bound runtime -> 409 RUNTIME_IN_USE; runtime still there",
+      "ok": true,
+      "status": 409,
+      "code": "RUNTIME_IN_USE"
+    },
+    {
+      "step": "T4 PostgreSQL installed (bind localhost); ss: only 127.0.0.1 / [::1] on 5432",
+      "ok": true,
+      "listeners": ["127.0.0.1", "[::1]"],
+      "conf": "# Managed by pPanel (adapter postgresql). Rendered from typed options; manual changes are overwritten.\n# Never bound to 0.0.0.0, :: or a public address (docs/P12_PLUGINS_CONTRACT.md \u00a74).\nlisten_addresses = 'localhost'\nport = 5432"
+    },
+    {
+      "step": "T4 DatabaseInstance recorded (postgresql 16, localhost)",
+      "ok": true,
+      "instance": {
+        "id": "01a22ba3-3110-7996-875e-3e948c8ce8cf",
+        "version": "16",
+        "port": 5432,
+        "bind": "localhost",
+        "listenAddress": "127.0.0.1",
+        "status": "active"
+      }
+    },
+    {
+      "step": "T4 database + role created; role has no SUPERUSER/CREATEDB/CREATEROLE; role owns the database",
+      "ok": true,
+      "op": "succeeded",
+      "role": "shop_app|f|f|f",
+      "error": null
+    },
+    {
+      "step": "T4 password never in an API response or the job record (params redacted; server stores a SCRAM verifier)",
+      "ok": true,
+      "jobParams": "{\"role\": \"shop_app\", \"database\": \"shop\", \"password\": \"[REDACTED]\", \"instanceId\": \"01a22ba3-3110-7996-875e-3e948c8ce8cf\", \"operationId\": \"01a22ba3-34e3-7ca9-8748-e5538540a70d\"}"
+    },
+    {
+      "step": "T4 seeded shop.customers (42 rows) as the owner role",
+      "ok": true
+    },
+    {
+      "step": "T4 prerequisite: Docker Engine on p1 through the plugin flow (high risk -> approved by a second person)",
+      "ok": true,
+      "op": "succeeded"
+    },
+    {
+      "step": "T4 prerequisite: p1 agent restarted with backup.enabled (restic + helper image), capability `backup`",
+      "ok": true,
+      "capabilities": ["backup", "docker", "systemd"]
+    },
+    {
+      "step": "T4 backup policy via POST /managed-databases/:id/backup-policy (postgres, source managed_database)",
+      "ok": true,
+      "target": {
+        "host": "127.0.0.1",
+        "port": 5432,
+        "type": "postgres",
+        "user": "shop_app",
+        "source": "managed_database",
+        "database": "shop",
+        "credentialRefId": "01a22ba3-34e3-7f45-aec4-d2b39baf818b",
+        "managedDatabaseId": "01a22ba3-34e3-7598-9cdd-6cffedc4dc10",
+        "passwordSecretKey": "PPANEL_DB_PASSWORD"
+      }
+    },
+    {
+      "step": "T4 backup run uploaded (managed_database target, pg_dump helper on p1's host network)",
+      "ok": true,
+      "status": "uploaded",
+      "error": null
+    },
+    {
+      "step": "T4 isolated scratch restore verified (scratch DB container, never in place); restored rows match",
+      "ok": true,
+      "status": "passed",
+      "restoredRows": 42,
+      "originalRows": "42",
+      "error": null
+    }
+  ]
+}

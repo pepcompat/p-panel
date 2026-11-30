@@ -12,8 +12,9 @@
 CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW
 AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW
 # ProtectSystem=strict makes /etc read-only: the UFW adapter rewrites /etc/ufw/user.rules + user6.rules
-# (snapshot restore) and ufw takes the xtables lock.
-ReadWritePaths=/etc/ufw
+# (snapshot restore) and ufw takes the xtables lock. "-" = optional: on a host without ufw a missing
+# /etc/ufw would otherwise stop the unit from starting (226/NAMESPACE; found in the P12 lab).
+ReadWritePaths=-/etc/ufw
 ReadWritePaths=-/run/xtables.lock
 # The watchdog is started by the agent as its own transient unit (systemd-run, ppanel-fw-watchdog-<applyId>),
 # outside this unit's cgroup, so KillMode=mixed / a restart or upgrade of the agent never stops it. That needs

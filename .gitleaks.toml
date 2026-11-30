@@ -7,7 +7,12 @@ useDefault = true
 description = "pPanel non-secret identifiers and redaction fixtures"
 # Nginx server-block IDs produced by the agent's discovery scanner (srv_ + 12 hex), e.g. in mock data.
 # P9 web: TanStack query keys (p9k.*) and i18n keys (p9.*) look like `key: …` assignments.
-regexes = ['''^srv_[0-9a-f]{12}$''', '''^p9k?\.[A-Za-z][A-Za-z0-9.]*$''']
+# P12: a bare UUID is a reference (e.g. credentialRefId in evidence), never a secret value itself.
+regexes = [
+  '''^srv_[0-9a-f]{12}$''',
+  '''^p9k?\.[A-Za-z][A-Za-z0-9.]*$''',
+  '''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$''',
+]
 regexTarget = "secret"
 # Redaction test fixtures: these exact files intentionally contain FAKE secrets to prove they get
 # redacted (P5-T03). Keep this list to exact files, never directories.

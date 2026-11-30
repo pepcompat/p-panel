@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "publisher": "ppanel",
+  "dependsOn": [],
+  "conflicts": {
+    "packages": ["postgresql-14", "postgresql-15", "postgresql-17"],
+    "plugins": []
+  },
+  "services": ["postgresql.service", "postgresql@16-main.service"],
+  "ports": [
+    {
+      "port": 5432,
+      "proto": "tcp",
+      "bind": "localhost",
+      "optionKey": "port"
+    }
+  ],
+  "options": [
+    {
+      "key": "bind",
+      "type": "enum",
+      "label": "Listen on",
+      "values": ["localhost", "private"],
+      "default": "localhost"
+    },
+    {
+      "key": "port",
+      "type": "port",
+      "label": "Port",
+      "default": 5432,
+      "min": 1024,
+      "max": 65535
+    }
+  ],
+  "id": "postgresql",
+  "name": "PostgreSQL 16",
+  "summary": "PostgreSQL 16 bound to localhost or the private network only.",
+  "description": "Installs postgresql-16 from the Ubuntu archive. listen_addresses is rendered as localhost (default) or the server's private IPv4; a public bind is never offered. Databases and roles are then managed by pPanel with generated passwords that are never shown.",
+  "category": "databases",
+  "support": "verified",
+  "adapter": "postgresql",
+  "scope": "host",
+  "os": [
+    {
+      "id": "ubuntu",
+      "versions": ["24.04"],
+      "arch": ["amd64", "arm64"]
+    }
+  ],
+  "versions": [
+    {
+      "id": "16",
+      "label": "PostgreSQL 16 (Ubuntu 24.04 archive)",
+      "default": true
+    }
+  ],
+  "risk": "medium",
+  "actions": ["install", "verify", "restart", "uninstall", "update"],
+  "verification": "postgresql@16-main.service is active, `pg_isready` succeeds and `ss` shows PostgreSQL listening only on 127.0.0.1/::1 or the private IPv4 (never 0.0.0.0, :: or a public address).",
+  "rollback": "Stops PostgreSQL and purges only the packages this operation newly installed; a data directory that existed before the operation is never removed."
+}

@@ -14,6 +14,7 @@ import {
   type BackupVerifyLevel,
   backupVerifyResultSchema,
   ERROR_CODES,
+  isManagedPostgresTarget,
   restoreRunResultSchema,
   type ServerSnapshots,
 } from '@ppanel/shared-contracts';
@@ -84,6 +85,7 @@ export function manifestOf(row: { manifest: unknown }): BackupManifestEntry[] {
 
 /** Restore target used by a restore test (isolated: staging dir / new volume / scratch DB). */
 export function isolatedRestoreTarget(t: BackupPolicyTarget): Record<string, unknown> {
+  if (isManagedPostgresTarget(t)) return { ...jobTarget(t), mode: 'scratch' };
   if (t.type === 'paths') return { type: 'paths', include: [], mode: 'staging' };
   if (t.type === 'volume') return { type: 'volume', app: t.app, volume: t.volume, mode: 'staging' };
   return {

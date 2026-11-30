@@ -1358,6 +1358,7 @@ export function registerP11Routes(c: P3Ctx) {
   on('GET', '/firewall/servers', ({ req, url, requestId }) => {
     const u = c.currentUser(req);
     need(u, 'fleet.read');
+    s(); // load state: this can be the first P11 request after a reload (server cards)
     const items: FirewallServerSummary[] = c
       .servers()
       .filter((x) => x.status !== 'revoked' && can(u, 'fleet.read', x))

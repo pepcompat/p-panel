@@ -25,12 +25,14 @@ import (
 
 	"github.com/ppanel/ppanel/apps/agent/internal/config"
 	"github.com/ppanel/ppanel/apps/agent/internal/connpath"
+	"github.com/ppanel/ppanel/apps/agent/internal/facts"
 	"github.com/ppanel/ppanel/apps/agent/internal/firewall"
 	"github.com/ppanel/ppanel/apps/agent/internal/host"
 	"github.com/ppanel/ppanel/apps/agent/internal/jobs"
 	"github.com/ppanel/ppanel/apps/agent/internal/logship"
 	"github.com/ppanel/ppanel/apps/agent/internal/metrics"
 	"github.com/ppanel/ppanel/apps/agent/internal/netaddr"
+	"github.com/ppanel/ppanel/apps/agent/internal/plugins"
 	"github.com/ppanel/ppanel/apps/agent/internal/provider"
 	"github.com/ppanel/ppanel/apps/agent/internal/sshkeys"
 	"github.com/ppanel/ppanel/apps/agent/internal/state"
@@ -69,6 +71,9 @@ type Options struct {
 	// Firewall returns the P11 heartbeat `firewall` block (pending applies + last 10 outcomes);
 	// nil = the heartbeat carries no firewall field.
 	Firewall func() *firewall.Report
+	// Plugins returns the cached P12 facts (os, adapters, plugins, runtimes, databases); nil func or a nil
+	// result (first collection still running) = the heartbeat carries none of these fields.
+	Plugins func() *plugins.Facts
 	// ProviderRefresh is how often Provider is re-read (default 10 min).
 	ProviderRefresh time.Duration
 	// ProbeInterval is the P9 endpoint probe cadence (default 60 s).
@@ -322,6 +327,12 @@ type HeartbeatRequest struct {
 	SSH json.RawMessage `json:"ssh,omitempty"`
 	// P11: pending firewall applies and the last 10 watchdog/confirm outcomes (omitted = disabled).
 	Firewall *firewall.Report `json:"firewall,omitempty"`
+	// P12 facts (all omitted when plugin jobs are disabled or the first collection is not done).
+	OS        *facts.OS             `json:"os,omitempty"`
+	Adapters  *[]string             `json:"adapters,omitempty"`
+	Plugins   *[]plugins.PluginFact `json:"plugins,omitempty"`
+	Runtimes  *plugins.Runtimes     `json:"runtimes,omitempty"`
+	Databases *[]plugins.DBFact     `json:"databases,omitempty"`
 }
 
 // SendLogs POSTs one gzip batch to /agent/v1/logs over the mTLS gateway.
@@ -416,6 +427,12 @@ func (a *Agent) heartbeat(ctx context.Context) error {
 	}
 	if a.o.Firewall != nil {
 		req.Firewall = a.o.Firewall()
+	}
+	if a.o.Plugins != nil {
+		if pf := a.o.Plugins(); pf != nil {
+			osf, ad, pl, rt, db := pf.OS, pf.Adapters, pf.Plugins, pf.Runtimes, pf.Databases
+			req.OS, req.Adapters, req.Plugins, req.Runtimes, req.Databases = &osf, &ad, &pl, &rt, &db
+		}
 	}
 	if u := req.Metrics.UptimeSec; u != nil {
 		v := math.Floor(*u)

@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "publisher": "ppanel",
+  "dependsOn": [],
+  "conflicts": {
+    "packages": [],
+    "plugins": []
+  },
+  "services": ["fail2ban.service"],
+  "ports": [],
+  "options": [
+    {
+      "key": "sshJail",
+      "type": "boolean",
+      "label": "Enable the sshd jail",
+      "default": true
+    },
+    {
+      "key": "banTime",
+      "type": "enum",
+      "label": "Ban time",
+      "values": ["10m", "1h", "1d"],
+      "default": "1h"
+    },
+    {
+      "key": "maxRetry",
+      "type": "enum",
+      "label": "Failures before a ban",
+      "values": ["3", "5", "10"],
+      "default": "5"
+    }
+  ],
+  "id": "fail2ban",
+  "name": "Fail2ban",
+  "summary": "Bans hosts that repeatedly fail SSH authentication.",
+  "description": "Installs fail2ban from the Ubuntu archive with a pPanel-managed jail.local (sshd jail). Ban time and retry limit are chosen from fixed values; no free-form configuration is accepted.",
+  "category": "security",
+  "support": "verified",
+  "adapter": "fail2ban",
+  "scope": "host",
+  "os": [
+    {
+      "id": "ubuntu",
+      "versions": ["24.04"],
+      "arch": ["amd64", "arm64"]
+    }
+  ],
+  "versions": [
+    {
+      "id": "archive",
+      "label": "Ubuntu 24.04 archive (fail2ban 1.0.x)",
+      "default": true
+    }
+  ],
+  "risk": "low",
+  "actions": ["install", "verify", "restart", "uninstall", "update"],
+  "verification": "fail2ban.service is active, `fail2ban-client ping` answers pong and the sshd jail is loaded when enabled.",
+  "rollback": "Stops fail2ban.service and purges only the packages this operation newly installed; the dpkg state from before the operation is restored."
+}

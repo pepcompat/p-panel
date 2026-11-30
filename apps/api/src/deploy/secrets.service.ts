@@ -25,6 +25,7 @@ import type { AuthUser } from '../common/principal';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { ApplicationsService } from '../discovery/applications.service';
 import { type AppWithServer, serverScope } from '../discovery/p3-common';
+import { openDbPassword } from '../plugins/db-credentials';
 
 export interface ContainerAppRef {
   app: AppWithServer;
@@ -481,14 +482,38 @@ export class SecretsService {
       });
     }
     const params = job.params as {
-      targets?: Array<{ app?: string; passwordSecretKey?: string }>;
-      target?: { app?: string; passwordSecretKey?: string };
+      targets?: Array<{ app?: string; passwordSecretKey?: string; credentialRefId?: string }>;
+      target?: { app?: string; passwordSecretKey?: string; credentialRefId?: string };
     };
-    const dbTargets = [...(params.targets ?? []), ...(params.target ? [params.target] : [])].filter(
+    const all = [...(params.targets ?? []), ...(params.target ? [params.target] : [])];
+    const dbTargets = all.filter(
       (t): t is { app: string; passwordSecretKey: string } => !!t.app && !!t.passwordSecretKey,
     );
     const env: Record<string, string> = {};
     const missing: string[] = [];
+    // P12: managed PostgreSQL targets — the password comes from the DatabaseCredentialRef
+    for (const t of all) {
+      if (t.app || !t.credentialRefId || !t.passwordSecretKey) continue;
+      const ref = await this.prisma.databaseCredentialRef.findUnique({
+        where: { id: t.credentialRefId },
+      });
+      const owned = ref
+        ? await this.prisma.managedDatabase.findFirst({
+            where: { credentialRefId: ref.id, instance: { serverId } },
+            select: { id: true },
+          })
+        : null;
+      if (!ref || !owned) {
+        missing.push(t.passwordSecretKey);
+        continue;
+      }
+      try {
+        env[t.passwordSecretKey] = openDbPassword(this.config.masterKey, ref.id, ref.secretEnc);
+      } catch (err) {
+        missing.push(t.passwordSecretKey);
+        logger.emit('error', 'database credential undecryptable', { credentialRefId: ref.id, err });
+      }
+    }
     for (const t of dbTargets) {
       const app = await this.prisma.application.findUnique({
         where: { serverId_name: { serverId, name: t.app } },

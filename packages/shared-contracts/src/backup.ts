@@ -343,6 +343,47 @@ export const updateBackupPolicySchema = z
   .strict();
 export type UpdateBackupPolicyInput = z.infer<typeof updateBackupPolicySchema>;
 
+/**
+ * P12: stored target of a backup policy created for a pPanel-managed PostgreSQL database
+ * (POST /managed-databases/:id/backup-policy). Job shape = `managedPostgresBackupTargetSchema`.
+ * Policies holding it return it in `targets` next to the P6 target kinds.
+ */
+export interface ManagedPostgresBackupTarget {
+  type: 'postgres';
+  source: 'managed_database';
+  managedDatabaseId: string;
+  credentialRefId: string;
+  host: string;
+  port: number;
+  database: string;
+  user: string;
+  passwordSecretKey: string;
+}
+export function isManagedPostgresTarget(t: unknown): t is ManagedPostgresBackupTarget {
+  return (
+    !!t &&
+    typeof t === 'object' &&
+    (t as { type?: unknown }).type === 'postgres' &&
+    (t as { source?: unknown }).source === 'managed_database'
+  );
+}
+
+/** POST /managed-databases/:id/backup-policy (the target is derived from the managed database). */
+export const createManagedDatabaseBackupPolicySchema = z
+  .object({
+    name: z.string().trim().min(1).max(120).optional(),
+    repositoryId: z.string().uuid(),
+    schedule: backupScheduleSchema,
+    retention: backupRetentionSchema.default({}),
+    verify: backupVerifyPolicySchema.default({}),
+    enabled: z.boolean().default(true),
+    helperImage: imageDigestRefSchema.optional(),
+  })
+  .strict();
+export type CreateManagedDatabaseBackupPolicyInput = z.infer<
+  typeof createManagedDatabaseBackupPolicySchema
+>;
+
 export type BackupPolicyAction = 'edit' | 'delete' | 'run';
 
 export interface BackupPolicy {

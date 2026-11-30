@@ -190,6 +190,11 @@ const envSchema = z.object({
       .regex(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/, 'PPANEL_MIN_AGENT_VERSION must be SemVer')
       .optional(),
   ),
+  // ---------------------------------------------------------------- P12 plugin catalog
+  /** Directory of signed manifests (`<id>.json` + `<id>.json.sig`); empty = no catalog. */
+  PPANEL_CATALOG_DIR: z.string().max(500).default(''),
+  /** Comma list of base64 ed25519 public keys (raw 32 bytes or SPKI DER) trusted for the catalog. */
+  PPANEL_CATALOG_TRUSTED_KEYS: z.string().max(4000).default(''),
 });
 
 export type AppConfig = z.infer<typeof envSchema> & {
@@ -217,6 +222,8 @@ export type AppConfig = z.infer<typeof envSchema> & {
   /** P11: canonical CIDRs of PPANEL_CENTER_SOURCE_CIDRS / PPANEL_CENTER_DEST_CIDRS */
   centerSourceCidrs: string[];
   centerDestCidrs: string[];
+  /** P12: raw 32-byte ed25519 public keys of PPANEL_CATALOG_TRUSTED_KEYS */
+  catalogTrustedKeys: Buffer[];
 };
 
 export interface GatewayListener {
@@ -341,7 +348,31 @@ export function loadConfig(overrides: Record<string, string | undefined> = {}): 
       c.NODE_ENV === 'production' ? [] : parseSshLabEndpoints(c.PPANEL_SSH_LAB_ENDPOINTS),
     centerSourceCidrs: parseCidrList('PPANEL_CENTER_SOURCE_CIDRS', c.PPANEL_CENTER_SOURCE_CIDRS),
     centerDestCidrs: parseCidrList('PPANEL_CENTER_DEST_CIDRS', c.PPANEL_CENTER_DEST_CIDRS),
+    catalogTrustedKeys: parseCatalogKeys(c.PPANEL_CATALOG_TRUSTED_KEYS),
   };
+}
+
+const ED25519_SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
+
+/** `<b64>,<b64>` → raw 32-byte ed25519 public keys (SPKI DER accepted); invalid → startup error. */
+export function parseCatalogKeys(raw: string): Buffer[] {
+  const out: Buffer[] = [];
+  for (const part of raw
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean)) {
+    const b = /^[A-Za-z0-9+/_-]+={0,2}$/.test(part) ? Buffer.from(part, 'base64') : null;
+    let key: Buffer | null = null;
+    if (b?.length === 32) key = b;
+    else if (b?.length === 44 && b.subarray(0, 12).equals(ED25519_SPKI_PREFIX))
+      key = b.subarray(12);
+    if (!key)
+      throw new Error(
+        'Invalid configuration: PPANEL_CATALOG_TRUSTED_KEYS entries must be base64 ed25519 public keys',
+      );
+    if (!out.some((k) => k.equals(key))) out.push(key);
+  }
+  return out;
 }
 
 /** `10.0.0.1, 172.30.0.0/16` → canonical CIDRs; any invalid entry fails startup. */

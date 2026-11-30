@@ -9,6 +9,7 @@ import {
   type BackupPolicyTarget,
   backupRunResultSchema,
   type BackupSnapshotRef,
+  isManagedPostgresTarget,
   type RestoreImpactItem,
   type restoreTargetSchema,
 } from '@ppanel/shared-contracts';
@@ -77,6 +78,7 @@ export function agentExcludes(paths: string[]): string[] {
 // ---------------------------------------------------------------- targets ↔ snapshots
 
 export function targetLabel(t: BackupPolicyTarget): string {
+  if (isManagedPostgresTarget(t)) return `postgres ${t.host}:${t.port}/${t.database} (managed)`;
   switch (t.type) {
     case 'paths':
       return t.paths.join(', ');
@@ -89,6 +91,19 @@ export function targetLabel(t: BackupPolicyTarget): string {
 
 /** Job-shape target (backupTargetSchema) of a stored policy target (drops applicationId). */
 export function jobTarget(t: BackupPolicyTarget): Record<string, unknown> {
+  // P12 managed database: the stored target IS the job shape (managedPostgresBackupTargetSchema)
+  if (isManagedPostgresTarget(t))
+    return {
+      type: 'postgres',
+      source: 'managed_database',
+      managedDatabaseId: t.managedDatabaseId,
+      credentialRefId: t.credentialRefId,
+      host: t.host,
+      port: t.port,
+      database: t.database,
+      user: t.user,
+      passwordSecretKey: t.passwordSecretKey,
+    };
   if (t.type === 'paths') return { type: 'paths', paths: t.paths, excludes: t.excludes };
   if (t.type === 'volume') return { type: 'volume', app: t.app, volume: t.volume };
   return {
@@ -240,6 +255,9 @@ export function restoreTargetMismatch(
   source: BackupPolicyTarget,
   target: RestoreTarget,
 ): string | null {
+  // P12: managed-database dumps are only restored by the isolated restore test (scratch)
+  if (isManagedPostgresTarget(source))
+    return 'snapshot holds a managed PostgreSQL database; use the isolated restore test (POST /backup-runs/:id/verify)';
   if (source.type !== target.type)
     return `snapshot holds a ${source.type} target, not ${target.type}`;
   if (source.type === 'paths' && target.type === 'paths') {

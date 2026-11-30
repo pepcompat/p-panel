@@ -38,10 +38,12 @@ import (
 	"github.com/ppanel/ppanel/apps/agent/internal/logship"
 	"github.com/ppanel/ppanel/apps/agent/internal/metrics"
 	"github.com/ppanel/ppanel/apps/agent/internal/nginxops"
+	"github.com/ppanel/ppanel/apps/agent/internal/plugins"
 	"github.com/ppanel/ppanel/apps/agent/internal/provider"
 	"github.com/ppanel/ppanel/apps/agent/internal/redact"
 	"github.com/ppanel/ppanel/apps/agent/internal/sshkeys"
 	"github.com/ppanel/ppanel/apps/agent/internal/state"
+	"github.com/ppanel/ppanel/apps/agent/internal/transient"
 	"github.com/ppanel/ppanel/apps/agent/internal/transport"
 	"github.com/ppanel/ppanel/apps/agent/internal/version"
 )
@@ -58,6 +60,9 @@ commands:
   version       print version information
   firewall-watchdog --state-dir DIR --apply-id ID
                 internal: the detached P11 firewall watchdog (started by firewall.apply)
+  adapter-exec --params FILE
+                internal: runs one P12 plugin / database operation from a 0600 params file written by
+                the agent (started as the transient unit ppanel-plugin-<id> under systemd)
 `)
 }
 
@@ -79,6 +84,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return cmdCheck(args[1:], stdout, stderr)
 	case "firewall-watchdog":
 		return cmdFirewallWatchdog(args[1:], stderr)
+	case "adapter-exec":
+		return cmdAdapterExec(args[1:], stdout, stderr)
 	case "help", "-h", "--help":
 		usage(stdout)
 		return 0
@@ -166,8 +173,13 @@ func cmdEnroll(args []string, stdout, stderr io.Writer) int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	id, err := enroll.Run(ctx, enroll.Options{CenterURL: *center, Token: *token, StateDir: cfg.StateDir, CAFile: *caFile, Force: *force,
-		Provider: providerFacts(cfg, nil), SSHFacts: sshFacts, FirewallFacts: firewallFacts(cfg)})
+	eo := enroll.Options{CenterURL: *center, Token: *token, StateDir: cfg.StateDir, CAFile: *caFile, Force: *force,
+		Provider: providerFacts(cfg, nil), SSHFacts: sshFacts, FirewallFacts: firewallFacts(cfg)}
+	if !cfg.Plugins.Disabled {
+		pc := newPluginFacts(cfg.StateDir, nil)
+		eo.PluginFacts = func(ctx context.Context) *plugins.Facts { f := pc.Now(ctx); return &f }
+	}
+	id, err := enroll.Run(ctx, eo)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
@@ -394,6 +406,23 @@ func cmdRun(args []string, stderr io.Writer) int {
 		fcancel()
 		deps.Firewall = fw
 	}
+	// P12 plugin.* / db.postgres.* jobs: on unless the LOCAL config disables them.
+	var pluginCache *plugins.Cache
+	if !cfg.Plugins.Disabled {
+		pr, err := newPluginRunner(cfg, log.With("component", "plugins"))
+		if err != nil {
+			log.Error("plugin jobs disabled: cannot resolve the agent binary", "error", err.Error())
+		} else {
+			pluginCache = newPluginFacts(cfg.StateDir, log.With("component", "plugin-facts"))
+			deps.Plugins = &handlers.PluginDeps{Runner: pr, Facts: pluginCache, Redact: red.Register}
+			mode := transient.ModeDirect
+			if _, ok := transient.UnderSystemd(nil, nil); ok {
+				mode = transient.ModeSystemd
+			}
+			log.Info("plugin jobs enabled", "adapters", plugins.AdapterIDs(), "execMode", mode,
+				"environment", cfg.Plugins.Environment, "labForceVerifyFailure", cfg.Plugins.LabTestHooks.ForceVerifyFailure)
+		}
+	}
 	handlers.RegisterAll(reg, deps)
 	opts := agent.Options{Config: cfg, Registry: reg, Host: env, Sampler: sampler, Logger: log,
 		Containers: &logship.Collector{Docker: docker.New(cfg.DockerSocket)}, Provider: providerFacts(cfg, log), SSHFacts: sshFacts}
@@ -402,6 +431,9 @@ func cmdRun(args []string, stderr io.Writer) int {
 	}
 	if deps.Firewall != nil {
 		opts.Firewall = deps.Firewall.Report
+	}
+	if pluginCache != nil {
+		opts.Plugins = pluginCache.Get
 	}
 	a, err = agent.New(opts)
 	if err != nil {
@@ -436,6 +468,69 @@ func spawnFirewallWatchdog(stateDir, applyID string) (firewall.WatchdogStart, er
 	}
 	sp := &firewall.Spawner{Self: filepath.Clean(self), Exec: execx.System{}}
 	return sp.Spawn(stateDir, applyID)
+}
+
+// selfBinary is this agent's resolved absolute path (adapter-exec / watchdog re-exec it).
+func selfBinary() (string, error) {
+	self, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	if r, err := filepath.EvalSymlinks(self); err == nil {
+		self = r
+	}
+	return filepath.Clean(self), nil
+}
+
+func newPluginFacts(stateDir string, log *slog.Logger) *plugins.Cache {
+	return &plugins.Cache{Env: plugins.SystemEnv(log), Store: plugins.NewStore(stateDir), TTL: 60 * time.Second}
+}
+
+func newPluginRunner(cfg *config.Config, log *slog.Logger) (*plugins.Runner, error) {
+	self, err := selfBinary()
+	if err != nil {
+		return nil, err
+	}
+	hooks := cfg.Plugins.LabTestHooks.ForceVerifyFailure
+	lab := cfg.Plugins.Environment == "lab"
+	return &plugins.Runner{StateDir: cfg.StateDir, Log: log,
+		Transient: &transient.Runner{Self: self, Exec: execx.System{}},
+		HooksFor: func(adapter string) plugins.Hooks {
+			// config validation already refuses hooks outside `environment: lab`; checked again here
+			for _, a := range hooks {
+				if lab && a == adapter {
+					return plugins.Hooks{ForceVerifyFailure: true}
+				}
+			}
+			return plugins.Hooks{}
+		}}, nil
+}
+
+// cmdAdapterExec runs ONE plugin / database operation described by a 0600 params file the agent wrote
+// (docs/AGENT_PROTOCOL.md P12). It prints exactly one JSON envelope line on stdout; logs go to stderr.
+func cmdAdapterExec(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("adapter-exec", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	params := fs.String("params", "", "0600 params file written by the agent")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	log := NewLogger(stderr, "info").With("component", "adapter-exec")
+	enc := json.NewEncoder(stdout)
+	req, err := plugins.ReadParamsFile(*params)
+	if err != nil {
+		_ = enc.Encode(plugins.ExecEnvelope{Error: &plugins.ErrorInfo{Code: plugins.CodeAdapterExecFailed, Message: err.Error()}})
+		return 1
+	}
+	log.Info("adapter-exec start", "kind", req.Kind, "invocation", os.Getenv("INVOCATION_ID") != "")
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	out := plugins.Execute(ctx, plugins.SystemEnv(log), req)
+	if err := enc.Encode(out); err != nil {
+		return 1
+	}
+	log.Info("adapter-exec done", "kind", req.Kind, "ok", out.OK)
+	return 0
 }
 
 // cmdFirewallWatchdog is the detached watchdog process (docs/AGENT_PROTOCOL.md P11).

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "publisher": "ppanel",
+  "dependsOn": [],
+  "conflicts": {
+    "packages": [],
+    "plugins": []
+  },
+  "services": [],
+  "ports": [],
+  "options": [],
+  "id": "certbot",
+  "name": "Certbot",
+  "summary": "Certbot \u2014 listed, not installable.",
+  "description": "Certificates are handled by the managed routing / gateway workflows; no verified adapter.",
+  "category": "security",
+  "support": "unsupported",
+  "adapter": null,
+  "scope": "host",
+  "os": [],
+  "versions": [],
+  "risk": "low",
+  "actions": [],
+  "verification": "Not installable: no verified adapter.",
+  "rollback": "Not installable: nothing is changed."
+}

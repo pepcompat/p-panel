@@ -1,0 +1,6 @@
+# pPanel agent config for ppanel-lab-node-p2 (Debian 12, no systemd; profile `p12`). Mounted read-only at
+# /etc/ppanel-agent/config.yaml. Only used to prove UNSUPPORTED_OS (P12-T2). LAB ONLY.
+stateDir: /var/lib/ppanel-agent
+logLevel: info
+plugins:
+  environment: lab

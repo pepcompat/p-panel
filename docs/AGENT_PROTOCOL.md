@@ -540,7 +540,8 @@ Production (systemd): the shipped `packaging/ppanel-agent.service` grants **no**
 `ProtectSystem=strict`. Hosts whose firewall pPanel should manage install the example drop-in
 `apps/agent/packaging/ppanel-agent-firewall.conf.example` as
 `/etc/systemd/system/ppanel-agent.service.d/firewall.conf` (`CapabilityBoundingSet`/`AmbientCapabilities`
-`CAP_NET_ADMIN CAP_NET_RAW`, `ReadWritePaths=/etc/ufw -/run/xtables.lock`); without it `nft`/`ufw` fail and the apply
+`CAP_NET_ADMIN CAP_NET_RAW`, `ReadWritePaths=-/etc/ufw -/run/xtables.lock` — both optional, so the unit still starts on a
+host without ufw); without it `nft`/`ufw` fail and the apply
 is refused or restored.
 
 Watchdog start mode (apply result `watchdogMode`, plus `watchdogUnit` for systemd; logged by the agent):
@@ -555,3 +556,171 @@ Watchdog start mode (apply result `watchdogMode`, plus `watchdogUnit` for system
 - `detached` — otherwise, or when `systemd-run` fails (logged): `setsid` child as before; it survives an agent crash
   or SIGKILL (verified in the lab: tini PID 1, no systemd), but not a systemd unit stop. If it dies anyway, the
   start-up reconciliation re-arms it (before the deadline) or restores at once (after it).
+
+## Plugin adapters, runtimes and managed databases (P12) — authoritative
+
+Contract: `docs/P12_PLUGINS_CONTRACT.md` §1–§4. Implemented by `apps/agent/internal/plugins` (adapters, preflight,
+install/rollback flow, facts, `db.postgres.*`), `internal/transient` (systemd-run spawner shared with the P11
+watchdog), `internal/handlers/plugin_jobs.go` and the `adapter-exec` subcommand. **Manifests are data, adapters are
+code**: every package name, unit, port, config template and check is compiled into the agent; the Center selects an
+adapter by id and passes typed options, which the agent validates again. Every command is an exec argv through
+`execx` (absolute binary, minimal env, never a shell), `--` before positional args, apt with
+`DEBIAN_FRONTEND=noninteractive APT_LISTCHANGES_FRONTEND=none NEEDRESTART_MODE=l NEEDRESTART_SUSPEND=1`,
+`-o DPkg::Lock::Timeout=300`, `--no-install-recommends`, `--force-confdef/--force-confold`; output bounded.
+On by default; agent config `plugins: { disabled: true }` turns every `plugin.*` / `db.postgres.*` job into
+`PLUGINS_DISABLED` before ack.
+
+### Built-in adapters (Ubuntu 24.04, amd64/arm64)
+
+| id              | packages (allowlist)                                                                                                               | units                        | options (manifest keys)                                                                     | verify                                                                                        |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `fail2ban`      | `fail2ban`, `python3-systemd`; conflicts `sshguard`, `denyhosts`                                                                   | `fail2ban.service`           | `sshJail` bool, `banTime` (`10m`/`1h`/`1d` or seconds 60–30 d), `findTime`, `maxRetry` 1–50 | active, `fail2ban-client ping` → pong, `sshd` in the jail list                                |
+| `docker-engine` | `docker.io`, `docker-compose-v2`; conflicts `docker-ce(-cli)`, `containerd.io`, `podman-docker`, `moby-*`, `docker-compose-plugin` | `docker.service`             | `compose` bool                                                                              | active, `docker info`, `docker compose version`                                               |
+| `nodejs-system` | `nodejs` (archive)                                                                                                                 | –                            | –                                                                                           | `node -v` = package upstream version                                                          |
+| `nodejs-app`    | none: `nodejs.org/dist` tarball → `/opt/ppanel/runtimes/node/<x.y.z>`                                                              | –                            | –                                                                                           | sha256 = signed manifest, `<dir>/bin/node -v`, host `node` untouched                          |
+| `php-fpm`       | `php8.3-fpm` + `php8.3-<ext>` for ext ∈ bcmath curl gd intl mbstring mysql opcache pgsql redis sqlite3 xml zip                     | `php8.3-fpm.service`         | `ext<Name>` bools (`extMbstring`…) or `extensions` list                                     | active, `/run/php/php8.3-fpm.sock`, `php-fpm8.3 -m` lists each module                         |
+| `postgresql`    | `postgresql-16`; conflicts `postgresql-14/15/17`                                                                                   | `postgresql@16-main.service` | `bind` `localhost`\|`private` (no `any`), `port` 1024–65535                                 | active, `pg_isready`, `ss`: every listener on the port is 127.0.0.1/::1 (or the private IPv4) |
+
+Rendered files: `/etc/fail2ban/jail.d/ppanel.local`, `/etc/postgresql/16/main/conf.d/ppanel.conf`
+(`listen_addresses = 'localhost'` or the first private IPv4 of a non-bridge interface; `port`). Version ids: archive
+adapters accept informational ids (`archive`, `default`); a numeric id must match the adapter's major (`16`, `8.3`).
+
+### Jobs and params (strict; unknown fields refused)
+
+- `plugin.preflight` (read-only, 10 min) `{ planId?, targetId?, action?, pluginId, adapter, versionId, options,
+artifacts?, ports?, conflicts?: { packages }, services?, minFreeBytes?, dependsOn? }` — the manifest's ports,
+  conflicting packages, services and free-space floor are used **only for read-only checks** on top of the adapter's
+  own lists. An unknown adapter is a finding (`ADAPTER_MISSING`), not a rejection.
+- `plugin.install|update` (40 min), `plugin.uninstall` (25 min), `plugin.verify|restart` (5 min)
+  `{ operationId, pluginId, adapter, versionId, options, artifacts?, services? }` — unknown adapter →
+  `ADAPTER_MISSING` before ack.
+- Rejections before ack: `REJECTED_INVALID_PARAMS` (shape, ids: operationId `^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`,
+  pluginId/adapter `^[a-z][a-z0-9-]{1,40}$`), `INVALID_OPTION` (unknown option key, wrong type — integers must be
+  plain literals or digit strings, enums from the adapter's own list, `bind: any`, wrong major, artifacts on an apt
+  adapter), `UNTRUSTED_SOURCE` (artifact not `https://nodejs.org/dist/v<v>/node-v<v>-linux-<x64|arm64>.tar.(gz|xz)`,
+  arch key ≠ URL arch, userinfo/port/query).
+- Artifacts: `{ amd64?: {url, sha256}, arm64?: {url, sha256} }` (also `x64` key or a single `{url, sha256}`).
+
+### Execution: `adapter-exec` and privilege separation
+
+The handler writes the validated params to `<stateDir>/plugins/run/<unit>.json` (0600, `O_EXCL|O_NOFOLLOW`) and runs
+`ppanel-agent adapter-exec --params <file>`:
+
+- under systemd (`INVOCATION_ID` set and `systemd-run` found): `systemd-run --unit=<unit> --wait --pipe --collect
+--quiet --description=… --property=Type=exec --property=RuntimeMaxSec=<timeout> --property=UMask=0077 -- <agent>
+adapter-exec --params <file>` — a transient unit started by PID 1 outside the sandboxed agent unit (which stays
+  `ProtectSystem=strict`, no `CAP_SETUID`); result `execMode: 'systemd'`, `unit: '<unit>.service'`;
+- otherwise directly (`execMode: 'direct'`).
+
+Units: `ppanel-plugin-<operationId>` (install/update/uninstall), `ppanel-plugin-<preflight|verify|restart>-<id>`,
+`ppanel-db-<status|create|rotate|drop>-<id>` (id = operationId, else jobId). adapter-exec opens the file without
+following symlinks, requires a regular 0600 file owned by its uid, removes it after reading, decodes it strictly,
+**validates everything again**, takes `<stateDir>/plugins/lock` (flock, ≤ 5 min → `PLUGIN_BUSY`) and prints exactly
+one JSON line `{ ok, result | error: { code, message } }` on stdout (logs on stderr). A re-delivered
+install/update/uninstall with the same operationId returns the stored result (`plugins/ops/`) without running again.
+
+### Install flow and results
+
+dpkg pre-state (`dpkg-query -W -f='${Package}\t${Version}\t${db:Status-Abbrev}\n'`) → preflight again (blocking →
+result `status: 'failed'`, job error `PREFLIGHT_FAILED`, nothing changed) → `apt-get install` → post-state;
+**newly installed = installed now and not `ii` before** (absent, `rc` or half-installed) → render config files
+(previous content kept) → `systemctl enable` + `restart` → verify (services active + adapter checks) → `installed`.
+Verify or apt failure → rollback: stop the units, restore/remove the rendered files, simulate `apt-get -s purge` of
+**only** the newly installed packages (refused if it would remove anything else), `apt-get purge`, compare dpkg with
+the pre-state → `rolled_back` (`dpkgRestored: true`, `recovery` explains what happened) or
+`requires_manual_recovery` with concrete steps (`dpkg --configure -a`, `apt-get -f install`,
+`apt-get purge -y -- <pkgs>`, `systemctl stop -- <unit>`, `rm -f -- <file>`, `systemctl daemon-reload`).
+Uninstall purges only the packages recorded as installed by pPanel (`plugins/installed.json`; unmanaged →
+`PLUGIN_NOT_MANAGED`; PostgreSQL with databases → `DB_NOT_EMPTY`).
+
+Result (job **succeeded**; `failed` only as a job error with the result in `details`): `{ operationId, pluginId,
+adapter, action, status: installed|rolled_back|requires_manual_recovery|verified|verify_failed|restarted|
+uninstalled|updated|failed, version, packagesInstalled[], packagesRemoved?, packagesUpgraded?, services: [{ unit,
+active, enabled }], verify: { ok, checks: [{ name, ok, detail }] }, recovery?, findings?, error?, dpkgRestored?,
+path? (nodejs-app), drift? (verify), database? ({ engine:'postgresql', version, port, bind, listen[] } after a
+postgresql install), execMode, unit?, startedAt, finishedAt }`. Preflight result: `{ ok, findings: [{ code,
+severity: blocking|warning, message, detail }], os, adapter, scope, packages: [{ name, installed, candidate,
+origins, trusted }], simulated: ['<pkg> (<origins>)'], ports, services, aptUpdated, targetPath? }`.
+
+Preflight findings: `UNSUPPORTED_OS` (os id/version/arch; nothing else runs), `ADAPTER_MISSING`, `DISK_LOW` (< max(1
+GiB, minFreeBytes) on `/` or `/var`; `/opt` for nodejs-app), `DEPENDENCY_MISSING` (dependsOn adapter not installed;
+`xz` missing for a `.tar.xz` artifact), `ALREADY_INSTALLED`, `PACKAGE_CONFLICT` (adapter or manifest conflict
+installed; the simulated install would remove packages), `PORT_IN_USE` (`ss -Htlnp`), `UNTRUSTED_SOURCE` (apt lists
+refreshed when older than 6 h; `apt-cache policy` candidate origin's Release must be `o=Ubuntu,l=Ubuntu` and not a
+Launchpad PPA; every `Inst` line of `apt-get -s install` must come from `Ubuntu:*`; no candidate), warnings
+`SERVICE_EXISTS` (unit loaded while the main package is absent), `PUBLIC_BIND`.
+
+nodejs-app: download (no redirects, ≤ 256 MiB) to a 0600 temp file, sha256 must equal the signed manifest's (else
+`UNTRUSTED_SOURCE`, nothing extracted), `.tar.xz` decompressed with `xz --decompress --keep` next to it, then the tar
+is extracted **by the agent**: entries must sit under `node-v<v>-linux-<arch>/`, no absolute names, no `..`, no
+backslashes, only dirs/files/symlinks/hardlinks, symlinks/hardlinks must resolve inside the runtime, symlinks created
+last, no write through a symlinked parent, setuid/setgid/sticky dropped, ≤ 30 000 entries / 768 MiB; staged then
+renamed to `/opt/ppanel/runtimes/node/<v>` with a `.ppanel-runtime.json` marker. Uninstall removes only marked dirs.
+
+### `db.postgres.*` (5 min; via adapter-exec, psql as `postgres` through `runuser`)
+
+- `status { instanceId?, port? }`, `create { operationId?, instanceId?, database, role, password }`,
+  `rotate { operationId?, instanceId?, role, password }`, `drop { operationId?, instanceId?, database, role?, dropRole? }`.
+- Names `^[a-z][a-z0-9_]{0,62}$`, not `postgres`/`template0/1`/`public`, not `pg_*`/`ppanel_*`; password printable
+  ASCII 16–256. Errors never echo the password.
+- The password exists only in the job grant, the 0600 params file (removed after reading) and agent memory (registered
+  with the log redactor). The agent computes a **SCRAM-SHA-256 verifier** itself (PBKDF2-SHA-256, 4096 iterations,
+  random salt) and sends `CREATE ROLE … LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD
+'SCRAM-SHA-256$…'` on psql's **stdin** with `SET log_statement = 'none'`: the plaintext never reaches argv, psql,
+  the server log or any result. psql error text has statement echoes removed.
+- Created objects are commented `ppanel:managed`; the database is created `OWNER <role> TEMPLATE template0`,
+  `REVOKE ALL … FROM PUBLIC`, `GRANT CONNECT, TEMPORARY … TO <role>`. A pre-existing unmanaged database/role →
+  `DB_EXISTS`/`DB_ROLE_EXISTS`; a re-delivered create returns `status: 'created', existed: true` (password reset).
+  `rotate`/`drop` refuse anything not marked `ppanel:managed` (`DB_NOT_MANAGED`); drop = `DROP DATABASE … WITH
+(FORCE)` + `DROP ROLE` (kept and reported if it still owns objects).
+- Result `{ kind, status: ok|created|rotated|dropped|failed, existed?, message?, service: { unit, active }, listen[],
+version, port, publicListener, database?, role?, owner?, grants?, roleDropped?, databases?: [{ name, owner,
+managed }], roles?: [{ name, login, superuser, createdb, createrole, managed }], execMode, unit }`.
+
+### Managed-database backups (P6 `postgres` target, `source: 'managed_database'`)
+
+`{ type: 'postgres', source: 'managed_database', managedDatabaseId, credentialRefId, host, port, database, user,
+passwordSecretKey }` (restore: `+ mode: 'scratch'` only, `scratchImage?`): `host` must be a literal loopback or
+private IPv4 (never public), no `app`/`service`. The password comes through the P6 secrets call
+(`env[passwordSecretKey]`), as for app DB targets. The dump helper runs in the **host network namespace** (it is
+the only way to reach a localhost-bound PostgreSQL; still unprivileged, caps dropped, read-only rootfs) with
+`pg_dump --host=<host> --port=<port>`; row counts/constraints likewise. Restores go only into the existing
+isolated scratch DB container (`ppanel-restore-*` on an internal network), defaulting to
+`postgres@sha256:f2f98726…` (postgres:16-alpine) when the Center sends no `scratchImage`; never in place. Requires
+the P6 prerequisites on the host (Docker Engine, restic ≥ 0.17, `backup.enabled`, helper image).
+
+### Facts (`os`, `adapters`, `plugins`, `runtimes`, `databases`)
+
+Sent in enrollment `facts` (`adapters`, `plugins`, `runtimes`, `databases`), in **every heartbeat** (top-level `os`,
+`adapters`, `plugins`, `runtimes`, `databases`; collected in the background, cached 60 s, refreshed after every
+plugin/db job; omitted until the first collection finished) and in `inventory.collect`. Read-only commands only.
+
+- `plugins: [{ id (manifest plugin id, else the adapter id), slot? (nodejs-app version), adapter, managed, installed,
+version, path?, packages: [{ name, version, installed }], services: [{ unit, active, enabled }], drift,
+driftReasons?, installedAt? }]` — every adapter whose main package is installed (managed or not) and every marked
+  app runtime; drift = a managed package missing or a managed unit inactive.
+- `runtimes: { php: [{ version, fpm: { unit, active, pools[] } | null, extensions[] }], node: [{ version, path, scope:
+system|app }], python: [{ version, path }], docker: { engine, compose, active } | null }`.
+- `databases: [{ engine: 'postgresql', version, cluster, port, status, unit, active, listen[], publicListener,
+managed }]` (`pg_lsclusters` + `ss`).
+
+### Error codes (agent)
+
+`INVALID_OPTION`, `UNTRUSTED_SOURCE`, `ADAPTER_MISSING`, `UNSUPPORTED_OS`, `PACKAGE_CONFLICT`, `PORT_IN_USE`,
+`DISK_LOW`, `DEPENDENCY_MISSING`, `ALREADY_INSTALLED`, `PREFLIGHT_FAILED`, `VERIFY_FAILED`, `INSTALL_FAILED`,
+`REQUIRES_MANUAL_RECOVERY`, `PLUGINS_DISABLED`, `PLUGIN_BUSY`, `PLUGIN_NOT_INSTALLED`, `PLUGIN_NOT_MANAGED`,
+`PLUGIN_OPERATION_FAILED`, `ADAPTER_EXEC_FAILED`, `DB_NOT_INSTALLED`, `DB_NOT_MANAGED`, `DB_EXISTS`,
+`DB_ROLE_EXISTS`, `DB_NOT_EMPTY`, `DB_OPERATION_FAILED`.
+
+### Agent config (`plugins:`, local only)
+
+```yaml
+plugins:
+  disabled: false # true = every plugin.* / db.postgres.* job is refused before ack (PLUGINS_DISABLED)
+  environment: production # production (default) | lab — what the OPERATOR declares this host to be
+  labTestHooks: # LAB ONLY; a config error unless environment is lab
+    forceVerifyFailure: [] # adapter ids whose install verification is forced to fail (check lab_forced_failure)
+```
+
+The hook only ever affects `plugin.install`/`update` (not verify/restart), is read from the local config by the
+agent and written into the params file by the agent — the Center cannot turn it on.

@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "publisher": "ppanel",
+  "dependsOn": [],
+  "conflicts": {
+    "packages": [],
+    "plugins": []
+  },
+  "services": [],
+  "ports": [],
+  "options": [],
+  "id": "nodejs-app",
+  "name": "Node.js (app-scoped)",
+  "summary": "Side-by-side Node.js runtimes from pinned nodejs.org tarballs.",
+  "description": "Installs an official nodejs.org release tarball under /opt/ppanel/runtimes/node/<version>. The tarball sha256 per version and architecture is pinned in this signed manifest; the host's own `node` is never touched. Applications select it through a runtime binding.",
+  "category": "runtimes",
+  "support": "verified",
+  "adapter": "nodejs-app",
+  "scope": "app",
+  "os": [
+    {
+      "id": "ubuntu",
+      "versions": ["24.04"],
+      "arch": ["amd64", "arm64"]
+    }
+  ],
+  "versions": [
+    {
+      "id": "22.23.5",
+      "label": "Node.js 22.23.5 (LTS Jod)",
+      "default": true,
+      "artifacts": {
+        "amd64": {
+          "url": "https://nodejs.org/dist/v22.23.5/node-v22.23.5-linux-x64.tar.xz",
+          "sha256": "cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8"
+        },
+        "arm64": {
+          "url": "https://nodejs.org/dist/v22.23.5/node-v22.23.5-linux-arm64.tar.xz",
+          "sha256": "2babb9eb5264860d540849f4b064a6fbdebcdc323657d9d382ce23d313fd5e09"
+        }
+      }
+    },
+    {
+      "id": "20.20.2",
+      "label": "Node.js 20.20.2 (LTS Iron, end of life)",
+      "artifacts": {
+        "amd64": {
+          "url": "https://nodejs.org/dist/v20.20.2/node-v20.20.2-linux-x64.tar.xz",
+          "sha256": "df770b2a6f130ed8627c9782c988fda9669fa23898329a61a871e32f965e007d"
+        },
+        "arm64": {
+          "url": "https://nodejs.org/dist/v20.20.2/node-v20.20.2-linux-arm64.tar.xz",
+          "sha256": "73093db209e4e9e09dd7d15a47aeaab1b74833830df03efa5f942a1122c5fa71"
+        }
+      }
+    }
+  ],
+  "risk": "low",
+  "actions": ["install", "verify", "uninstall"],
+  "verification": "The tarball sha256 matched the manifest before extraction and /opt/ppanel/runtimes/node/<version>/bin/node --version prints the requested version; /usr/bin/node is unchanged.",
+  "rollback": "Removes /opt/ppanel/runtimes/node/<version> (only the directory this operation created)."
+}

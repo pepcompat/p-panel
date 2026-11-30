@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "publisher": "ppanel",
+  "dependsOn": [],
+  "conflicts": {
+    "packages": [],
+    "plugins": []
+  },
+  "services": [],
+  "ports": [],
+  "options": [],
+  "id": "nodejs-system",
+  "name": "Node.js (system)",
+  "summary": "Host-wide Node.js from the Ubuntu archive.",
+  "description": "Installs the Ubuntu archive nodejs package as the host's `node`. This is a host-wide runtime change: every application on the server that uses the system node is listed in the plan's impact list and production changes need approval. Prefer the app-scoped Node.js runtime for new applications.",
+  "category": "runtimes",
+  "support": "verified",
+  "adapter": "nodejs-system",
+  "scope": "host",
+  "os": [
+    {
+      "id": "ubuntu",
+      "versions": ["24.04"],
+      "arch": ["amd64", "arm64"]
+    }
+  ],
+  "versions": [
+    {
+      "id": "archive",
+      "label": "Ubuntu 24.04 archive (Node.js 18.x)",
+      "default": true
+    }
+  ],
+  "risk": "medium",
+  "actions": ["install", "verify", "uninstall", "update"],
+  "verification": "`node --version` runs from /usr/bin/node and matches the installed package version.",
+  "rollback": "Purges only the packages this operation newly installed (nodejs and new dependencies)."
+}

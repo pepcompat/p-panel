@@ -285,6 +285,52 @@ is evaluated against the published port (52231/52232) while sshd listens on 22 i
 (`22,52231[,52232]`); ufw sysctl tuning is disabled (see image row); no systemd: the watchdog runs in `detached` (setsid) mode here; the `systemd` mode (transient unit via `systemd-run`,
 survives an agent unit stop/upgrade) is unit-tested only — see `docs/AGENT_PROTOCOL.md` P11.
 
+## Plugin targets (P12)
+
+Contract: `docs/P12_PLUGINS_CONTRACT.md` §6. Profile `p12`, driven only by `scripts/lab/p12-plugins.sh`
+(`up | enroll p1|p2 TOKEN [CENTER] | backup-up | stop-agents | down [--volumes] | reset | status`), always `--no-deps`
+(node-a/b/s/f1/f2 and lab-do-fake are never touched).
+
+| Container            | Image                                                                                                                | Role                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ppanel-lab-node-p1` | `ppanel-lab-ubuntu-plugin:dev` (the P8 `infra/lab/ubuntu` image, `ROLE=plugin`: + `xz-utils`, `policy-rc.d` removed) | Ubuntu 24.04, **systemd PID 1, `privileged: true` (LAB ONLY)**. The agent is installed the way `install-agent.sh` does it: checksum-checked binary in `/usr/local/bin`, the exact unit printed by `install-agent.sh --print-unit`, the P11 firewall drop-in, then `enroll` + `systemctl enable --now`. Plugin operations run as transient units `ppanel-plugin-<operationId>`. `/var/lib/docker` + `/var/lib/containerd` are volumes (docker-engine adapter). |
+| `ppanel-lab-node-p2` | `debian:12-slim` (pinned digest)                                                                                     | Debian 12, no systemd, agent started directly (`docker exec -d`, pid file `/tmp/ppanel-agent.pid`). Only for `UNSUPPORTED_OS`.                                                                                                                                                                                                                                                                                                                                |
+
+Agent configs: `infra/lab/node/agent-config/p12-node-p1.yaml` (`plugins.environment: lab`,
+`labTestHooks.forceVerifyFailure: [php-fpm]` — every php-fpm install on p1 is forced to fail verification and roll
+back; the T2 rollback proof) and `p12-node-p2.yaml`. Packages come from the **live** Ubuntu archive
+(`ports.ubuntu.com` on arm64) at run time; Node.js runtimes from `nodejs.org/dist`. `reset` recreates both nodes
+(fresh dpkg state, no identity) — the E2E does this first unless `--no-reset`.
+
+```bash
+make -C apps/agent build && cp apps/agent/bin/{ppanel-agent-linux-*,SHA256SUMS} .lab/agent-bin/
+scripts/lab/p12-plugins.sh up
+python3 -I scripts/lab/e2e_p12.py [--build] [--no-reset] [--no-backup] --out docs/evidence/<date>/p12-e2e.json
+```
+
+The E2E signs a temp catalog at run time (`scripts/catalog/sign.mjs --gen-key`, key deleted after signing) and
+starts the Center with `PPANEL_CATALOG_DIR` / `PPANEL_CATALOG_TRUSTED_KEYS`. Lab shortcuts: the PORT_IN_USE
+listener is `systemd-socket-activate -l 0.0.0.0:5432 cat` in a transient unit; the PACKAGE_CONFLICT
+`podman-docker` is a **stub .deb** built with `dpkg-deb` (no download), purged afterwards.
+
+Privilege separation, checked on p1: the hardened `ppanel-agent.service` (ProtectSystem=strict, no CAP_SETUID)
+starts `systemd-run` transient units (`ppanel-plugin-*`, `ppanel-db-*`) — the same `internal/transient` path the P11
+firewall watchdog uses for `watchdogMode: systemd`. The P11 firewall drop-in now marks `/etc/ufw` optional
+(`ReadWritePaths=-/etc/ufw`): without the `-` the unit failed to start on a host without ufw (226/NAMESPACE).
+
+T4 managed-database backups (`p12-plugins.sh backup-up`, run by the E2E after it installed Docker Engine on p1
+through the docker-engine plugin flow): `lab-backup-p12` (own rest-server, `--private-repos --append-only`, profile
+`p12`, user `node-p1` whose credentials are generated at run time into the gitignored `.lab/backup-p12/`; separate
+from P6's `lab-backup` so `backup-secrets.sh` never rewrites its htpasswd), `lab-registry` (`--no-deps`) with the P6
+helper image built from `infra/backup/helper` and pulled by p1's dockerd by digest (p1 gets
+`/etc/docker/daemon.json` `insecure-registries: [lab-registry:5000]` — LAB ONLY), the helper's own restic copied
+to p1's `/usr/local/bin/restic`, `backup.enabled` + `helperImage` appended to p1's agent config, the repo initialised
+with the node's own append-only identity, then `ppanel-agent` restarted. The pg_dump helper runs in p1's host
+network namespace; the restore test runs the scratch PostgreSQL as a container in p1's dockerd.
+
+Limitations: containers are not VMs — Docker Engine inside p1 runs on a privileged container's kernel. Real-VM runs
+stay BLOCKED.
+
 ## Fixtures (`infra/nginx/fixtures/`)
 
 | File (node-a unless noted)                       | Exercises                                                                                                                                                                                                                             |

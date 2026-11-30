@@ -1,0 +1,12 @@
+# pPanel agent config for ppanel-lab-node-p1 (P12 plugin target; profile `p12`, scripts/lab/p12-plugins.sh).
+# Copied to /etc/ppanel-agent/config.yaml by `p12-plugins.sh enroll p1 <token>`. LAB ONLY.
+centerUrl: http://host.docker.internal:4000
+stateDir: /var/lib/ppanel-agent
+logLevel: info
+plugins:
+  # LAB ONLY: test hooks are refused unless the operator declares the host `lab` here.
+  environment: lab
+  labTestHooks:
+    # P12-T2 rollback proof: every php-fpm install on this node fails verification (check
+    # `lab_forced_failure`) and is rolled back. The other adapters are not affected.
+    forceVerifyFailure: [php-fpm]

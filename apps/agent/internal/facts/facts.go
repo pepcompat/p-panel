@@ -33,6 +33,12 @@ type Facts struct {
 	SSH *sshkeys.Facts `json:"ssh"`
 	// Firewall (P11) is the nftables / ufw / iptables-mode detection; null when not collected.
 	Firewall any `json:"firewall"`
+	// P12 (plugins.Facts parts; null when plugin jobs are disabled): built-in adapter ids, installed
+	// adapters with packages/services/drift, runtime inventory, PostgreSQL clusters.
+	Adapters  any `json:"adapters"`
+	Plugins   any `json:"plugins"`
+	Runtimes  any `json:"runtimes"`
+	Databases any `json:"databases"`
 }
 
 // OSReleasePath is overridable for tests.

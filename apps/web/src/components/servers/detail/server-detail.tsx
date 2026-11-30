@@ -33,6 +33,9 @@ import { LogExplorer } from '@/components/p5/log-explorer';
 import { ServerBackupsTab } from '@/components/p6/scoped-backups';
 import { OpenTerminalAction, ServerSshTab } from '@/components/p10/ssh-access';
 import { ServerFirewallTab } from '@/components/p11/server-firewall-tab';
+import { ServerSoftwareTab } from '@/components/p12/server-software-tab';
+import { ServerRuntimes } from '@/components/p12/runtimes-view';
+import { ServerDatabases } from '@/components/p12/databases-view';
 import type { MessageKey } from '@/i18n/en';
 
 function Header({ server, now }: { server: Server; now: number }) {
@@ -184,6 +187,9 @@ export function ServerDetail({ id, tab }: { id: string; tab: ServerTab }) {
           {tab === 'backups' && <ServerBackupsTab server={server} />}
           {tab === 'terminal' && <ServerSshTab server={server} />}
           {tab === 'firewall' && <ServerFirewallTab server={server} />}
+          {tab === 'software' && <ServerSoftwareTab server={server} />}
+          {tab === 'runtimes' && <ServerRuntimes server={server} />}
+          {tab === 'databases' && <ServerDatabases server={server} />}
           {tab !== 'overview' &&
             tab !== 'network' &&
             tab !== 'settings' &&
@@ -192,7 +198,10 @@ export function ServerDetail({ id, tab }: { id: string; tab: ServerTab }) {
             tab !== 'logs' &&
             tab !== 'backups' &&
             tab !== 'terminal' &&
-            tab !== 'firewall' && <ProposedTab server={server} tab={tab} now={now} />}
+            tab !== 'firewall' &&
+            tab !== 'software' &&
+            tab !== 'runtimes' &&
+            tab !== 'databases' && <ProposedTab server={server} tab={tab} now={now} />}
         </div>
       )}
     </div>

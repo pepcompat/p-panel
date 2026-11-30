@@ -2,3 +2,5 @@
 # migrations because Prisma's schema language cannot express them. One exact statement per line.
 # Unique (user, role, scope) with NULLS NOT DISTINCT — migration 20261117102042_init.
 DROP INDEX "role_bindings_user_role_scope_key";
+# One live managed database per (instance, name) — partial unique index, migration 20261202100000_p12_plugins.
+DROP INDEX "managed_databases_instance_live_name_key";

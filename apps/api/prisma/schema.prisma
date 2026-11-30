@@ -134,38 +134,45 @@ model Server {
   sshFacts         Json?     @map("ssh_facts")
   /// P11: agent firewall detection ({ nftables, ufw, iptablesMode }), null = not reported
   firewallFacts    Json?     @map("firewall_facts")
+  /// P12: agent facts { adapters, plugins, runtimes, databases, reportedAt }, null = not reported
+  pluginFacts      Json?     @map("plugin_facts")
   enrollmentId     String?   @map("enrollment_id") @db.Uuid
   version          Int       @default(1)
   revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(3)
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  group            ServerGroup?              @relation(fields: [groupId], references: [id], onDelete: SetNull)
-  addresses        ServerAddress[]
-  certificates     AgentCertificate[]
-  heartbeats       AgentHeartbeat[]
-  capabilities     ServerCapability[]
-  jobs             Job[]
-  scans            DiscoveryScan[]
-  applications     Application[]
-  managedRouting   ManagedRouting?
-  portAllocations  HostPortAllocation[]
-  containerSamples ContainerSample[]
-  telemetry        ServerTelemetry?
-  incidents        Incident[]
-  backupAccess     BackupRepoAccess[]
-  backupPolicies   BackupPolicy[]
-  connection       ServerConnection?
-  networkInventory ServerNetworkInventory[]
-  connectivityFrom NetworkConnectivityTest[] @relation("connectivityFrom")
-  connectivityTo   NetworkConnectivityTest[] @relation("connectivityTo")
-  gateway          Gateway?
-  sshEndpoints     SshEndpoint[]
-  sshDeployments   SshKeyDeployment[]
-  sshHostKeys      SshHostKey[]
-  sshGrants        SshAccessGrant[]
-  sshSessions      SshSession[]
-  firewallBackends FirewallBackend[]
+  group               ServerGroup?              @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  addresses           ServerAddress[]
+  certificates        AgentCertificate[]
+  heartbeats          AgentHeartbeat[]
+  capabilities        ServerCapability[]
+  jobs                Job[]
+  scans               DiscoveryScan[]
+  applications        Application[]
+  managedRouting      ManagedRouting?
+  portAllocations     HostPortAllocation[]
+  containerSamples    ContainerSample[]
+  telemetry           ServerTelemetry?
+  incidents           Incident[]
+  backupAccess        BackupRepoAccess[]
+  backupPolicies      BackupPolicy[]
+  connection          ServerConnection?
+  networkInventory    ServerNetworkInventory[]
+  connectivityFrom    NetworkConnectivityTest[] @relation("connectivityFrom")
+  connectivityTo      NetworkConnectivityTest[] @relation("connectivityTo")
+  gateway             Gateway?
+  sshEndpoints        SshEndpoint[]
+  sshDeployments      SshKeyDeployment[]
+  sshHostKeys         SshHostKey[]
+  sshGrants           SshAccessGrant[]
+  sshSessions         SshSession[]
+  firewallBackends    FirewallBackend[]
+  pluginInstallations PluginInstallation[]
+  pluginPlanTargets   PluginPlanTarget[]
+  pluginOperations    PluginOperation[]
+  runtimeBindings     RuntimeBinding[]
+  databaseInstances   DatabaseInstance[]
 
   @@index([environment])
   @@index([lastHeartbeatAt])
@@ -290,6 +297,9 @@ model Job {
   error            Json?
   /// P4: set when the agent fetched this job's secrets (fetch-once, container.run_candidate only)
   secretsFetchedAt DateTime? @map("secrets_fetched_at") @db.Timestamptz(3)
+  /// P12: AES-256-GCM JSON of the secret params (JOB_SECRET_PARAMS) — `params` holds [REDACTED];
+  /// merged back only into the agent's task grant, cleared when the job is terminal
+  secretParamsEnc  String?   @map("secret_params_enc")
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -417,6 +427,7 @@ model Application {
   builds               Build[]
   composeVersions      ComposeAppVersion[]
   sourceInspections    SourceInspection[]
+  runtimeBinding       RuntimeBinding?
 
   @@unique([serverId, sourceFindingFingerprint])
   @@unique([serverId, name])
@@ -1745,4 +1756,230 @@ model FirewallRolloutTarget {
   @@index([backendId, status])
   @@index([status])
   @@map("firewall_rollout_targets")
+}
+
+// ---------------------------------------------------------------- P12 plugins, runtimes, databases
+
+/// One plugin (host scope: slot "") or app-scoped runtime version (slot = version) on a server.
+model PluginInstallation {
+  id                String    @id @db.Uuid
+  serverId          String    @map("server_id") @db.Uuid
+  pluginId          String    @map("plugin_id")
+  /// "" for host plugins; the version for app-scoped runtimes (side by side)
+  slot              String    @default("")
+  versionId         String    @map("version_id")
+  adapter           String
+  scope             String
+  options           Json      @default("{}")
+  /// installing | installed | verify_failed | rolled_back | requires_manual_recovery | uninstalling | uninstalled | failed
+  state             String
+  manifestSha256    String    @map("manifest_sha256")
+  lastOperationId   String?   @map("last_operation_id") @db.Uuid
+  packagesInstalled String[]  @default([]) @map("packages_installed")
+  services          Json      @default("[]")
+  verify            Json?
+  recovery          String[]  @default([])
+  drift             Boolean   @default(false)
+  driftDetail       Json      @default("[]") @map("drift_detail")
+  driftCheckedAt    DateTime? @map("drift_checked_at") @db.Timestamptz(3)
+  installedAt       DateTime? @map("installed_at") @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  server Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@unique([serverId, pluginId, slot])
+  @@index([pluginId, state])
+  @@map("plugin_installations")
+}
+
+/// Install / uninstall / update / restart / verify plan over one or more servers (§2).
+model PluginPlan {
+  id               String    @id @db.Uuid
+  pluginId         String    @map("plugin_id")
+  action           String
+  versionId        String    @map("version_id")
+  options          Json      @default("{}")
+  /// the signed manifest the plan was computed from (artifacts are taken only from here)
+  manifest         Json
+  manifestSha256   String    @map("manifest_sha256")
+  risk             String
+  /// preflighting | blocked | awaiting_approval | ready | executing | completed | partially_failed | failed | stale
+  status           String
+  planHash         String?   @map("plan_hash")
+  approvalRequired Boolean   @default(false) @map("approval_required")
+  approvalReasons  String[]  @default([]) @map("approval_reasons")
+  approvedBy       String?   @map("approved_by") @db.Uuid
+  approvedAt       DateTime? @map("approved_at") @db.Timestamptz(3)
+  createdBy        String    @map("created_by") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(3)
+  executedAt       DateTime? @map("executed_at") @db.Timestamptz(3)
+  finishedAt       DateTime? @map("finished_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  targets    PluginPlanTarget[]
+  operations PluginOperation[]
+
+  @@index([pluginId, createdAt])
+  @@index([status])
+  @@map("plugin_plans")
+}
+
+model PluginPlanTarget {
+  id                String  @id @db.Uuid
+  planId            String  @map("plan_id") @db.Uuid
+  serverId          String  @map("server_id") @db.Uuid
+  position          Int
+  /// preflighting | ok | blocked
+  status            String
+  /// findings computed by the Center (os, adapters, dependencies, conflicts, installed state)
+  centerFindings    Json    @default("[]") @map("center_findings")
+  /// findings reported by the agent's plugin.preflight job
+  agentFindings     Json    @default("[]") @map("agent_findings")
+  preflightDone     Boolean @default(false) @map("preflight_done")
+  preflightJobId    String? @map("preflight_job_id") @db.Uuid
+  actions           Json    @default("[]")
+  impact            Json    @default("[]")
+  /// installation state when planned (execute refuses with PLAN_STALE when it changed)
+  installationState String? @map("installation_state")
+  operationId       String? @map("operation_id") @db.Uuid
+
+  plan   PluginPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  server Server     @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, serverId])
+  @@index([preflightJobId])
+  @@map("plugin_plan_targets")
+}
+
+model PluginOperation {
+  id             String    @id @db.Uuid
+  planId         String?   @map("plan_id") @db.Uuid
+  serverId       String    @map("server_id") @db.Uuid
+  pluginId       String    @map("plugin_id")
+  installationId String?   @map("installation_id") @db.Uuid
+  action         String
+  versionId      String    @map("version_id")
+  /// queued | running | succeeded | failed | rolled_back | requires_manual_recovery
+  status         String
+  jobId          String?   @map("job_id") @db.Uuid
+  result         Json?
+  error          Json?
+  recovery       String[]  @default([])
+  createdBy      String?   @map("created_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  finishedAt     DateTime? @map("finished_at") @db.Timestamptz(3)
+
+  plan   PluginPlan? @relation(fields: [planId], references: [id], onDelete: SetNull)
+  server Server      @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@index([serverId, createdAt])
+  @@index([jobId])
+  @@map("plugin_operations")
+}
+
+/// Which runtime an application uses (metadata for deploys and impact; never changes the host).
+model RuntimeBinding {
+  id            String   @id @db.Uuid
+  applicationId String   @unique @map("application_id") @db.Uuid
+  serverId      String   @map("server_id") @db.Uuid
+  runtime       String
+  version       String
+  scope         String
+  createdBy     String   @map("created_by") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  server      Server      @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@index([serverId, runtime, version])
+  @@map("runtime_bindings")
+}
+
+model DatabaseInstance {
+  id                   String   @id @db.Uuid
+  serverId             String   @map("server_id") @db.Uuid
+  engine               String
+  version              String
+  pluginInstallationId String?  @map("plugin_installation_id") @db.Uuid
+  port                 Int
+  /// localhost | private (never any)
+  bind                 String
+  listenAddress        String   @map("listen_address")
+  /// active | inactive | removed
+  status               String
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  server    Server            @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  databases ManagedDatabase[]
+
+  @@unique([serverId, engine, port])
+  @@map("database_instances")
+}
+
+model ManagedDatabase {
+  id              String    @id @db.Uuid
+  instanceId      String    @map("instance_id") @db.Uuid
+  name            String
+  ownerRole       String    @map("owner_role")
+  credentialRefId String    @map("credential_ref_id") @db.Uuid
+  /// creating | ready | failed | dropping | dropped
+  status          String
+  backupPolicyId  String?   @map("backup_policy_id") @db.Uuid
+  /// optional P4 secret reference (application secret `env_key` holds the password)
+  applicationId   String?   @map("application_id") @db.Uuid
+  envKey          String?   @map("env_key")
+  createdBy       String    @map("created_by") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  droppedAt       DateTime? @map("dropped_at") @db.Timestamptz(3)
+
+  instance   DatabaseInstance      @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+  credential DatabaseCredentialRef @relation(fields: [credentialRefId], references: [id], onDelete: Restrict)
+
+  @@index([instanceId, status])
+  @@map("managed_databases")
+}
+
+/// Generated DB role password, AES-256-GCM under PPANEL_MASTER_KEY; never returned by any API.
+model DatabaseCredentialRef {
+  id               String    @id @db.Uuid
+  role             String
+  secretEnc        String    @map("secret_enc")
+  /// rotation in flight: the new password until the agent confirms
+  pendingSecretEnc String?   @map("pending_secret_enc")
+  rotatedAt        DateTime? @map("rotated_at") @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  databases ManagedDatabase[]
+
+  @@map("database_credential_refs")
+}
+
+/// create / rotate / drop of a managed database (approval + step-up in production).
+model DatabaseOperation {
+  id                String    @id @db.Uuid
+  kind              String
+  instanceId        String    @map("instance_id") @db.Uuid
+  managedDatabaseId String?   @map("managed_database_id") @db.Uuid
+  /// awaiting_approval | queued | running | succeeded | failed
+  status            String
+  /// non-secret parameters (names, dropRole)
+  params            Json      @default("{}")
+  planHash          String    @map("plan_hash")
+  approvalRequired  Boolean   @default(false) @map("approval_required")
+  approvedBy        String?   @map("approved_by") @db.Uuid
+  approvedAt        DateTime? @map("approved_at") @db.Timestamptz(3)
+  jobId             String?   @map("job_id") @db.Uuid
+  error             Json?
+  createdBy         String    @map("created_by") @db.Uuid
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  finishedAt        DateTime? @map("finished_at") @db.Timestamptz(3)
+
+  @@index([managedDatabaseId, createdAt])
+  @@index([jobId])
+  @@map("database_operations")
 }

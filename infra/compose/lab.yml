@@ -620,6 +620,94 @@ services:
     labels:
       com.ppanel.lab: 'true'
 
+  # P12 (profile `p12`, scripts/lab/p12-plugins.sh only) — plugin adapters, runtimes, PostgreSQL. LAB ONLY.
+  #   lab-node-p1: Ubuntu 24.04 (P8 image, ROLE=plugin), systemd PID 1, the agent installed as the hardened
+  #                ppanel-agent.service (unit printed by infra/release/install-agent.sh + the P11 firewall
+  #                drop-in) by `p12-plugins.sh enroll p1 <token>`. !!! privileged: true is REQUIRED (systemd,
+  #                transient units, dockerd for the docker-engine adapter) and allowed ONLY for this container.
+  #   lab-node-p2: Debian 12 (slim), no systemd, the agent run directly: only for UNSUPPORTED_OS.
+  # Packages come from the live Ubuntu archive at run time. Start ONLY with --no-deps (never node-a/b/s/f1/f2).
+  lab-node-p1:
+    profiles: [p12]
+    image: ppanel-lab-ubuntu-plugin:dev
+    build:
+      context: ../lab/ubuntu
+      args: { ROLE: plugin }
+    container_name: ppanel-lab-node-p1
+    hostname: lab-node-p1
+    privileged: true # LAB ONLY — systemd PID 1 + transient units + dockerd (infra/lab/README.md P12)
+    restart: 'no'
+    tmpfs: ['/run', '/run/lock', '/tmp']
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    networks:
+      labnet:
+        aliases: [lab-node-p1]
+    volumes:
+      - ${PPANEL_AGENT_BIN_DIR:-../../.lab/agent-bin}:/opt/ppanel-agent:ro
+      - ../release:/opt/ppanel-release:ro
+      - ../../apps/agent/packaging:/opt/ppanel-packaging:ro
+      - ../lab/node/agent-config/p12-node-p1.yaml:/opt/ppanel-lab/config.yaml:ro
+      # dockerd (docker-engine adapter) cannot use overlayfs on the container's own overlay rootfs
+      - node-p1-docker:/var/lib/docker
+      - node-p1-containerd:/var/lib/containerd
+    labels:
+      com.ppanel.lab: 'true'
+
+  # P12-T4: the managed-database backup repository for lab-node-p1 ONLY (separate from P6's lab-backup so its
+  # htpasswd — one user `node-p1`, generated at run time into the gitignored .lab/backup-p12/ by
+  # `p12-plugins.sh backup-up` — never collides with scripts/lab/backup-secrets.sh). rest-server --private-repos
+  # --append-only, lab network only, not published. LAB: http, not https.
+  lab-backup-p12:
+    profiles: [p12]
+    image: restic/rest-server:0.14.0@sha256:d2aff06f47eb38637dff580c3e6bce4af98f386c396a25d32eb6727ec96214a5
+    container_name: ppanel-lab-backup-p12
+    hostname: lab-backup-p12
+    restart: 'no'
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    networks: [labnet]
+    entrypoint:
+      - rest-server
+      - --path=/data
+      - --htpasswd-file=/etc/rest-server/htpasswd
+      - --private-repos
+      - --append-only
+      - --listen=:8000
+      - --log=-
+    volumes:
+      - backup-p12-data:/data
+      - ${PPANEL_LAB_P12_BACKUP_DIR:-../../.lab/backup-p12}/htpasswd:/etc/rest-server/htpasswd:ro
+    healthcheck:
+      test: ['CMD', 'nc', '-z', '127.0.0.1', '8000']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    labels:
+      com.ppanel.lab: 'true'
+
+  lab-node-p2:
+    profiles: [p12]
+    image: debian:12-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+    container_name: ppanel-lab-node-p2
+    hostname: lab-node-p2
+    init: true # docker's tini; the agent is started with `docker exec -d` (no systemd on purpose)
+    entrypoint: ['sleep', 'infinity']
+    restart: 'no'
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    networks: [labnet]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER, KILL]
+    security_opt: ['no-new-privileges:true']
+    volumes:
+      - ${PPANEL_AGENT_BIN_DIR:-../../.lab/agent-bin}:/opt/ppanel-agent:ro
+      - node-p2-agent-state:/var/lib/ppanel-agent
+      - ../lab/node/agent-config/p12-node-p2.yaml:/etc/ppanel-agent/config.yaml:ro
+    labels:
+      com.ppanel.lab: 'true'
+
 networks:
   labnet:
     name: ppanel-lab-net
@@ -665,3 +753,7 @@ volumes:
   node-s-agent-state: {}
   node-f1-agent-state: {}
   node-f2-agent-state: {}
+  node-p1-docker: {}
+  node-p1-containerd: {}
+  node-p2-agent-state: {}
+  backup-p12-data: {}

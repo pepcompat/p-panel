@@ -272,3 +272,29 @@ func TestSSHConfig(t *testing.T) {
 		t.Fatalf("allowRoot+root refused")
 	}
 }
+
+func TestPluginLabHooksRefusedOutsideLab(t *testing.T) {
+	for _, tc := range []struct {
+		yaml string
+		ok   bool
+	}{
+		{"stateDir: /var/lib/x\nplugins:\n  environment: lab\n  labTestHooks:\n    forceVerifyFailure: [php-fpm]\n", true},
+		{"stateDir: /var/lib/x\nplugins:\n  labTestHooks:\n    forceVerifyFailure: [php-fpm]\n", false},
+		{"stateDir: /var/lib/x\nplugins:\n  environment: production\n  labTestHooks:\n    forceVerifyFailure: [php-fpm]\n", false},
+		{"stateDir: /var/lib/x\nplugins:\n  environment: lab\n  labTestHooks:\n    forceVerifyFailure: ['bad id!']\n", false},
+		{"stateDir: /var/lib/x\nplugins:\n  environment: staging\n", false},
+		{"stateDir: /var/lib/x\nplugins:\n  disabled: true\n", true},
+	} {
+		cfg := Default()
+		err := Parse([]byte(tc.yaml), cfg)
+		if err == nil {
+			err = cfg.Validate()
+		}
+		if (err == nil) != tc.ok {
+			t.Errorf("%q: err=%v", tc.yaml, err)
+		}
+		if tc.ok && cfg.Plugins.Environment == "" {
+			t.Errorf("environment not defaulted")
+		}
+	}
+}

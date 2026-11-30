@@ -29,6 +29,7 @@ import (
 	"github.com/ppanel/ppanel/apps/agent/internal/netaddr"
 	"github.com/ppanel/ppanel/apps/agent/internal/nginx"
 	"github.com/ppanel/ppanel/apps/agent/internal/nginxops"
+	"github.com/ppanel/ppanel/apps/agent/internal/plugins"
 	"github.com/ppanel/ppanel/apps/agent/internal/sshkeys"
 	"github.com/ppanel/ppanel/apps/agent/internal/version"
 )
@@ -59,6 +60,8 @@ type Deps struct {
 	SSHEtcDir string
 	// Firewall runs the P11 firewall.* jobs (nil = FIREWALL_DISABLED before ack).
 	Firewall *firewall.Manager
+	// Plugins runs the P12 plugin.* / db.postgres.* jobs (nil = PLUGINS_DISABLED before ack).
+	Plugins *PluginDeps
 }
 
 // RegisterAll registers every allowlisted handler.
@@ -93,6 +96,12 @@ func RegisterAll(r *jobs.Registry, d *Deps) {
 	r.Register(&FirewallApply{d: d, restore: true})
 	r.Register(&FirewallConfirm{d})
 	r.Register(&FirewallRollback{d})
+	for _, k := range plugins.PluginKinds {
+		r.Register(&PluginJob{d: d, kind: k})
+	}
+	for _, k := range plugins.DBKinds {
+		r.Register(&DBJob{d: d, kind: k})
+	}
 }
 
 // ---------------- inventory.collect ----------------
@@ -135,6 +144,13 @@ func (h *Inventory) Run(ctx context.Context, _ any) (any, error) {
 		"ssh": sshkeys.CollectFacts(d.SSHEtcDir),
 		// P11: nftables / ufw / iptables-mode detection (null when firewall jobs are disabled)
 		"firewall": firewallFacts(ctx, d),
+	}
+	// P12: os / adapters / plugins / runtimes / databases (null when plugin jobs are disabled)
+	if d.Plugins != nil && d.Plugins.Facts != nil {
+		f := d.Plugins.Facts.Now(ctx)
+		out["adapters"], out["plugins"], out["runtimes"], out["databases"] = f.Adapters, f.Plugins, f.Runtimes, f.Databases
+	} else {
+		out["adapters"], out["plugins"], out["runtimes"], out["databases"] = nil, nil, nil, nil
 	}
 	return out, nil
 }

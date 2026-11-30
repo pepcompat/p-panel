@@ -22,6 +22,7 @@ import { TelemetryService } from '../observability/telemetry.service';
 import { agentProviderJson, upsertAgentInventory } from '../network/network-common';
 import { FirewallRolloutWorker } from '../firewall/rollout-worker';
 import { upsertHostBackend } from '../firewall/firewall.service';
+import { PluginsService } from '../plugins/plugins.service';
 import { logger } from '../common/logger';
 
 export interface AgentIdentity {
@@ -46,6 +47,7 @@ export class AgentService {
     private readonly jobs: JobsService,
     private readonly telemetry: TelemetryService,
     private readonly firewall: FirewallRolloutWorker,
+    private readonly plugins: PluginsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -83,6 +85,17 @@ export class AgentService {
           os: (input.facts?.os ?? undefined) as Prisma.InputJsonValue | undefined,
           provider: agentProviderJson(input.facts?.provider ?? null),
           ...(input.facts?.ssh ? { sshFacts: input.facts.ssh as Prisma.InputJsonValue } : {}),
+          ...(input.facts?.adapters
+            ? {
+                pluginFacts: {
+                  adapters: input.facts.adapters,
+                  plugins: null,
+                  runtimes: null,
+                  databases: null,
+                  reportedAt: new Date().toISOString(),
+                } as Prisma.InputJsonValue,
+              }
+            : {}),
           ...(input.facts?.firewall
             ? { firewallFacts: input.facts.firewall as Prisma.InputJsonValue }
             : {}),
@@ -271,6 +284,12 @@ export class AgentService {
         .catch((err: unknown) =>
           logger.emit('warn', 'firewall heartbeat ingest failed', { serverId: id.serverId, err }),
         );
+    // P12: adapters / installed plugins (drift) / runtimes / DB instances (never fails the heartbeat)
+    await this.plugins
+      .ingestFacts(id.serverId, hb, now)
+      .catch((err: unknown) =>
+        logger.emit('warn', 'plugin facts ingest failed', { serverId: id.serverId, err }),
+      );
     const life = id.notAfter.getTime() - id.notBefore.getTime();
     return {
       serverTime: now.toISOString(),

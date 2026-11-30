@@ -16,6 +16,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"net/netip"
 	"regexp"
 	"strings"
 
@@ -112,7 +113,24 @@ type Target struct {
 	User              string `json:"user,omitempty"`
 	PasswordSecretKey string `json:"passwordSecretKey,omitempty"`
 	Port              int    `json:"port,omitempty"`
+	// P12 managed database (apps/api managedPostgresBackupTargetSchema): source "managed_database" is a
+	// PostgreSQL installed by the postgresql adapter on the HOST, reached at Host:Port (127.0.0.1 or the
+	// server's private IPv4) by a helper in the host network namespace; app/service are then absent.
+	Source            string `json:"source,omitempty"`
+	ManagedDatabaseID string `json:"managedDatabaseId,omitempty"`
+	CredentialRefID   string `json:"credentialRefId,omitempty"`
+	Host              string `json:"host,omitempty"`
 }
+
+// ManagedScratchImage is the scratch DB image of a managed-database restore when the Center sends none
+// (postgres:16-alpine multi-arch index pinned by digest; PostgreSQL 16 = the adapter major).
+const ManagedScratchImage = "postgres@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d"
+
+// SourceManagedDatabase marks a P12 host-installed (managed) database target.
+const SourceManagedDatabase = "managed_database"
+
+// IsHostDB reports a P12 managed (host-installed) database target.
+func (t Target) IsHostDB() bool { return t.Source == SourceManagedDatabase }
 
 // IsDB reports whether the target is a postgres/mysql dump.
 func (t Target) IsDB() bool { return t.Type == "postgres" || t.Type == "mysql" }
@@ -163,6 +181,46 @@ func checkApp(app string) error {
 		return invalid("app must be an app slug")
 	}
 	return nil
+}
+
+// managedFields are the P12 managed-database fields of a postgres target.
+type managedFields struct {
+	Source            string `json:"source"`
+	ManagedDatabaseID string `json:"managedDatabaseId"`
+	CredentialRefID   string `json:"credentialRefId"`
+	Host              string `json:"host"`
+}
+
+var managedDBIdentRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
+
+// target validates a managed-database target: postgres only, source managed_database, uuids, a literal
+// loopback or private IPv4 host (never a public address), a port, lowercase identifiers, no app/service.
+func (m managedFields) target(typ, app, service, database, user, secretKey string, port int) (Target, error) {
+	if typ != "postgres" || m.Source != SourceManagedDatabase {
+		return Target{}, invalid("managed database targets are postgres with source managed_database")
+	}
+	if app != "" || service != "" {
+		return Target{}, invalid("managed database targets take no app/service")
+	}
+	if !containerops.UUIDRe.MatchString(m.ManagedDatabaseID) || !containerops.UUIDRe.MatchString(m.CredentialRefID) {
+		return Target{}, invalid("managedDatabaseId and credentialRefId must be uuids")
+	}
+	ip, err := netip.ParseAddr(m.Host)
+	if err != nil || !ip.Is4() || ip.String() != m.Host || !(ip.IsLoopback() || ip.IsPrivate()) {
+		return Target{}, invalid("host must be 127.0.0.1 or the server's private IPv4 (never a public address)")
+	}
+	if port < 1 || port > 65535 {
+		return Target{}, invalid("port must be 1..65535")
+	}
+	if !managedDBIdentRe.MatchString(database) || !managedDBIdentRe.MatchString(user) {
+		return Target{}, invalid("database/user must match %s", managedDBIdentRe)
+	}
+	if !containerops.EnvKeyRe.MatchString(secretKey) {
+		return Target{}, invalid("passwordSecretKey must be an env key")
+	}
+	return Target{Type: typ, Source: SourceManagedDatabase, ManagedDatabaseID: m.ManagedDatabaseID,
+		CredentialRefID: m.CredentialRefID, Host: m.Host, Database: database, User: user, PasswordSecretKey: secretKey,
+		Port: port}, nil
 }
 
 func checkDBFields(service, database, user, secretKey string, port int) error {
@@ -260,11 +318,9 @@ func decodeTarget(raw json.RawMessage) (Target, error) {
 			User              string `json:"user"`
 			PasswordSecretKey string `json:"passwordSecretKey"`
 			Port              *int   `json:"port"`
+			managedFields
 		}
 		if err := containerops.DecodeParams(raw, &p); err != nil {
-			return Target{}, err
-		}
-		if err := checkApp(p.App); err != nil {
 			return Target{}, err
 		}
 		port := 0
@@ -273,6 +329,13 @@ func decodeTarget(raw json.RawMessage) (Target, error) {
 			if port < 1 {
 				return Target{}, invalid("port must be 1..65535")
 			}
+		}
+		if p.Source != "" || p.ManagedDatabaseID != "" || p.CredentialRefID != "" || p.Host != "" {
+			t, err := p.managedFields.target(typ, p.App, p.Service, p.Database, p.User, p.PasswordSecretKey, port)
+			return t, err
+		}
+		if err := checkApp(p.App); err != nil {
+			return Target{}, err
 		}
 		if err := checkDBFields(p.Service, p.Database, p.User, p.PasswordSecretKey, port); err != nil {
 			return Target{}, err
@@ -648,18 +711,39 @@ func decodeRestoreTarget(raw json.RawMessage) (RestoreTarget, error) {
 			PasswordSecretKey string  `json:"passwordSecretKey"`
 			Mode              string  `json:"mode"`
 			ScratchImage      *string `json:"scratchImage"`
+			Port              *int    `json:"port"`
+			managedFields
 		}
 		if err := containerops.DecodeParams(raw, &p); err != nil {
 			return RestoreTarget{}, err
 		}
-		if err := checkApp(p.App); err != nil {
-			return RestoreTarget{}, err
+		if p.Source != "" || p.ManagedDatabaseID != "" || p.CredentialRefID != "" || p.Host != "" {
+			// P12 managed databases are only ever restored into an isolated scratch DB (never in place)
+			if p.Mode != "scratch" {
+				return RestoreTarget{}, invalid("a managed database can only be restored in scratch mode")
+			}
+			port := 0
+			if p.Port != nil {
+				port = *p.Port
+			}
+			t, err := p.managedFields.target(typ, p.App, p.Service, p.Database, p.User, p.PasswordSecretKey, port)
+			if err != nil {
+				return RestoreTarget{}, err
+			}
+			rt = RestoreTarget{Target: t, Mode: p.Mode, ScratchImage: ManagedScratchImage}
+		} else {
+			if p.Port != nil {
+				return RestoreTarget{}, invalid("unknown field port")
+			}
+			if err := checkApp(p.App); err != nil {
+				return RestoreTarget{}, err
+			}
+			if err := checkDBFields(p.Service, p.Database, p.User, p.PasswordSecretKey, 0); err != nil {
+				return RestoreTarget{}, err
+			}
+			rt = RestoreTarget{Target: Target{Type: typ, App: p.App, Service: p.Service, Database: p.Database, User: p.User,
+				PasswordSecretKey: p.PasswordSecretKey}, Mode: p.Mode}
 		}
-		if err := checkDBFields(p.Service, p.Database, p.User, p.PasswordSecretKey, 0); err != nil {
-			return RestoreTarget{}, err
-		}
-		rt = RestoreTarget{Target: Target{Type: typ, App: p.App, Service: p.Service, Database: p.Database, User: p.User,
-			PasswordSecretKey: p.PasswordSecretKey}, Mode: p.Mode}
 		if p.ScratchImage != nil {
 			if len(*p.ScratchImage) > 400 || !containerops.ImageDigestRefRe.MatchString(*p.ScratchImage) {
 				return RestoreTarget{}, invalid("scratchImage must be pinned by digest")

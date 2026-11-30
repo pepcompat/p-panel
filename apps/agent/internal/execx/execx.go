@@ -71,6 +71,9 @@ type Cmd struct {
 	// timeout fires, then kills after InterruptGrace. restic uses this to
 	// remove its repository lock and never writes a snapshot for an aborted run.
 	Interrupt bool
+	// Stdin, when set, is fed to the process (P12: SQL for psql — secrets go
+	// through stdin, never argv). nil = /dev/null.
+	Stdin []byte
 }
 
 // MaxArgs / MaxArgBytes bound argv (giant arrays from params can never reach exec).
@@ -96,7 +99,7 @@ type CmdRunner interface {
 // Command-executing git variables (GIT_SSH_COMMAND, GIT_EXEC_PATH,
 // GIT_PROXY_COMMAND, GIT_EXTERNAL_DIFF, GIT_CONFIG_PARAMETERS, ...) are not
 // accepted, and CheckEnv additionally pins the values of the dangerous ones.
-var ExtraEnvKeyRe = regexp.MustCompile(`^(HOME|TMPDIR|GIT_(TERMINAL_PROMPT|CONFIG_NOSYSTEM|CONFIG_GLOBAL|ALLOW_PROTOCOL|LFS_SKIP_SMUDGE|ASKPASS|CONFIG_COUNT|CONFIG_KEY_[0-9]{1,2}|CONFIG_VALUE_[0-9]{1,2})|RESTIC_(PASSWORD|REST_USERNAME|REST_PASSWORD|CACHE_DIR))$`)
+var ExtraEnvKeyRe = regexp.MustCompile(`^(HOME|TMPDIR|GIT_(TERMINAL_PROMPT|CONFIG_NOSYSTEM|CONFIG_GLOBAL|ALLOW_PROTOCOL|LFS_SKIP_SMUDGE|ASKPASS|CONFIG_COUNT|CONFIG_KEY_[0-9]{1,2}|CONFIG_VALUE_[0-9]{1,2})|RESTIC_(PASSWORD|REST_USERNAME|REST_PASSWORD|CACHE_DIR)|DEBIAN_FRONTEND|APT_LISTCHANGES_FRONTEND|NEEDRESTART_MODE|NEEDRESTART_SUSPEND)$`)
 
 // gitConfigKeys are the only config keys that may be injected through
 // GIT_CONFIG_KEY_<n> (none of them can make git run a program).
@@ -113,6 +116,11 @@ var pinnedEnvValues = map[string]map[string]bool{
 	"GIT_CONFIG_NOSYSTEM": {"1": true},
 	"GIT_LFS_SKIP_SMUDGE": {"1": true},
 	"GIT_ALLOW_PROTOCOL":  {"https": true, "git": true, "https:git": true},
+	// P12 package operations: never prompt, never restart other services behind our back
+	"DEBIAN_FRONTEND":          {"noninteractive": true},
+	"APT_LISTCHANGES_FRONTEND": {"none": true},
+	"NEEDRESTART_MODE":         {"l": true},
+	"NEEDRESTART_SUSPEND":      {"1": true},
 }
 
 // CheckEnv validates one extra environment entry (KEY=VALUE) against the
@@ -185,6 +193,9 @@ func (System) RunCmd(ctx context.Context, c Cmd) (Result, error) {
 	cmd.Env = env
 	cmd.Dir = dir
 	cmd.Stdin = nil
+	if c.Stdin != nil {
+		cmd.Stdin = bytes.NewReader(c.Stdin)
+	}
 	cmd.WaitDelay = 2 * time.Second
 	// Own process group: a timeout/cancel signals the WHOLE group, so helpers
 	// a binary forks (git-remote-https, ssh, ...) never outlive the job.

@@ -6,6 +6,14 @@ import {
   firewallInspectParams,
   firewallRollbackParams,
 } from './firewall';
+import {
+  dbPostgresCreateParams,
+  dbPostgresDropParams,
+  dbPostgresRotateParams,
+  dbPostgresStatusParams,
+  pluginOperationParams,
+  pluginPreflightParams,
+} from './plugins';
 
 /** systemd unit name accepted by typed jobs (no path traversal, must start alphanumeric). */
 export const SYSTEMD_UNIT_RE = /^[a-zA-Z0-9][a-zA-Z0-9@._-]{0,127}\.service$/;
@@ -377,6 +385,32 @@ export const backupTargetSchema = z.discriminatedUnion('type', [
     .strict(),
 ]);
 
+/**
+ * P12: logical dump of a pPanel-managed PostgreSQL database on the HOST (not an app network).
+ * Same `postgres` type as the P6 DB target; `source: 'managed_database'` selects the host
+ * connection (`host` = 127.0.0.1 or the server's private IPv4). The password is delivered through
+ * the P6 secrets call (`env[passwordSecretKey]`), resolved by the Center from `credentialRefId`.
+ */
+export const managedPostgresBackupTargetSchema = z
+  .object({
+    type: z.literal('postgres'),
+    source: z.literal('managed_database'),
+    managedDatabaseId: z.string().uuid(),
+    credentialRefId: z.string().uuid(),
+    host: z.string().ip({ version: 'v4' }),
+    port: z.number().int().min(1).max(65535),
+    database: z.string().regex(/^[a-z][a-z0-9_]{0,62}$/),
+    user: z.string().regex(/^[a-z][a-z0-9_]{0,62}$/),
+    passwordSecretKey: z.string().regex(ENV_KEY_RE),
+  })
+  .strict();
+/** Isolated (scratch) restore of a managed-database dump — never in place. */
+export const managedPostgresRestoreTargetSchema = managedPostgresBackupTargetSchema
+  .extend({
+    mode: z.literal('scratch'),
+    scratchImage: imageDigestRefSchema.optional(),
+  })
+  .strict();
 export const backupRepoRefSchema = z
   .object({
     /** rest-server URL incl. the server's private repo path, e.g. https://backup:8000/<serverUser>/ (no credentials). */
@@ -393,7 +427,10 @@ export const backupRunParams = z
     runId: z.string().uuid(),
     policyId: z.string().uuid(),
     repo: backupRepoRefSchema,
-    targets: z.array(backupTargetSchema).min(1).max(20),
+    targets: z
+      .array(z.union([backupTargetSchema, managedPostgresBackupTargetSchema]))
+      .min(1)
+      .max(20),
     tags: z.array(z.string().regex(BACKUP_TAG_RE)).max(20).default([]),
     /** Helper image (restic + pg_dump + mysqldump), must equal the agent's `backup.helperImage`. */
     helperImage: imageDigestRefSchema.optional(),
@@ -494,7 +531,7 @@ export const restoreRunParams = z
     restoreId: z.string().uuid(),
     repo: backupRepoRefSchema,
     snapshotId: z.string().regex(RESTIC_SNAPSHOT_RE),
-    target: restoreTargetSchema,
+    target: z.union([restoreTargetSchema, managedPostgresRestoreTargetSchema]),
     dryRun: z.boolean().default(false),
     helperImage: imageDigestRefSchema.optional(),
     /** Verification after restore: compare with the snapshot manifest (files) / row counts (DB). */
@@ -753,6 +790,21 @@ export const JOB_TYPES = {
   'firewall.confirm': { mutating: true, params: firewallConfirmParams },
   /** P11: restore the apply's snapshot now. */
   'firewall.rollback': { mutating: true, params: firewallRollbackParams },
+  /** P12 read-only: re-check OS / adapter / ports / conflicts / disk / sources for a plan target. */
+  'plugin.preflight': { mutating: false, params: pluginPreflightParams },
+  /** P12: dpkg pre-state → preflight → install → start → verify → (rollback of new packages). */
+  'plugin.install': { mutating: true, params: pluginOperationParams },
+  /** P12 read-only: the adapter's verification checks. */
+  'plugin.verify': { mutating: false, params: pluginOperationParams },
+  'plugin.restart': { mutating: true, params: pluginOperationParams },
+  'plugin.uninstall': { mutating: true, params: pluginOperationParams },
+  'plugin.update': { mutating: true, params: pluginOperationParams },
+  /** P12 read-only: databases, roles, grants, service state, listen addresses. */
+  'db.postgres.status': { mutating: false, params: dbPostgresStatusParams },
+  /** P12: database + role (password via stdin; no CREATEDB / SUPERUSER). Password redacted in storage. */
+  'db.postgres.create': { mutating: true, params: dbPostgresCreateParams },
+  'db.postgres.rotate': { mutating: true, params: dbPostgresRotateParams },
+  'db.postgres.drop': { mutating: true, params: dbPostgresDropParams },
 } as const;
 
 /** Agent result error codes added in P6. */

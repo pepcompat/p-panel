@@ -62,21 +62,18 @@ export const NAV: NavItem[] = [
     href: '/plugins',
     label: 'nav.plugins',
     section: 'nav.section.infrastructure',
-    preview: true,
   },
   {
     id: 'runtimes',
     href: '/runtimes',
     label: 'nav.runtimes',
     section: 'nav.section.infrastructure',
-    preview: true,
   },
   {
     id: 'databases',
     href: '/databases',
     label: 'nav.databases',
     section: 'nav.section.infrastructure',
-    preview: true,
   },
   {
     id: 'monitoring',

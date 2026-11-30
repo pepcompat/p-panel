@@ -130,7 +130,8 @@ func HelperCreateBody(s HelperSpec) map[string]any {
 	if s.User != "" {
 		body["User"] = s.User
 	}
-	if s.Hostname != "" {
+	// Docker refuses a hostname with the host network (P12 host DB targets); restic gets --host anyway
+	if s.Hostname != "" && s.Network != "host" {
 		body["Hostname"] = s.Hostname
 	}
 	return body

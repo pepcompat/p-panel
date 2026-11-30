@@ -2,7 +2,7 @@
 
 > Tracking skeleton created in P0 (2026-11-17). **Maintained by the lead.** States: `TODO | IN_PROGRESS | PASS | FAIL | BLOCKED | NOT_APPLICABLE` (brief §17). PASS requires executed evidence.
 
-Current phase: P11 complete (lab); next P12
+Current phase: P12 complete (lab substitute); next P13
 Last verified revision: (no commits yet)
 
 ## P0
@@ -158,15 +158,15 @@ Phase tests: P11-T1, P11-T2, P11-T3, P11-T4 (see `TEST_REPORT.md`) · Gate: PASS
 
 ## P12
 
-| Task ID | Status | Change/PR | Test command | Evidence | Notes                                                                                                                                                               |
-| ------- | ------ | --------- | ------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P12-01  | TODO   |           |              |          | Signed/verified manifest schema, source trust list, explicit capabilities/dependencies/OS support.                                                                  |
-| P12-02  | TODO   |           |              |          | Plugin preflight (OS, disk, ports, package conflicts, existing services) and structured install/verify/uninstall jobs.                                              |
-| P12-03  | TODO   |           |              |          | Implement first adapters **Fail2ban, Docker Engine/Compose, Node.js, PHP/PHP-FPM, PostgreSQL**; subsequent catalog entries listed but **unsupported** until tested. |
-| P12-04  | TODO   |           |              |          | Runtime inventory/version changes and server-wide vs app-scoped policy.                                                                                             |
-| P12-05  | TODO   |           |              |          | Database lifecycle via narrowly scoped adapters, secret refs, backups and isolated restore tests.                                                                   |
+| Task ID | Status | Change/PR | Test command                              | Evidence                                                                                                                                                                                                 | Notes                                                                                                                                                               |
+| ------- | ------ | --------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P12-01  | PASS   |           | e2e_p12.py (T1/T3) + p12-plugins unit     | docs/evidence/2026-11-30/p12-e2e.json; ed25519-signed manifests (no commands), trust list via PPANEL_CATALOG_TRUSTED_KEYS, capabilities/dependencies/OS support; production catalog key BLOCKED          | Signed/verified manifest schema, source trust list, explicit capabilities/dependencies/OS support.                                                                  |
+| P12-02  | PASS   |           | e2e_p12.py (T1/T2)                        | docs/evidence/2026-11-30/p12-e2e.json; agent preflight (OS, disk, ports, conflicts, sources), typed install/verify/restart/uninstall jobs in a transient unit, rollback of newly installed packages only | Plugin preflight (OS, disk, ports, package conflicts, existing services) and structured install/verify/uninstall jobs.                                              |
+| P12-03  | PASS   |           | e2e_p12.py + Go plugins tests             | docs/evidence/2026-11-30/p12-e2e.json; verified adapters fail2ban, docker-engine, nodejs-system, nodejs-app, php-fpm, postgresql; 13 catalog entries listed as unsupported                               | Implement first adapters **Fail2ban, Docker Engine/Compose, Node.js, PHP/PHP-FPM, PostgreSQL**; subsequent catalog entries listed but **unsupported** until tested. |
+| P12-04  | PASS   |           | e2e_p12.py (runtimes)                     | docs/evidence/2026-11-30/p12-e2e.json; runtime facts, host-wide impact list, app-scoped Node side by side, RuntimeBinding, RUNTIME_IN_USE                                                                | Runtime inventory/version changes and server-wide vs app-scoped policy.                                                                                             |
+| P12-05  | PASS   |           | e2e_p12.py (T4) + p12-plugins integration | docs/evidence/2026-11-30/p12-e2e.json; postgresql adapter bound to localhost/private, db.postgres.* with encrypted credential refs, P6 backup + isolated scratch restore                                 | Database lifecycle via narrowly scoped adapters, secret refs, backups and isolated restore tests.                                                                   |
 
-Phase tests: P12-T1, P12-T2, P12-T3, P12-T4 (see `TEST_REPORT.md`) · Gate: TODO
+Phase tests: P12-T1, P12-T2, P12-T3, P12-T4 (see `TEST_REPORT.md`) · Gate: PASS (lab substitute; only verified adapters installable, failed installs report state + recovery; real VM BLOCKED)
 
 ## P13
 

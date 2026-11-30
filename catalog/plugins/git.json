@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "publisher": "ppanel",
+  "dependsOn": [],
+  "conflicts": {
+    "packages": [],
+    "plugins": []
+  },
+  "services": [],
+  "ports": [],
+  "options": [],
+  "id": "git",
+  "name": "Git",
+  "summary": "Git \u2014 listed, not installable.",
+  "description": "No verified adapter yet.",
+  "category": "utilities",
+  "support": "unsupported",
+  "adapter": null,
+  "scope": "host",
+  "os": [],
+  "versions": [],
+  "risk": "low",
+  "actions": [],
+  "verification": "Not installable: no verified adapter.",
+  "rollback": "Not installable: nothing is changed."
+}

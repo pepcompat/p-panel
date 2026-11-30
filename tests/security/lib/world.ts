@@ -10,7 +10,12 @@ import {
   resetDb,
   type TestApp,
 } from '../../../apps/api/test/integration/helpers';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { encryptSecret, sha256Hex } from '../../../apps/api/src/common/crypto';
+import { sealDbPassword } from '../../../apps/api/src/plugins/db-credentials';
 import { uuidv7 } from '../../../apps/api/src/common/ids';
 import { credentialAad, generateEd25519 } from '../../../apps/api/src/ssh/ssh-keys';
 
@@ -75,6 +80,30 @@ export interface WorldIds {
   fwBackendA: string;
   fwRolloutA: string;
   fwCloud: string;
+  // P12
+  pluginPlanA: string;
+  pluginOperationA: string;
+  pluginInstallationA: string;
+  dbInstanceA: string;
+  managedDbA: string;
+  dbCredentialA: string;
+  dbOperationA: string;
+}
+
+const REPO = path.resolve(__dirname, '../../..');
+
+/** P12: a catalog signed at run time with a throw-away key (never committed). */
+export function signedCatalog(): Record<string, string> {
+  const root = mkdtempSync(path.join(tmpdir(), 'sec-catalog-'));
+  const key = path.join(root, 'catalog.key');
+  const dir = path.join(root, 'signed');
+  const sign = path.join(REPO, 'scripts/catalog/sign.mjs');
+  execFileSync(process.execPath, [sign, '--gen-key', key], { stdio: 'pipe' });
+  execFileSync(process.execPath, [sign, '--key', key, '--out', dir], { stdio: 'pipe' });
+  return {
+    PPANEL_CATALOG_DIR: dir,
+    PPANEL_CATALOG_TRUSTED_KEYS: readFileSync(`${key}.pub`, 'utf8').trim(),
+  };
 }
 
 export interface World {
@@ -110,7 +139,7 @@ export async function buildWorld(
   existing?: TestApp,
   overrides?: Record<string, string>,
 ): Promise<World> {
-  const t = existing ?? (await bootApp(overrides));
+  const t = existing ?? (await bootApp({ ...signedCatalog(), ...overrides }));
   t.limiter.reset();
   await resetDb(t.prisma);
   const db = t.prisma;
@@ -836,6 +865,119 @@ export async function buildWorld(
     },
   });
 
+  // ---------------------------------------------------------------- P12 plugins / databases on A
+  const f2b = JSON.parse(readFileSync(path.join(REPO, 'catalog/plugins/fail2ban.json'), 'utf8'));
+  const pluginPlanA = uuidv7();
+  await db.pluginPlan.create({
+    data: {
+      id: pluginPlanA,
+      pluginId: 'fail2ban',
+      action: 'install',
+      versionId: 'archive',
+      options: { banTime: '1h' },
+      manifest: f2b,
+      manifestSha256: hex64('6'),
+      risk: 'low',
+      status: 'awaiting_approval',
+      planHash: hex64('7'),
+      approvalRequired: true,
+      approvalReasons: ['production'],
+      createdBy: ownerId,
+      expiresAt: new Date(Date.now() + 3_600_000),
+      targets: {
+        create: [
+          {
+            id: uuidv7(),
+            serverId: serverA,
+            position: 0,
+            status: 'ok',
+            preflightDone: true,
+            actions: [`install on srv-${MARK_A}`],
+            installationState: null,
+          },
+        ],
+      },
+    },
+  });
+  const pluginInstallationA = uuidv7();
+  const pluginOperationA = uuidv7();
+  await db.pluginInstallation.create({
+    data: {
+      id: pluginInstallationA,
+      serverId: serverA,
+      pluginId: 'postgresql',
+      versionId: '16',
+      adapter: 'postgresql',
+      scope: 'host',
+      options: { bind: 'localhost', port: 5432 },
+      state: 'installed',
+      manifestSha256: hex64('8'),
+      lastOperationId: pluginOperationA,
+      recovery: [`recover-${MARK_A}`],
+    },
+  });
+  await db.pluginOperation.create({
+    data: {
+      id: pluginOperationA,
+      serverId: serverA,
+      pluginId: 'postgresql',
+      installationId: pluginInstallationA,
+      action: 'install',
+      versionId: '16',
+      status: 'succeeded',
+      result: { status: 'installed', note: `op-${MARK_A}` },
+      createdBy: ownerId,
+    },
+  });
+  const dbInstanceA = uuidv7();
+  await db.databaseInstance.create({
+    data: {
+      id: dbInstanceA,
+      serverId: serverA,
+      engine: 'postgresql',
+      version: '16.10',
+      pluginInstallationId: pluginInstallationA,
+      port: 5432,
+      bind: 'localhost',
+      listenAddress: '127.0.0.1',
+      status: 'active',
+    },
+  });
+  const dbCredentialA = uuidv7();
+  await db.databaseCredentialRef.create({
+    data: {
+      id: dbCredentialA,
+      role: 'dba_marka',
+      secretEnc: sealDbPassword(t.config.masterKey, dbCredentialA, 'w'.repeat(43)),
+    },
+  });
+  const managedDbA = uuidv7();
+  await db.managedDatabase.create({
+    data: {
+      id: managedDbA,
+      instanceId: dbInstanceA,
+      name: 'db_marka',
+      ownerRole: 'dba_marka',
+      credentialRefId: dbCredentialA,
+      status: 'ready',
+      createdBy: ownerId,
+    },
+  });
+  const dbOperationA = uuidv7();
+  await db.databaseOperation.create({
+    data: {
+      id: dbOperationA,
+      kind: 'rotate',
+      instanceId: dbInstanceA,
+      managedDatabaseId: managedDbA,
+      status: 'awaiting_approval',
+      params: { role: 'dba_marka' },
+      planHash: hex64('9'),
+      approvalRequired: true,
+      createdBy: ownerId,
+    },
+  });
+
   // ---------------------------------------------------------------- enrollment / users
   const en = await t.http
     .post('/api/v1/enrollments')
@@ -909,6 +1051,13 @@ export async function buildWorld(
     fwBackendA,
     fwRolloutA,
     fwCloud,
+    pluginPlanA,
+    pluginOperationA,
+    pluginInstallationA,
+    dbInstanceA,
+    managedDbA,
+    dbCredentialA,
+    dbOperationA,
   };
   void sha256Hex;
   // server-B principals must never see any of these (global admin objects included: they need a

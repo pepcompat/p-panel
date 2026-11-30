@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "publisher": "ppanel",
+  "dependsOn": [],
+  "conflicts": {
+    "packages": [],
+    "plugins": []
+  },
+  "services": [],
+  "ports": [],
+  "options": [],
+  "id": "nginx",
+  "name": "Nginx",
+  "summary": "Nginx \u2014 listed, not installable.",
+  "description": "Nginx is adopted and managed through discovery and revisions; package installation is not offered yet.",
+  "category": "web",
+  "support": "unsupported",
+  "adapter": null,
+  "scope": "host",
+  "os": [],
+  "versions": [],
+  "risk": "low",
+  "actions": [],
+  "verification": "Not installable: no verified adapter.",
+  "rollback": "Not installable: nothing is changed."
+}

@@ -20,3 +20,4 @@ export * from './backup';
 export * from './network';
 export * from './ssh';
 export * from './firewall';
+export * from './plugins';

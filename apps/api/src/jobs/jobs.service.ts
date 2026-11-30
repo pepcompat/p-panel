@@ -4,6 +4,7 @@ import {
   ERROR_CODES,
   isJobType,
   type Job,
+  JOB_SECRET_PARAMS,
   JOB_TYPES,
   type JobStatus,
   type JobType,
@@ -14,10 +15,17 @@ import type { Job as JobRow, Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { AuthService } from '../auth/auth.service';
 import { AppError } from '../common/app-error';
-import { randomToken, safeEqual, sha256Hex, stableStringify } from '../common/crypto';
+import {
+  decryptSecret,
+  encryptSecret,
+  randomToken,
+  safeEqual,
+  sha256Hex,
+  stableStringify,
+} from '../common/crypto';
 import { zodDetails } from '../common/exception.filter';
 import { uuidv7 } from '../common/ids';
-import { logger } from '../common/logger';
+import { logger, redactKnownValues } from '../common/logger';
 import { isUniqueViolation, PrismaService } from '../common/prisma.service';
 import type { AuthUser } from '../common/principal';
 import { buildWhere, paginate, type ParsedQuery } from '../common/query-builder';
@@ -68,7 +76,69 @@ export const RESTRICTED_JOB_TYPES: readonly JobType[] = [
   'firewall.apply',
   'firewall.confirm',
   'firewall.rollback',
+  // P12: plugin + database jobs are driven by the plan / database workflows (signed manifest,
+  // preflight, approvals; db.postgres.create/rotate carry a generated password)
+  'plugin.preflight',
+  'plugin.install',
+  'plugin.verify',
+  'plugin.restart',
+  'plugin.uninstall',
+  'plugin.update',
+  'db.postgres.status',
+  'db.postgres.create',
+  'db.postgres.rotate',
+  'db.postgres.drop',
 ];
+
+export const REDACTED_PARAM = '[REDACTED]';
+const secretAad = (jobId: string) => `job-secret-params:${jobId}`;
+
+/**
+ * P12: moves the secret params of a job type (JOB_SECRET_PARAMS) out of `params`: they are
+ * replaced by `[REDACTED]` and stored AES-256-GCM encrypted in `jobs.secret_params_enc`.
+ */
+export function sealSecretParams(
+  masterKey: Buffer,
+  jobId: string,
+  type: string,
+  params: Record<string, unknown>,
+): { params: Record<string, unknown>; secretParamsEnc: string | null } {
+  const keys = JOB_SECRET_PARAMS[type] ?? [];
+  const secret: Record<string, unknown> = {};
+  const stored = { ...params };
+  for (const k of keys)
+    if (stored[k] !== undefined) {
+      secret[k] = stored[k];
+      stored[k] = REDACTED_PARAM;
+    }
+  if (Object.keys(secret).length === 0) return { params, secretParamsEnc: null };
+  return {
+    params: stored,
+    secretParamsEnc: encryptSecret(masterKey, JSON.stringify(secret), secretAad(jobId)),
+  };
+}
+
+/** The decrypted secret params of a job (empty when none / undecryptable). */
+export function openSecretParams(
+  masterKey: Buffer,
+  jobId: string,
+  enc: string | null,
+): Record<string, unknown> {
+  if (!enc) return {};
+  try {
+    return JSON.parse(decryptSecret(masterKey, enc, secretAad(jobId)).toString('utf8')) as Record<
+      string,
+      unknown
+    >;
+  } catch (err) {
+    logger.emit('error', 'job secret params undecryptable', { jobId, err });
+    return {};
+  }
+}
+
+function secretValues(v: Record<string, unknown>): string[] {
+  return Object.values(v).filter((x): x is string => typeof x === 'string');
+}
 
 /** Mutating jobs lock a per-server resource so two never run concurrently on the same target. */
 export function resourceKeyFor(
@@ -89,6 +159,9 @@ export function resourceKeyFor(
   if (type === 'ssh.keys.sync') return `ssh_keys:${String(params.user)}`;
   // P11: apply / confirm / rollback of pPanel's firewall objects serialize per server
   if (type.startsWith('firewall.')) return `firewall:${serverId ?? ''}`;
+  // P12: package / service operations share the host's dpkg lock → one at a time per server
+  if (type.startsWith('plugin.')) return `plugin:${serverId ?? ''}`;
+  if (type.startsWith('db.postgres.')) return `db:${String(params.instanceId)}`;
   // P6: backups serialize per repository (agent holds a per-repo mutex too); restores of an app
   // target share the app lock with container/compose jobs
   if (type === 'backup.run')
@@ -162,12 +235,14 @@ export class JobsService {
       this.assertAgentCurrent(input.type, srv?.agentVersion ?? null);
     }
     const id = uuidv7();
+    const sealed = sealSecretParams(this.config.masterKey, id, input.type, params);
     const row = await tx.job.create({
       data: {
         id,
         serverId: input.serverId,
         type: input.type,
-        params: params as Prisma.InputJsonValue,
+        params: sealed.params as Prisma.InputJsonValue,
+        secretParamsEnc: sealed.secretParamsEnc,
         status: 'queued',
         mutating: def.mutating,
         resourceKey: resourceKeyFor(input.type, params, input.serverId),
@@ -185,7 +260,7 @@ export class JobsService {
         targetType: 'job',
         targetId: id,
         result: 'success',
-        diff: { serverId: input.serverId, type: input.type, params },
+        diff: { serverId: input.serverId, type: input.type, params: sealed.params },
         metadata: { serverId: input.serverId, type: input.type, ...input.metadata },
       },
       tx,
@@ -362,6 +437,7 @@ export class JobsService {
         status: 'cancelled',
         finishedAt: new Date(),
         leaseTokenHash: null,
+        secretParamsEnc: null,
         error: { code: 'CANCELLED' },
       },
     });
@@ -430,7 +506,11 @@ export class JobsService {
           grants.push({
             jobId: job.id,
             type: job.type as JobType,
-            params: job.params as Record<string, unknown>,
+            // P12: secret params exist in clear only inside the grant sent over mTLS
+            params: {
+              ...(job.params as Record<string, unknown>),
+              ...openSecretParams(this.config.masterKey, job.id, job.secretParamsEnc),
+            },
             idempotencyKey: job.idempotencyKey,
             issuedAt: now.toISOString(),
             expiresAt: job.expiresAt.toISOString(),
@@ -511,22 +591,28 @@ export class JobsService {
         await tx.job.update({ where: { id: jobId }, data: this.lapsedTransition(job, now) });
         return 'expired' as const;
       }
-      const error =
+      const known = secretValues(
+        openSecretParams(this.config.masterKey, job.id, job.secretParamsEnc),
+      );
+      const rawError =
         input.error == null
           ? null
           : typeof input.error === 'string'
             ? { message: input.error }
             : input.error;
+      const error = rawError && known.length ? redactKnownValues(rawError, known) : rawError;
+      const output = known.length ? redactKnownValues(input.output ?? null, known) : input.output;
       // `rejected` (agent refused the grant) is persisted as `failed` carrying the REJECTED_* code.
       const status = input.status === 'succeeded' ? 'succeeded' : 'failed';
       await tx.job.update({
         where: { id: jobId },
         data: {
           status,
-          result: (input.output ?? null) as Prisma.InputJsonValue,
+          result: (output ?? null) as Prisma.InputJsonValue,
           error: (error ?? undefined) as Prisma.InputJsonValue | undefined,
           finishedAt: now,
           leaseUntil: null,
+          secretParamsEnc: null,
         },
       });
       await this.audit.record(
@@ -587,6 +673,7 @@ export class JobsService {
         status: 'expired',
         finishedAt: now,
         leaseUntil: null,
+        secretParamsEnc: null,
         error: { code: job.mutating ? 'LEASE_EXPIRED' : 'TTL_EXPIRED' },
       };
     }
@@ -605,7 +692,12 @@ export class JobsService {
   }> {
     const expiredQueued = await this.prisma.job.updateMany({
       where: { status: 'queued', expiresAt: { lte: now } },
-      data: { status: 'expired', finishedAt: now, error: { code: 'TTL_EXPIRED' } },
+      data: {
+        status: 'expired',
+        finishedAt: now,
+        secretParamsEnc: null,
+        error: { code: 'TTL_EXPIRED' },
+      },
     });
     const lapsed = {
       status: { in: ['leased', 'running'] },
@@ -617,6 +709,7 @@ export class JobsService {
         status: 'expired',
         finishedAt: now,
         leaseUntil: null,
+        secretParamsEnc: null,
         error: { code: 'LEASE_EXPIRED' },
       },
     });
@@ -626,6 +719,7 @@ export class JobsService {
         status: 'expired',
         finishedAt: now,
         leaseUntil: null,
+        secretParamsEnc: null,
         error: { code: 'TTL_EXPIRED' },
       },
     });

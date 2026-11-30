@@ -64,6 +64,15 @@ export async function bootApp(overrides: Record<string, string> = {}): Promise<T
 }
 
 const TABLES = [
+  'database_operations',
+  'managed_databases',
+  'database_credential_refs',
+  'database_instances',
+  'runtime_bindings',
+  'plugin_operations',
+  'plugin_plan_targets',
+  'plugin_plans',
+  'plugin_installations',
   'firewall_rollout_targets',
   'firewall_rollouts',
   'firewall_observations',

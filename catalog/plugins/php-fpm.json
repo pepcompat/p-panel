@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "publisher": "ppanel",
+  "dependsOn": [],
+  "conflicts": {
+    "packages": [],
+    "plugins": []
+  },
+  "services": ["php8.3-fpm.service"],
+  "ports": [],
+  "options": [
+    {
+      "key": "extMbstring",
+      "type": "boolean",
+      "label": "mbstring extension",
+      "default": true
+    },
+    {
+      "key": "extXml",
+      "type": "boolean",
+      "label": "xml extension",
+      "default": true
+    },
+    {
+      "key": "extCurl",
+      "type": "boolean",
+      "label": "curl extension",
+      "default": true
+    },
+    {
+      "key": "extIntl",
+      "type": "boolean",
+      "label": "intl extension",
+      "default": false
+    },
+    {
+      "key": "extZip",
+      "type": "boolean",
+      "label": "zip extension",
+      "default": false
+    },
+    {
+      "key": "extGd",
+      "type": "boolean",
+      "label": "gd extension",
+      "default": false
+    },
+    {
+      "key": "extBcmath",
+      "type": "boolean",
+      "label": "bcmath extension",
+      "default": false
+    },
+    {
+      "key": "extMysql",
+      "type": "boolean",
+      "label": "mysql extension",
+      "default": false
+    },
+    {
+      "key": "extPgsql",
+      "type": "boolean",
+      "label": "pgsql extension",
+      "default": false
+    }
+  ],
+  "id": "php-fpm",
+  "name": "PHP-FPM 8.3",
+  "summary": "PHP 8.3 FastCGI process manager with an extension allowlist.",
+  "description": "Installs php8.3-fpm from the Ubuntu archive plus the selected extensions from a fixed allowlist. Host-wide runtime: applications on the server are listed in the plan's impact list and production changes need approval.",
+  "category": "runtimes",
+  "support": "verified",
+  "adapter": "php-fpm",
+  "scope": "host",
+  "os": [
+    {
+      "id": "ubuntu",
+      "versions": ["24.04"],
+      "arch": ["amd64", "arm64"]
+    }
+  ],
+  "versions": [
+    {
+      "id": "8.3",
+      "label": "PHP 8.3 (Ubuntu 24.04 archive)",
+      "default": true
+    }
+  ],
+  "risk": "medium",
+  "actions": ["install", "verify", "restart", "uninstall", "update"],
+  "verification": "php8.3-fpm.service is active, `php-fpm8.3 -t` succeeds and every selected extension is listed by `php -m`.",
+  "rollback": "Stops php8.3-fpm.service and purges only the packages this operation newly installed."
+}

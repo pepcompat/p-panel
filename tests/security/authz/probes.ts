@@ -810,6 +810,67 @@ export const PROBES: Probe[] = [
     (i) => `/api/v1/provider-integrations/${i.provider}/firewall-write`,
     { body: () => ({ enabled: true }) },
   ),
+  // ------------------------------------------------------------------ P12 plugins / runtimes / databases
+  r('GET /api/v1/plugins', () => '/api/v1/plugins'),
+  r('GET /api/v1/plugins/:id', () => '/api/v1/plugins/postgresql', {
+    globalRead: 'catalog entries are global; per-server installations are filtered by scope',
+  }),
+  r('POST /api/v1/plugins/reload', () => '/api/v1/plugins/reload', { body: () => ({}) }),
+  r('POST /api/v1/plugins/:id/plans', () => '/api/v1/plugins/fail2ban/plans', {
+    body: (i) => ({ serverIds: [i.serverA], options: {} }),
+  }),
+  r('GET /api/v1/plugin-plans/:id', (i) => `/api/v1/plugin-plans/${i.pluginPlanA}`),
+  r(
+    'POST /api/v1/plugin-plans/:id/approve',
+    (i) => `/api/v1/plugin-plans/${i.pluginPlanA}/approve`,
+    { body: () => ({}) },
+  ),
+  r(
+    'POST /api/v1/plugin-plans/:id/execute',
+    (i) => `/api/v1/plugin-plans/${i.pluginPlanA}/execute`,
+    { body: () => ({}) },
+  ),
+  r('GET /api/v1/plugin-operations/:id', (i) => `/api/v1/plugin-operations/${i.pluginOperationA}`),
+  r('GET /api/v1/servers/:id/plugins', (i) => `/api/v1/servers/${i.serverA}/plugins`),
+  r('GET /api/v1/servers/:id/runtimes', (i) => `/api/v1/servers/${i.serverA}/runtimes`),
+  r(
+    'POST /api/v1/applications/:id/runtime-binding',
+    (i) => `/api/v1/applications/${i.appA}/runtime-binding`,
+    { body: () => ({ runtime: 'node', version: '22.23.5', scope: 'app' }) },
+  ),
+  r('GET /api/v1/servers/:id/databases', (i) => `/api/v1/servers/${i.serverA}/databases`),
+  r(
+    'GET /api/v1/database-instances/:id/databases',
+    (i) => `/api/v1/database-instances/${i.dbInstanceA}/databases`,
+  ),
+  r(
+    'POST /api/v1/database-instances/:id/databases',
+    (i) => `/api/v1/database-instances/${i.dbInstanceA}/databases`,
+    { body: () => ({ name: 'probe_db' }) },
+  ),
+  r(
+    'POST /api/v1/managed-databases/:id/rotate',
+    (i) => `/api/v1/managed-databases/${i.managedDbA}/rotate`,
+    { body: () => ({}) },
+  ),
+  r(
+    'POST /api/v1/managed-databases/:id/drop',
+    (i) => `/api/v1/managed-databases/${i.managedDbA}/drop`,
+    { body: () => ({ confirm: 'db_marka' }) },
+  ),
+  r(
+    'POST /api/v1/managed-databases/:id/backup-policy',
+    (i) => `/api/v1/managed-databases/${i.managedDbA}/backup-policy`,
+    {
+      body: (i) => ({ repositoryId: i.repo, schedule: { cron: '0 3 * * *', timezone: 'UTC' } }),
+    },
+  ),
+  r('GET /api/v1/database-operations/:id', (i) => `/api/v1/database-operations/${i.dbOperationA}`),
+  r(
+    'POST /api/v1/database-operations/:id/approve',
+    (i) => `/api/v1/database-operations/${i.dbOperationA}/approve`,
+    { body: () => ({}) },
+  ),
   r('GET /api/v1/servers', () => '/api/v1/servers'),
   r('GET /api/v1/servers/:id', (i) => `/api/v1/servers/${i.serverA}`),
   r('PATCH /api/v1/servers/:id', (i) => `/api/v1/servers/${i.serverA}`, {

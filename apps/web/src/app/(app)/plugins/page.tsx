@@ -1,7 +1,7 @@
-import { PluginsPreview } from '@/components/preview/infrastructure';
+import { CatalogView } from '@/components/p12/catalog-view';
 
-export const metadata = { title: 'Plugins' };
+export const metadata = { title: 'Plugins & Software' };
 
 export default function Page() {
-  return <PluginsPreview />;
+  return <CatalogView />;
 }

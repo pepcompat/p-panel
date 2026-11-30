@@ -83,6 +83,12 @@ import { FirewallPlanner } from './firewall/firewall-planner';
 import { FirewallService } from './firewall/firewall.service';
 import { FirewallRolloutsService } from './firewall/rollouts.service';
 import { FirewallRolloutWorker } from './firewall/rollout-worker';
+import { PluginCatalogService } from './plugins/catalog.service';
+import { DatabasesService } from './plugins/databases.service';
+import { PluginPlansService } from './plugins/plans.service';
+import { PluginsController } from './plugins/plugins.controller';
+import { PluginsService } from './plugins/plugins.service';
+import { RuntimesService } from './plugins/runtimes.service';
 
 /** Center API modular monolith. Config is injected so tests can boot isolated instances. */
 @Module({})
@@ -112,6 +118,7 @@ export class AppModule {
         GatewaysController,
         SshController,
         FirewallController,
+        PluginsController,
       ],
       providers: [
         { provide: APP_CONFIG, useValue: config },
@@ -177,6 +184,12 @@ export class AppModule {
         FirewallService,
         FirewallRolloutWorker,
         FirewallRolloutsService,
+        // P12 plugins, runtimes, databases
+        PluginCatalogService,
+        PluginsService,
+        PluginPlansService,
+        RuntimesService,
+        DatabasesService,
         AgentService,
         AgentGatewayServer,
         { provide: APP_GUARD, useClass: AuthGuard },

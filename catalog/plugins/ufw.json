@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "publisher": "ppanel",
+  "dependsOn": [],
+  "conflicts": {
+    "packages": [],
+    "plugins": []
+  },
+  "services": [],
+  "ports": [],
+  "options": [],
+  "id": "ufw",
+  "name": "UFW",
+  "summary": "UFW \u2014 listed, not installable.",
+  "description": "Host firewall rules are managed by pPanel firewall policies (P11), not by a plugin.",
+  "category": "security",
+  "support": "unsupported",
+  "adapter": null,
+  "scope": "host",
+  "os": [],
+  "versions": [],
+  "risk": "low",
+  "actions": [],
+  "verification": "Not installable: no verified adapter.",
+  "rollback": "Not installable: nothing is changed."
+}

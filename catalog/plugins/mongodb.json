@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "publisher": "ppanel",
+  "dependsOn": [],
+  "conflicts": {
+    "packages": [],
+    "plugins": []
+  },
+  "services": [],
+  "ports": [],
+  "options": [],
+  "id": "mongodb",
+  "name": "MongoDB",
+  "summary": "MongoDB \u2014 listed, not installable.",
+  "description": "Not in the Ubuntu archive; third-party repositories are not trusted sources.",
+  "category": "databases",
+  "support": "unsupported",
+  "adapter": null,
+  "scope": "host",
+  "os": [],
+  "versions": [],
+  "risk": "low",
+  "actions": [],
+  "verification": "Not installable: no verified adapter.",
+  "rollback": "Not installable: nothing is changed."
+}

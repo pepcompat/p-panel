@@ -5,6 +5,7 @@ import { p6Th } from './p6';
 import { p9Th } from './p9';
 import { p10Th } from './p10';
 import { p11Th } from './p11';
+import { p12Th } from './p12';
 
 /**
  * Thai messages. Partial by type so a missing key falls back to English at runtime;
@@ -18,6 +19,7 @@ export const th: Partial<Record<MessageKey, string>> = {
   ...p9Th,
   ...p10Th,
   ...p11Th,
+  ...p12Th,
   'app.name': 'pPanel',
   'app.tagline': 'center v0.1',
   'app.skipToContent': 'ข้ามไปยังเนื้อหา',

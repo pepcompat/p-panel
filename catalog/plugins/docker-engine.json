@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "publisher": "ppanel",
+  "dependsOn": [],
+  "conflicts": {
+    "packages": [
+      "podman-docker",
+      "docker-ce",
+      "docker-ce-cli",
+      "containerd.io",
+      "docker-engine",
+      "moby-engine",
+      "moby-cli"
+    ],
+    "plugins": []
+  },
+  "services": ["docker.service", "containerd.service"],
+  "ports": [],
+  "options": [],
+  "id": "docker-engine",
+  "name": "Docker Engine",
+  "summary": "Docker Engine and Compose v2 from the Ubuntu archive.",
+  "description": "Installs docker.io and docker-compose-v2 from the Ubuntu archive (never a third-party repository). Refuses hosts that already carry another Docker distribution (docker-ce, podman-docker, moby).",
+  "category": "containers",
+  "support": "verified",
+  "adapter": "docker-engine",
+  "scope": "host",
+  "os": [
+    {
+      "id": "ubuntu",
+      "versions": ["24.04"],
+      "arch": ["amd64", "arm64"]
+    }
+  ],
+  "versions": [
+    {
+      "id": "archive",
+      "label": "Ubuntu 24.04 archive (docker.io + docker-compose-v2)",
+      "default": true
+    }
+  ],
+  "risk": "high",
+  "actions": ["install", "verify", "restart", "uninstall", "update"],
+  "verification": "docker.service and containerd.service are active, `docker version` reaches the daemon and `docker compose version` reports Compose v2.",
+  "rollback": "Stops docker.service and containerd.service and purges only the packages this operation newly installed (docker.io, docker-compose-v2 and new dependencies); existing images and volumes are never removed."
+}

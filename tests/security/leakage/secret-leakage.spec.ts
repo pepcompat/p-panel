@@ -365,6 +365,53 @@ describe('P7-T03 canary secret scan', () => {
       await rec('ssh-credentials', t.http.get('/api/v1/ssh/credentials').set(bearer(owner)));
     }
 
+    // ---- P12: generated managed-DB passwords (create + rotate). The canary is only known from the
+    // agent's task grant; a careless agent echoes it back in its result (the Center must redact it).
+    {
+      const answer = async (type: string, status: string) => {
+        for (let round = 0; round < 10; round++) {
+          const g = (await t.jobs.lease(ids.serverA)).find((x) => x.type === type);
+          if (!g) continue;
+          const pw = String(g.params.password);
+          await t.jobs.ack(ids.serverA, g.jobId, g.leaseToken);
+          await t.jobs.result(ids.serverA, g.jobId, {
+            leaseToken: g.leaseToken,
+            status: 'succeeded',
+            output: { status, stdout: `ALTER ROLE ... PASSWORD '${pw}'` },
+          });
+          return pw;
+        }
+        throw new Error(`no ${type} grant`);
+      };
+      const c = await rec(
+        'db-create',
+        t.http
+          .post(`/api/v1/database-instances/${ids.dbInstanceA}/databases`)
+          .set(bearer(owner))
+          .send({ name: 'canarydb', applicationId: ids.appA, envKey: 'CANARY_DB_PASSWORD' }),
+      );
+      expect(c.status, JSON.stringify(c.body)).toBe(202);
+      canaries.dbPassword = await answer('db.postgres.create', 'created');
+      expect(canaries.dbPassword).toMatch(/^[A-Za-z0-9_-]{43}$/);
+      const r = await rec(
+        'db-rotate',
+        t.http
+          .post(`/api/v1/managed-databases/${c.body.data.database.id}/rotate`)
+          .set(bearer(owner))
+          .send({}),
+      );
+      expect(r.status).toBe(202);
+      canaries.dbPasswordRotated = await answer('db.postgres.rotate', 'rotated');
+      await rec(
+        'db-list',
+        t.http.get(`/api/v1/database-instances/${ids.dbInstanceA}/databases`).set(bearer(owner)),
+      );
+      await rec(
+        'db-jobs',
+        t.http.get(`/api/v1/servers/${ids.serverA}/jobs?limit=100`).set(bearer(owner)),
+      );
+    }
+
     // ---- read every GET route as owner (the read side must only ever show { set: true })
     const { PROBES } = await import('../authz/probes');
     for (const pr of PROBES.filter(

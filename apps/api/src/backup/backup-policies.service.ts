@@ -8,6 +8,7 @@ import {
   type BackupVerification,
   type CreateBackupPolicyInput,
   ERROR_CODES,
+  type ManagedPostgresBackupTarget,
   type UpdateBackupPolicyInput,
 } from '@ppanel/shared-contracts';
 import type { BackupPolicy as PolicyRow, Prisma } from '@prisma/client';
@@ -296,6 +297,15 @@ export class BackupPoliciesService {
   // ---------------------------------------------------------------- CRUD
 
   async create(user: AuthUser, input: CreateBackupPolicyInput): Promise<BackupPolicyView> {
+    await this.precheck(user, input);
+    const targets = await this.resolveTargets(input.serverId, input.targets);
+    return this.insert(user, input, targets);
+  }
+
+  private async precheck(
+    user: AuthUser,
+    input: Pick<CreateBackupPolicyInput, 'serverId' | 'repositoryId' | 'schedule'>,
+  ): Promise<void> {
     const server = await this.serverFor(user, input.serverId);
     await this.enforceWrite(user, server, 'backup_policies.create', null);
     if (server.status === 'revoked')
@@ -305,7 +315,26 @@ export class BackupPoliciesService {
     });
     if (!repo) throw AppError.validation([{ path: 'repositoryId', message: 'unknown repository' }]);
     this.assertSchedule(input.schedule.cron, input.schedule.timezone);
-    const targets = await this.resolveTargets(input.serverId, input.targets);
+  }
+
+  /**
+   * P12: policy for a pPanel-managed PostgreSQL database — the target is derived by the caller
+   * (DatabasesService) from the managed database + its credential ref, never from the client.
+   */
+  async createManaged(
+    user: AuthUser,
+    input: Omit<CreateBackupPolicyInput, 'targets'>,
+    target: ManagedPostgresBackupTarget,
+  ): Promise<BackupPolicyView> {
+    await this.precheck(user, input);
+    return this.insert(user, { ...input, targets: [] }, [target as unknown as BackupPolicyTarget]);
+  }
+
+  private async insert(
+    user: AuthUser,
+    input: CreateBackupPolicyInput,
+    targets: BackupPolicyTarget[],
+  ): Promise<BackupPolicyView> {
     const id = uuidv7();
     const now = new Date();
     await this.prisma.$transaction(async (tx) => {

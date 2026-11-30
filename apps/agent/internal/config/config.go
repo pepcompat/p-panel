@@ -68,6 +68,54 @@ type Config struct {
 	SSH SSHConfig `yaml:"ssh" json:"ssh"`
 	// Firewall configures the P11 firewall.* jobs (local config only).
 	Firewall FirewallConfig `yaml:"firewall" json:"firewall"`
+	// Plugins configures the P12 plugin.* / db.postgres.* jobs (local config only).
+	Plugins PluginsConfig `yaml:"plugins" json:"plugins"`
+}
+
+// PluginsConfig is the `plugins:` section (P12). The jobs are on by default: they only ever run the
+// built-in adapters (package allowlists compiled into the agent). An operator can switch them off on the
+// host (→ PLUGINS_DISABLED before ack).
+type PluginsConfig struct {
+	Disabled bool `yaml:"disabled" json:"disabled"`
+	// Environment is what this host is, as the OPERATOR declares it locally: production (default) | lab.
+	// Lab-only test hooks are refused (config error) unless it is `lab`.
+	Environment string `yaml:"environment" json:"environment"`
+	// LabTestHooks are LAB ONLY switches used by the P12 E2E to prove rollback. Default off.
+	LabTestHooks PluginLabHooks `yaml:"labTestHooks" json:"labTestHooks"`
+}
+
+// PluginLabHooks are lab-only failure injections (refused unless plugins.environment is `lab`).
+type PluginLabHooks struct {
+	// ForceVerifyFailure lists adapter ids whose post-install verification is forced to fail
+	// (check `lab_forced_failure`), so the install rolls back.
+	ForceVerifyFailure []string `yaml:"forceVerifyFailure" json:"forceVerifyFailure"`
+}
+
+// PluginAdapterIDRe is the adapter id syntax (contract P12 §1).
+var PluginAdapterIDRe = regexp.MustCompile(`^[a-z][a-z0-9-]{1,40}$`)
+
+func (p *PluginsConfig) validate() []string {
+	var errs []string
+	p.Environment = strings.TrimSpace(p.Environment)
+	switch p.Environment {
+	case "":
+		p.Environment = "production"
+	case "production", "lab":
+	default:
+		errs = append(errs, "plugins.environment must be production or lab")
+	}
+	if len(p.LabTestHooks.ForceVerifyFailure) > 0 && p.Environment != "lab" {
+		errs = append(errs, "plugins.labTestHooks are lab-only: refused unless plugins.environment is lab")
+	}
+	if len(p.LabTestHooks.ForceVerifyFailure) > 16 {
+		errs = append(errs, "plugins.labTestHooks.forceVerifyFailure: at most 16 entries")
+	}
+	for _, a := range p.LabTestHooks.ForceVerifyFailure {
+		if !PluginAdapterIDRe.MatchString(a) {
+			errs = append(errs, fmt.Sprintf("plugins.labTestHooks.forceVerifyFailure: invalid adapter id %q", a))
+		}
+	}
+	return errs
 }
 
 // FirewallConfig is the `firewall:` section (P11). The jobs are on by default (they only touch the
@@ -457,6 +505,7 @@ func (c *Config) Validate() error {
 		}
 		seenSSH[u] = true
 	}
+	errs = append(errs, c.Plugins.validate()...)
 	if len(errs) > 0 {
 		return errors.New("invalid config: " + strings.Join(errs, "; "))
 	}

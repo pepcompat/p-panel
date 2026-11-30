@@ -1,0 +1,5 @@
+# Never commit catalog signing keys or signed output (the lab signs at run time).
+*.key
+*.key.pub
+*.pem
+signed/

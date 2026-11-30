@@ -13,6 +13,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/ppanel/ppanel/apps/agent/internal/execx"
+	"github.com/ppanel/ppanel/apps/agent/internal/transient"
 )
 
 // Watchdog start modes (apply result `watchdogMode`).
@@ -86,10 +87,7 @@ func (s *Spawner) log() *slog.Logger {
 
 // UnderSystemd reports whether the agent runs as a systemd service with systemd-run available.
 func (s *Spawner) UnderSystemd() (string, bool) {
-	if s.getenv("INVOCATION_ID") == "" {
-		return "", false
-	}
-	return s.find("systemd-run")
+	return transient.UnderSystemd(s.getenv, s.find)
 }
 
 // Spawn starts the watchdog (systemd transient unit first, setsid fallback).

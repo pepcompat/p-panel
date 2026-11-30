@@ -1,3 +1,5 @@
+import { PLUGIN_ERROR_CODES } from './plugins';
+
 /** Stable error codes used in `{ error: { code } }`. Clients must branch on these, never on message text. */
 export const ERROR_CODES = {
   BAD_REQUEST: 'BAD_REQUEST',
@@ -215,5 +217,7 @@ export const ERROR_CODES = {
   FIREWALL_STATE_INVALID: 'FIREWALL_STATE_INVALID',
   /** target's backend kind/status differs from the plan; nothing was sent to the host */
   BACKEND_CHANGED: 'BACKEND_CHANGED',
+  // P12 plugins / runtimes / databases (docs/P12_PLUGINS_CONTRACT.md §5)
+  ...PLUGIN_ERROR_CODES,
 } as const;
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];

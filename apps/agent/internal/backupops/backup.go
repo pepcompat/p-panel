@@ -335,6 +335,11 @@ func (s *session) appConn(t Target, label string) (dbConn, error) {
 	if !ok {
 		return dbConn{}, jerr(containerops.CodeSecretsUnavailable, "secret %s not delivered", t.PasswordSecretKey)
 	}
+	if t.IsHostDB() {
+		// P12 managed PostgreSQL on the host (127.0.0.1 / private IPv4): the helper joins the host netns
+		return dbConn{Type: t.Type, Host: t.Host, Port: t.DefaultPort(), User: t.User, Password: pw, Database: t.Database,
+			Network: "host", Label: label}, nil
+	}
 	return dbConn{Type: t.Type, Host: t.Service, Port: t.DefaultPort(), User: t.User, Password: pw, Database: t.Database,
 		Network: containerops.NetworkName(t.App), App: t.App, Label: label}, nil
 }
@@ -344,8 +349,10 @@ func (s *session) backupDB(p BackupParams, i int, t Target) (*SnapshotResult, *M
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := s.ownedNetwork(t.App); err != nil {
-		return nil, nil, err
+	if !t.IsHostDB() {
+		if err := s.ownedNetwork(t.App); err != nil {
+			return nil, nil, err
+		}
 	}
 	spec := s.helper("backup", t.App, p.RunID, BackupArgs(p, i, true, s.m.o.Hostname, nil, t.DumpFile(), DumpCommand(c)),
 		[]string{c.passwordEnv()})

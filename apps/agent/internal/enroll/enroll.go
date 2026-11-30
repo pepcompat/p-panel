@@ -17,6 +17,7 @@ import (
 
 	"github.com/ppanel/ppanel/apps/agent/internal/connpath"
 	"github.com/ppanel/ppanel/apps/agent/internal/facts"
+	"github.com/ppanel/ppanel/apps/agent/internal/plugins"
 	"github.com/ppanel/ppanel/apps/agent/internal/provider"
 	"github.com/ppanel/ppanel/apps/agent/internal/sshkeys"
 	"github.com/ppanel/ppanel/apps/agent/internal/state"
@@ -46,6 +47,8 @@ type Options struct {
 	SSHFacts func() *sshkeys.Facts
 	// FirewallFacts returns the P11 firewall backend detection (nil func = null).
 	FirewallFacts func(ctx context.Context) any
+	// PluginFacts returns the P12 facts (nil func = adapters/plugins/runtimes/databases null).
+	PluginFacts func(ctx context.Context) *plugins.Facts
 }
 
 // Request is the enrollment request body.
@@ -142,6 +145,11 @@ func Run(ctx context.Context, o Options) (*state.Identity, error) {
 	}
 	if o.FirewallFacts != nil {
 		req.Facts.Firewall = o.FirewallFacts(ctx)
+	}
+	if o.PluginFacts != nil {
+		if pf := o.PluginFacts(ctx); pf != nil {
+			req.Facts.Adapters, req.Facts.Plugins, req.Facts.Runtimes, req.Facts.Databases = pf.Adapters, pf.Plugins, pf.Runtimes, pf.Databases
+		}
 	}
 	var resp Response
 	if err := cl.Do(ctx, http.MethodPost, "/api/v1/agent/enroll", req, &resp); err != nil {

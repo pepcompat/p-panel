@@ -36,15 +36,18 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       suppressHydrationWarning
       className={`${plexThai.variable} ${plexMono.variable}`}
     >
-      <head>
-        {/* browsers hide `nonce` from the DOM after parsing, so its value never matches on hydration */}
+      <head />
+      <body>
+        {/* First child of <body>, not in <head>: React must match a plain inline <script> in <head> at its exact
+            position, and webpack appends chunk <script> tags to <head> — on fast loads before hydration — which
+            intermittently failed hydration (#418) and re-rendered the whole tree. Here it still runs before any
+            content is parsed, so the theme applies before first paint. Browsers hide `nonce` from the DOM after
+            parsing, so its value never matches on hydration. */}
         <script
           nonce={nonce}
           suppressHydrationWarning
           dangerouslySetInnerHTML={{ __html: themeInitScript }}
         />
-      </head>
-      <body>
         <AppProviders>{children}</AppProviders>
       </body>
     </html>

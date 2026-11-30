@@ -1,0 +1,11 @@
+# pPanel agent config for ppanel-lab-node-f1 (P11 firewall target; profile `p11`, scripts/lab/p11-fw.sh).
+# Mounted read-only at /etc/ppanel-agent/config.yaml. LAB ONLY.
+stateDir: /var/lib/ppanel-agent
+logLevel: info
+# LAB SUBSTITUTE for the DigitalOcean link-local metadata service (lab-do-fake, started by p11-fw.sh up):
+# gives this node a droplet id so the Center can map the fake DO Cloud Firewall's droplet_ids to it.
+provider:
+  metadataUrl: http://lab-do-fake:8080/metadata/node-f1/v1.json
+ssh:
+  allowRoot: false
+  allowedUsers: []

@@ -32,6 +32,7 @@ export function ActionDialog({
   confirmLabel,
   danger,
   needsStepUp,
+  confirmDisabled,
   onConfirm,
   children,
 }: {
@@ -42,6 +43,8 @@ export function ActionDialog({
   confirmLabel: string;
   danger?: boolean;
   needsStepUp: boolean;
+  /** extra precondition for the confirm button (e.g. a required note or acknowledgement) */
+  confirmDisabled?: boolean;
   children?: ReactNode;
   onConfirm: (stepUpToken?: string) => Promise<unknown>;
 }) {
@@ -74,7 +77,7 @@ export function ActionDialog({
           <Button onClick={() => onOpenChange(false)}>{t('common.cancel')}</Button>
           <Button
             variant={danger ? 'danger' : 'primary'}
-            disabled={!ready || m.isPending}
+            disabled={!ready || !!confirmDisabled || m.isPending}
             onClick={() => m.mutate()}
           >
             {m.isPending ? t('common.saving') : confirmLabel}

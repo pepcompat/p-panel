@@ -28,6 +28,7 @@ export const REAL_TABS: readonly ServerTab[] = [
   'applications',
   'network',
   'terminal',
+  'firewall',
   'monitoring',
   'logs',
   'backups',

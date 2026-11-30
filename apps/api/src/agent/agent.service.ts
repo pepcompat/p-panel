@@ -20,6 +20,9 @@ import { JobsService } from '../jobs/jobs.service';
 import { CaService, normalizeSerial } from '../pki/ca.service';
 import { TelemetryService } from '../observability/telemetry.service';
 import { agentProviderJson, upsertAgentInventory } from '../network/network-common';
+import { FirewallRolloutWorker } from '../firewall/rollout-worker';
+import { upsertHostBackend } from '../firewall/firewall.service';
+import { logger } from '../common/logger';
 
 export interface AgentIdentity {
   serverId: string;
@@ -42,6 +45,7 @@ export class AgentService {
     private readonly limiter: RateLimiter,
     private readonly jobs: JobsService,
     private readonly telemetry: TelemetryService,
+    private readonly firewall: FirewallRolloutWorker,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -79,6 +83,9 @@ export class AgentService {
           os: (input.facts?.os ?? undefined) as Prisma.InputJsonValue | undefined,
           provider: agentProviderJson(input.facts?.provider ?? null),
           ...(input.facts?.ssh ? { sshFacts: input.facts.ssh as Prisma.InputJsonValue } : {}),
+          ...(input.facts?.firewall
+            ? { firewallFacts: input.facts.firewall as Prisma.InputJsonValue }
+            : {}),
           agentVersion: input.facts?.agentVersion ?? null,
           enrollmentId: enrollment.id,
         },
@@ -86,6 +93,8 @@ export class AgentService {
       await tx.agentEnrollment.update({ where: { id: enrollment.id }, data: { serverId } });
       if (input.facts?.provider)
         await upsertAgentInventory(tx, serverId, input.facts.provider, now);
+      // P11: firewall backend from the enrollment facts (inspected at the first heartbeat)
+      if (input.facts?.firewall) await upsertHostBackend(tx, serverId, input.facts.firewall, now);
       const cert = await this.ca.issueAgentCert(csr, serverId);
       await tx.agentCertificate.create({
         data: {
@@ -255,6 +264,13 @@ export class AgentService {
     });
     await this.jobs.renewRunning(id.serverId, hb.runningJobIds);
     await this.telemetry.recordHeartbeat(id.serverId, hb, now);
+    // P11: detection facts + watchdog outcomes (never fails the heartbeat)
+    if (hb.firewall)
+      await this.firewall
+        .onHeartbeat(id.serverId, hb.firewall)
+        .catch((err: unknown) =>
+          logger.emit('warn', 'firewall heartbeat ingest failed', { serverId: id.serverId, err }),
+        );
     const life = id.notAfter.getTime() - id.notBefore.getTime();
     return {
       serverTime: now.toISOString(),

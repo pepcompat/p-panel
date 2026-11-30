@@ -66,6 +66,15 @@ type Config struct {
 	Provider ProviderConfig `yaml:"provider" json:"provider"`
 	// SSH configures the P10 ssh.keys.sync job (local config only).
 	SSH SSHConfig `yaml:"ssh" json:"ssh"`
+	// Firewall configures the P11 firewall.* jobs (local config only).
+	Firewall FirewallConfig `yaml:"firewall" json:"firewall"`
+}
+
+// FirewallConfig is the `firewall:` section (P11). The jobs are on by default (they only touch the
+// nftables table `inet ppanel` / UFW rules tagged `ppanel:` and always arm a timed rollback); an
+// operator can switch them off on the host (→ FIREWALL_DISABLED before ack).
+type FirewallConfig struct {
+	Disabled bool `yaml:"disabled" json:"disabled"`
 }
 
 // SSHConfig is the `ssh:` section (P10). Which local accounts the Center may

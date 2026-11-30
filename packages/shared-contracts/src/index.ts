@@ -19,3 +19,4 @@ export * from './observability';
 export * from './backup';
 export * from './network';
 export * from './ssh';
+export * from './firewall';

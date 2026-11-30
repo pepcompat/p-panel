@@ -18,10 +18,12 @@ import { isUniqueViolation, PrismaService } from '../common/prisma.service';
 import type { AuthUser } from '../common/principal';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import type { Resolver } from '../observability/ssrf';
+import { upsertCloudFirewalls } from '../firewall/firewall-common';
 import {
   checkApiBase,
   DoClient,
   type DoDroplet,
+  type DoFirewall,
   type DoVpc,
   normalizeDroplet,
   ProviderError,
@@ -141,10 +143,11 @@ export class ProviderService {
       createdAt: r.createdAt.toISOString(),
       updatedAt: r.updatedAt.toISOString(),
       allowedActions: manage ? ['sync', 'delete'] : [],
+      firewallWrite: r.firewallWrite,
     };
   }
 
-  private client(apiBase: string, token: string): DoClient {
+  private client(apiBase: string, token: string, firewallWrite = false): DoClient {
     return new DoClient({
       apiBase,
       token,
@@ -152,7 +155,21 @@ export class ProviderService {
       // only operator-listed (lab) bases may resolve to private addresses
       allowPrivate: apiBase !== DEFAULT_DO_API_BASE,
       resolver: this.resolver,
+      firewallWrite,
     });
+  }
+
+  /**
+   * P11: client for an integration's Cloud Firewall work. The PUT path is armed only when the
+   * integration's `firewallWrite` flag (step-up toggle) is set; everything else stays GET-only.
+   */
+  clientFor(r: IntegrationRow): DoClient {
+    const token = decryptSecret(this.config.masterKey, r.tokenEnc, aad(r.id)).toString('utf8');
+    return this.client(r.apiBase, token, r.firewallWrite === true);
+  }
+
+  static providerError(e: unknown): AppError {
+    return ProviderService.providerErr(e);
   }
 
   private static providerErr(e: unknown): AppError {
@@ -310,6 +327,16 @@ export class ProviderService {
         client.listAll<DoDroplet>('/v2/droplets', 'droplets'),
         client.listAll<DoVpc>('/v2/vpcs', 'vpcs'),
       ]);
+      // P11: Cloud Firewalls (best effort: a provider without the endpoint does not fail the sync)
+      let firewalls: DoFirewall[] | null = null;
+      try {
+        firewalls = await client.listAll<DoFirewall>('/v2/firewalls', 'firewalls');
+      } catch (e) {
+        logger.emit('warn', 'provider firewall listing failed', {
+          integrationId: r.id,
+          code: e instanceof ProviderError ? e.code : 'error',
+        });
+      }
       const servers = await this.prisma.server.findMany({
         where: { status: { not: 'revoked' } },
         select: {
@@ -342,6 +369,7 @@ export class ProviderService {
         }),
       );
       await this.prisma.$transaction(async (tx) => {
+        if (firewalls) await upsertCloudFirewalls(tx, r.id, firewalls, now);
         for (const m of matches) {
           const data = {
             region: m.region,

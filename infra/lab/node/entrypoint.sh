@@ -36,6 +36,19 @@ if [ -x /usr/sbin/sshd ]; then
   echo "[ppanel-lab] sshd started (pid $!)"
 fi
 
+# P11 (lab-node-f2 only: image built with WITH_FIREWALL=1, env PPANEL_LAB_UFW=1). The operator's OWN UFW setup,
+# made before pPanel ever touches the host: allow SSH (untagged rule = "external" for pPanel), then enable UFW
+# (defaults: deny incoming, allow outgoing). Re-run at every start (the container netns is fresh; ufw rules files
+# persist in the container). A failure is logged, never fatal: p11-fw.sh status reports the real UFW state.
+if [ "${PPANEL_LAB_UFW:-0}" = "1" ] && command -v ufw >/dev/null 2>&1; then
+  ufw allow 22/tcp comment 'lab-operator-ssh' >/dev/null 2>&1 || true
+  if ufw --force enable; then
+    echo "[ppanel-lab] ufw enabled"
+  else
+    echo "[ppanel-lab] WARNING: ufw enable failed (see p11-fw.sh status)"
+  fi
+fi
+
 # Validate before start, exactly like an operator would.
 nginx -t
 

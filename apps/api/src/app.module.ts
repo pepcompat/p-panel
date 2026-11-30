@@ -78,6 +78,11 @@ import { SshGrantsService } from './ssh/grants.service';
 import { SshSessionRegistry } from './ssh/ssh-registry';
 import { SshSessionsService } from './ssh/sessions.service';
 import { SshController } from './ssh/ssh.controller';
+import { FirewallController } from './firewall/firewall.controller';
+import { FirewallPlanner } from './firewall/firewall-planner';
+import { FirewallService } from './firewall/firewall.service';
+import { FirewallRolloutsService } from './firewall/rollouts.service';
+import { FirewallRolloutWorker } from './firewall/rollout-worker';
 
 /** Center API modular monolith. Config is injected so tests can boot isolated instances. */
 @Module({})
@@ -106,6 +111,7 @@ export class AppModule {
         NetworkController,
         GatewaysController,
         SshController,
+        FirewallController,
       ],
       providers: [
         { provide: APP_CONFIG, useValue: config },
@@ -166,6 +172,11 @@ export class AppModule {
         SshGrantsService,
         SshSessionsService,
         SshGatewayService,
+        // P11 firewall
+        FirewallPlanner,
+        FirewallService,
+        FirewallRolloutWorker,
+        FirewallRolloutsService,
         AgentService,
         AgentGatewayServer,
         { provide: APP_GUARD, useClass: AuthGuard },

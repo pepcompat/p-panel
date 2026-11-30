@@ -1,7 +1,7 @@
 // Package handlers contains the allowlisted, typed job handlers:
 // inventory.collect, discovery.scan (read-only), service.restart (mutating,
 // owned units only), the P3 nginx.* jobs (see nginx_jobs.go) the P4 container.* jobs (container_jobs.go) and the P4b image.build /
-// source.inspect / compose.* jobs (build_jobs.go), the P6 backup.* / restore.run jobs (backup_jobs.go) and the P9 read-only network.diagnose / http.probe jobs (network_jobs.go) and the P10 ssh.keys.sync job (ssh_jobs.go: public keys only, managed authorized_keys block). There is no generic command handler by design.
+// source.inspect / compose.* jobs (build_jobs.go), the P6 backup.* / restore.run jobs (backup_jobs.go) and the P9 read-only network.diagnose / http.probe jobs (network_jobs.go) the P10 ssh.keys.sync job (ssh_jobs.go: public keys only, managed authorized_keys block) and the P11 firewall.inspect / apply / restore / confirm / rollback jobs (firewall_jobs.go: structured rules only, detached watchdog). There is no generic command handler by design.
 package handlers
 
 import (
@@ -22,6 +22,7 @@ import (
 	"github.com/ppanel/ppanel/apps/agent/internal/containerops"
 	"github.com/ppanel/ppanel/apps/agent/internal/execx"
 	"github.com/ppanel/ppanel/apps/agent/internal/facts"
+	"github.com/ppanel/ppanel/apps/agent/internal/firewall"
 	"github.com/ppanel/ppanel/apps/agent/internal/host"
 	"github.com/ppanel/ppanel/apps/agent/internal/jobs"
 	"github.com/ppanel/ppanel/apps/agent/internal/metrics"
@@ -56,6 +57,8 @@ type Deps struct {
 	SSH *sshkeys.Syncer
 	// SSHEtcDir is where the `ssh` facts are read from (default /etc/ssh).
 	SSHEtcDir string
+	// Firewall runs the P11 firewall.* jobs (nil = FIREWALL_DISABLED before ack).
+	Firewall *firewall.Manager
 }
 
 // RegisterAll registers every allowlisted handler.
@@ -85,6 +88,11 @@ func RegisterAll(r *jobs.Registry, d *Deps) {
 	r.Register(&NetworkDiagnose{d})
 	r.Register(&HTTPProbe{d})
 	r.Register(&SSHKeysSync{d})
+	r.Register(&FirewallInspect{d})
+	r.Register(&FirewallApply{d: d})
+	r.Register(&FirewallApply{d: d, restore: true})
+	r.Register(&FirewallConfirm{d})
+	r.Register(&FirewallRollback{d})
 }
 
 // ---------------- inventory.collect ----------------
@@ -125,8 +133,17 @@ func (h *Inventory) Run(ctx context.Context, _ any) (any, error) {
 		"phpFpm":       phpSection(d),
 		// P10: host key fingerprints + sshd port (null when no host keys)
 		"ssh": sshkeys.CollectFacts(d.SSHEtcDir),
+		// P11: nftables / ufw / iptables-mode detection (null when firewall jobs are disabled)
+		"firewall": firewallFacts(ctx, d),
 	}
 	return out, nil
+}
+
+func firewallFacts(ctx context.Context, d *Deps) any {
+	if d.Firewall == nil || d.Firewall.Host == nil {
+		return nil
+	}
+	return d.Firewall.Host.Detect(ctx)
 }
 
 func dockerSection(ctx context.Context, d *Deps) section {

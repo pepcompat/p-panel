@@ -35,6 +35,9 @@ func FuzzGrantValidate(f *testing.F) {
 		`{"jobId":"j6","type":"container.run_candidate","params":{},"leaseToken":"l","expiresAt":"` + exp + `","serverId":"other"}`,
 		`{"jobId":"j7","type":"nginx.apply","params":{"revisionId":"x"},"leaseToken":"l","expiresAt":"` + exp + `","serverId":"` + srv + `"}`,
 		`{"jobId":"j9","type":"ssh.keys.sync","params":{"user":"ops","keys":[{"publicKey":"restrict ssh-ed25519 AAAA","fingerprint":"SHA256:x"}],"managedBlockId":"ppanel"},"leaseToken":"l","expiresAt":"` + exp + `","serverId":"` + srv + `"}`,
+		`{"jobId":"j10","type":"firewall.apply","params":{"applyId":"a1","backend":"nftables","rules":[{"id":"ssh","direction":"in","action":"allow","protocol":"tcp","ports":"22","sources":[{"kind":"cidr","value":"10.0.0.1"}],"comment":"x\" ; flush ruleset"}],"defaults":{"inbound":"drop","outbound":"accept"},"expectedPpanelSha256":null,"rollbackAfterSec":60,"center":{"probeUrl":"https://c:4443"}},"leaseToken":"l","expiresAt":"` + exp + `","serverId":"` + srv + `"}`,
+		`{"jobId":"j11","type":"firewall.confirm","params":{"applyId":"../a"},"leaseToken":"l","expiresAt":"` + exp + `","serverId":"` + srv + `"}`,
+		`{"jobId":"j12","type":"firewall.inspect","params":{},"leaseToken":"l","expiresAt":"` + exp + `","serverId":"` + srv + `"}`,
 		`{"jobId":"j8","type":"backup.run","params":{"a":"\u0000"},"leaseToken":"l","expiresAt":"` + exp + `","serverId":"` + srv + `"}`,
 	} {
 		f.Add([]byte(s))

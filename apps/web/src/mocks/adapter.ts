@@ -32,6 +32,7 @@ import {
   resetP9State,
 } from './p9-routes';
 import { registerP10Routes, resetP10State } from './p10-routes';
+import { registerP11Routes, resetP11State } from './p11-routes';
 
 const SESSION_KEY = 'ppanel.mock.session';
 const NOT_BOOTSTRAPPED_KEY = 'ppanel.mock.notBootstrapped';
@@ -76,6 +77,7 @@ export function resetMockState() {
   resetP6State();
   resetP9State();
   resetP10State();
+  resetP11State();
   safeSession()?.removeItem(SESSION_KEY);
 }
 
@@ -645,6 +647,8 @@ registerP6Routes(p3ctx);
 registerP9Routes(p3ctx);
 // ---------- P10: SSH credentials / host keys / grants / sessions ----------
 registerP10Routes(p3ctx);
+// ---------- P11: firewall backends / policies / rollouts / DigitalOcean ----------
+registerP11Routes(p3ctx);
 
 /** fetch-compatible entry point. */
 export async function mockFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {

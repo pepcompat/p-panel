@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { isIP } from 'node:net';
 import path from 'node:path';
 import {
+  canonicalCidr,
   type ConnectionPath,
   DEFAULT_DO_API_BASE,
   type GatewayEndpoint,
@@ -176,6 +177,13 @@ const envSchema = z.object({
    * (e.g. `127.0.0.1:52222`). Ignored when NODE_ENV=production.
    */
   PPANEL_SSH_LAB_ENDPOINTS: z.string().max(2000).default(''),
+  // ---------------------------------------------------------------- P11 firewall
+  /** Comma list: the Center's egress addresses as servers see them (resolves the `center` address). */
+  PPANEL_CENTER_SOURCE_CIDRS: z.string().max(2000).default(''),
+  /** Comma list: the Center gateway's addresses as servers dial them (protected egress flow). */
+  PPANEL_CENTER_DEST_CIDRS: z.string().max(2000).default(''),
+  /** Rollout worker / reconciliation sweeper period (disabled under NODE_ENV=test). */
+  PPANEL_FIREWALL_SWEEP_INTERVAL_MS: z.coerce.number().int().min(100).max(600_000).default(5_000),
   PPANEL_MIN_AGENT_VERSION: emptyAsUnset(
     z
       .string()
@@ -206,6 +214,9 @@ export type AppConfig = z.infer<typeof envSchema> & {
   doApiBases: string[];
   /** P10: lab SSH endpoints (always empty in production) */
   sshLabEndpoints: Array<{ host: string; port: number }>;
+  /** P11: canonical CIDRs of PPANEL_CENTER_SOURCE_CIDRS / PPANEL_CENTER_DEST_CIDRS */
+  centerSourceCidrs: string[];
+  centerDestCidrs: string[];
 };
 
 export interface GatewayListener {
@@ -328,7 +339,23 @@ export function loadConfig(overrides: Record<string, string | undefined> = {}): 
     doApiBases: doApiBases(c.PPANEL_DO_API_BASE, c.NODE_ENV === 'production'),
     sshLabEndpoints:
       c.NODE_ENV === 'production' ? [] : parseSshLabEndpoints(c.PPANEL_SSH_LAB_ENDPOINTS),
+    centerSourceCidrs: parseCidrList('PPANEL_CENTER_SOURCE_CIDRS', c.PPANEL_CENTER_SOURCE_CIDRS),
+    centerDestCidrs: parseCidrList('PPANEL_CENTER_DEST_CIDRS', c.PPANEL_CENTER_DEST_CIDRS),
   };
+}
+
+/** `10.0.0.1, 172.30.0.0/16` → canonical CIDRs; any invalid entry fails startup. */
+export function parseCidrList(name: string, raw: string): string[] {
+  const out: string[] = [];
+  for (const part of raw
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean)) {
+    const c = canonicalCidr(part);
+    if (!c) throw new Error(`Invalid configuration: ${name} entry "${part}"`);
+    if (!out.includes(c)) out.push(c);
+  }
+  return out;
 }
 
 /** `127.0.0.1:52222,[::1]:2222` → [{ host, port }] (IP literals only). */

@@ -12,6 +12,8 @@
 # P9 (profile `p9`, scripts/lab/p9-net.sh only): lab-center-private (private gateway forwarder on two internal
 #     "VPC" networks), lab-do-fake (fake DigitalOcean API + droplet metadata, 127.0.0.1:58090) and lab-gateway.
 # P10 (profile `p10`, scripts/lab/p10-ssh.sh only): lab-node-s, the SSH gateway target (sshd on 127.0.0.1:52222).
+# P11 (profile `p11`, scripts/lab/p11-fw.sh only): lab-node-f1 (nftables) / lab-node-f2 (UFW active), sshd on
+#     127.0.0.1:52231 / :52232, NET_ADMIN in their own netns; p11-fw.sh also starts lab-do-fake (profile p9).
 # Containers are NOT VMs — see infra/lab/README.md for limitations and which tests stay BLOCKED.
 name: ppanel-lab
 
@@ -389,6 +391,8 @@ services:
     command: ['node', '/srv/server.mjs']
     environment:
       PPANEL_LAB_DO_TOKEN: ${PPANEL_LAB_DO_TOKEN:-lab-do-token-not-a-secret}
+      # P11: separate token required for PUT /v2/firewalls/:id (the read token gets 403)
+      LAB_DO_WRITE_TOKEN: ${LAB_DO_WRITE_TOKEN:-lab-do-write-token-not-a-secret}
     volumes:
       - ../lab/do-fake:/srv:ro
     networks: [labnet]
@@ -480,6 +484,85 @@ services:
       - ${PPANEL_AGENT_BIN_DIR:-../../.lab/agent-bin}:/opt/ppanel-agent:ro
       - node-s-agent-state:/var/lib/ppanel-agent
       - ../lab/node/agent-config/p10-node-s.yaml:/etc/ppanel-agent/config.yaml:ro
+
+  # ---------------------------------------------------------------------------------------------------------
+  # P11 federated firewall targets (profile `p11`, NOT started by scripts/lab/up.sh). Started/stopped ONLY by
+  # scripts/lab/p11-fw.sh (up|down|cut|restore|status) with `--no-deps` (never recreates node-a/node-b/node-s).
+  # Same node image layers as lab-node-s (NODE_ROLE a, WITH_SSHD=1) plus WITH_FIREWALL=1 (nftables, ufw).
+  #   lab-node-f1: nftables backend (table `inet ppanel`); sshd on 127.0.0.1:52231
+  #   lab-node-f2: UFW ACTIVE (PPANEL_LAB_UFW=1: operator rule `allow 22/tcp`, then `ufw --force enable`);
+  #                sshd on 127.0.0.1:52232
+  # NET_ADMIN (nft/iptables in the container's OWN network namespace — never the Docker VM's) and NET_RAW exist
+  # ONLY on these two nodes; SYS_CHROOT/AUDIT_WRITE/FOWNER are the sshd caps of lab-node-s. `p11-fw.sh cut <node>`
+  # = `docker network disconnect` from labnet (simulated loss of connectivity to the Center).
+  lab-node-f1:
+    <<: *node-common
+    image: ppanel-lab-node-f:dev
+    profiles: [p11]
+    build: &node-f-build
+      context: ..
+      dockerfile: lab/node/Dockerfile
+      args: { NODE_ROLE: a, WITH_PHP: '1', WITH_SSHD: '1', WITH_FIREWALL: '1' }
+    container_name: ppanel-lab-node-f1
+    hostname: lab-node-f1
+    entrypoint: &node-f-entrypoint
+      - /usr/bin/tini
+      - --
+      - /bin/sh
+      - -c
+      - 'rm -f /etc/nginx/sites-enabled/* /etc/nginx/conf.d/00-upstreams.conf && exec /usr/local/bin/ppanel-lab-entrypoint'
+    environment:
+      PPANEL_LAB_PHP_FPM: '0'
+    cap_add:
+      &node-f-caps [
+        CHOWN,
+        SETUID,
+        SETGID,
+        NET_BIND_SERVICE,
+        DAC_OVERRIDE,
+        KILL,
+        SYS_CHROOT,
+        AUDIT_WRITE,
+        FOWNER,
+        NET_ADMIN,
+        NET_RAW,
+      ]
+    ports:
+      - '127.0.0.1:52231:22'
+    healthcheck: &node-f-health
+      test:
+        [
+          'CMD-SHELL',
+          'test -s /run/nginx.pid && kill -0 $(cat /run/nginx.pid) && test -s /run/sshd.pid && kill -0 $(cat /run/sshd.pid)',
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    volumes:
+      - ${PPANEL_AGENT_BIN_DIR:-../../.lab/agent-bin}:/opt/ppanel-agent:ro
+      - node-f1-agent-state:/var/lib/ppanel-agent
+      - ../lab/node/agent-config/p11-node-f1.yaml:/etc/ppanel-agent/config.yaml:ro
+
+  lab-node-f2:
+    <<: *node-common
+    image: ppanel-lab-node-f:dev
+    profiles: [p11]
+    build: *node-f-build
+    container_name: ppanel-lab-node-f2
+    hostname: lab-node-f2
+    entrypoint: *node-f-entrypoint
+    environment:
+      PPANEL_LAB_PHP_FPM: '0'
+      PPANEL_LAB_UFW: '1'
+    cap_add: *node-f-caps
+    ports:
+      - '127.0.0.1:52232:22'
+    healthcheck: *node-f-health
+    volumes:
+      - ${PPANEL_AGENT_BIN_DIR:-../../.lab/agent-bin}:/opt/ppanel-agent:ro
+      - node-f2-agent-state:/var/lib/ppanel-agent
+      - ../lab/node/agent-config/p11-node-f2.yaml:/etc/ppanel-agent/config.yaml:ro
 
   # P8 LAB SUBSTITUTE for fresh Ubuntu 24.04 VMs (profile `ubuntu`, NOT started by scripts/lab/up.sh).
   # systemd is PID 1; ubuntu-center runs its own Docker Engine (installer target), the nodes run nginx
@@ -580,3 +663,5 @@ volumes:
   ubuntu-center-containerd: {}
   gateway-agent-state: {}
   node-s-agent-state: {}
+  node-f1-agent-state: {}
+  node-f2-agent-state: {}

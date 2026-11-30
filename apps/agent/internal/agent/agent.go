@@ -25,6 +25,7 @@ import (
 
 	"github.com/ppanel/ppanel/apps/agent/internal/config"
 	"github.com/ppanel/ppanel/apps/agent/internal/connpath"
+	"github.com/ppanel/ppanel/apps/agent/internal/firewall"
 	"github.com/ppanel/ppanel/apps/agent/internal/host"
 	"github.com/ppanel/ppanel/apps/agent/internal/jobs"
 	"github.com/ppanel/ppanel/apps/agent/internal/logship"
@@ -65,6 +66,9 @@ type Options struct {
 	// at every heartbeat so a changed host key is reported within one
 	// interval; nil = the heartbeat carries no ssh field.
 	SSHFacts func() *sshkeys.Facts
+	// Firewall returns the P11 heartbeat `firewall` block (pending applies + last 10 outcomes);
+	// nil = the heartbeat carries no firewall field.
+	Firewall func() *firewall.Report
 	// ProviderRefresh is how often Provider is re-read (default 10 min).
 	ProviderRefresh time.Duration
 	// ProbeInterval is the P9 endpoint probe cadence (default 60 s).
@@ -316,6 +320,8 @@ type HeartbeatRequest struct {
 	Provider   json.RawMessage  `json:"provider,omitempty"`
 	// P10: sshd host keys + port (null = no host keys; omitted = not reported).
 	SSH json.RawMessage `json:"ssh,omitempty"`
+	// P11: pending firewall applies and the last 10 watchdog/confirm outcomes (omitted = disabled).
+	Firewall *firewall.Report `json:"firewall,omitempty"`
 }
 
 // SendLogs POSTs one gzip batch to /agent/v1/logs over the mTLS gateway.
@@ -407,6 +413,9 @@ func (a *Agent) heartbeat(ctx context.Context) error {
 		if b, err := json.Marshal(a.o.SSHFacts()); err == nil {
 			req.SSH = b
 		}
+	}
+	if a.o.Firewall != nil {
+		req.Firewall = a.o.Firewall()
 	}
 	if u := req.Metrics.UptimeSec; u != nil {
 		v := math.Floor(*u)

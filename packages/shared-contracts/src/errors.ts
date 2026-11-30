@@ -192,5 +192,28 @@ export const ERROR_CODES = {
   SELF_APPROVAL_FORBIDDEN: 'SELF_APPROVAL_FORBIDDEN',
   /** credential / grant / host key is in a state that does not allow this action (409) */
   SSH_STATE_INVALID: 'SSH_STATE_INVALID',
+  // P11 firewall
+  /** a plan would cut a protected management path (422, details per target) */
+  MANAGEMENT_LOCKOUT: 'MANAGEMENT_LOCKOUT',
+  /** a rule / default needs a capability the target backend lacks (422) */
+  CAPABILITY_UNSUPPORTED: 'CAPABILITY_UNSUPPORTED',
+  /** pPanel's own objects drifted and the drift is not reviewed (422) */
+  DRIFT_UNREVIEWED: 'DRIFT_UNREVIEWED',
+  /** no usable firewall backend on a target (422) */
+  BACKEND_UNAVAILABLE: 'BACKEND_UNAVAILABLE',
+  /** a server / group / center address resolves to nothing (422) */
+  ADDRESS_UNRESOLVED: 'ADDRESS_UNRESOLVED',
+  /** high findings not listed in acknowledgedRisks (422) */
+  RISK_NOT_ACKNOWLEDGED: 'RISK_NOT_ACKNOWLEDGED',
+  /** the plan's inputs changed since it was computed (409); create a new rollout */
+  PLAN_STALE: 'PLAN_STALE',
+  /** target outcome not reported within 5 min after the watchdog deadline */
+  OUTCOME_UNKNOWN: 'OUTCOME_UNKNOWN',
+  /** DigitalOcean firewall writes are not enabled on the integration (409) */
+  CLOUD_WRITE_DISABLED: 'CLOUD_WRITE_DISABLED',
+  /** rollout / target state does not allow this action (409) */
+  FIREWALL_STATE_INVALID: 'FIREWALL_STATE_INVALID',
+  /** target's backend kind/status differs from the plan; nothing was sent to the host */
+  BACKEND_CHANGED: 'BACKEND_CHANGED',
 } as const;
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];

@@ -2,7 +2,7 @@
 
 > Tracking skeleton created in P0 (2026-11-17). **Maintained by the lead.** States: `TODO | IN_PROGRESS | PASS | FAIL | BLOCKED | NOT_APPLICABLE` (brief §17). PASS requires executed evidence.
 
-Current phase: P10 complete (lab); next P11
+Current phase: P11 complete (lab); next P12
 Last verified revision: (no commits yet)
 
 ## P0
@@ -146,15 +146,15 @@ Phase tests: P10-T1, P10-T2, P10-T3, P10-T4 (see `TEST_REPORT.md`) · Gate: PASS
 
 ## P11
 
-| Task ID | Status | Change/PR | Test command | Evidence | Notes                                                                                              |
-| ------- | ------ | --------- | ------------ | -------- | -------------------------------------------------------------------------------------------------- |
-| P11-01  | TODO   |           |              |          | Implement distinct host and DO Cloud Firewall adapters with capability flags.                      |
-| P11-02  | TODO   |           |              |          | Read-only rule discovery, immutable policy versioning, diff, drift detection and group assignment. |
-| P11-03  | TODO   |           |              |          | Preflight risk and protected management path validator.                                            |
-| P11-04  | TODO   |           |              |          | Timed rollback outside request lifecycle + canary apply + per-server verification.                 |
-| P11-05  | TODO   |           |              |          | Implement safe partial-failure reconciliation, human approval and audit.                           |
+| Task ID | Status | Change/PR | Test command                               | Evidence                                                                                                                                                                                     | Notes                                                                                              |
+| ------- | ------ | --------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| P11-01  | PASS   |           | e2e_p11.py + Go firewall tests             | docs/evidence/2026-11-30/p11-e2e.json; nftables (`inet ppanel`) and UFW (tagged rules) host adapters, DigitalOcean adapter (Center-side, fake API); capability flags; real DO writes BLOCKED | Implement distinct host and DO Cloud Firewall adapters with capability flags.                      |
+| P11-02  | PASS   |           | e2e_p11.py (T4) + p11-firewall integration | docs/evidence/2026-11-30/p11-e2e.json; firewall.inspect discovery, immutable policy versions + diff, assignments by environment/group/server, drift review                                   | Read-only rule discovery, immutable policy versioning, diff, drift detection and group assignment. |
+| P11-03  | PASS   |           | e2e_p11.py (T1) + shared validator fuzz    | docs/evidence/2026-11-30/p11-e2e.json; shared evaluateFirewallPlan: LOCKOUT_SSH, LOCKOUT_CENTER_PATH, risk findings; 422 before any job                                                      | Preflight risk and protected management path validator.                                            |
+| P11-04  | PASS   |           | e2e_p11.py (T2/T3)                         | docs/evidence/2026-11-30/p11-e2e.json; host watchdog (detached / systemd transient unit) restores at deadline; banner-level SSH + heartbeat + probe verification; canary first               | Timed rollback outside request lifecycle + canary apply + per-server verification.                 |
+| P11-05  | PASS   |           | e2e_p11.py (T3) + p11-firewall integration | docs/evidence/2026-11-30/p11-e2e.json; per-target status, partially_applied, retry/resume/restore, BACKEND_CHANGED pinning, second-person approval, audit                                    | Implement safe partial-failure reconciliation, human approval and audit.                           |
 
-Phase tests: P11-T1, P11-T2, P11-T3, P11-T4 (see `TEST_REPORT.md`) · Gate: TODO
+Phase tests: P11-T1, P11-T2, P11-T3, P11-T4 (see `TEST_REPORT.md`) · Gate: PASS (lab; lockout prevented by the validator or recovered by the host watchdog; real VM / real DO BLOCKED)
 
 ## P12
 

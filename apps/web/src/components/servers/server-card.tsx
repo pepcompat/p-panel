@@ -13,6 +13,7 @@ import { relativeTime } from '@/lib/time';
 import { AlertFiringBadge } from '@/components/p5/bits';
 import { cn } from '@/lib/utils';
 import { OpenTerminalAction, SshAccessLine } from '@/components/p10/ssh-access';
+import { FirewallLine } from '@/components/p11/server-firewall-tab';
 import { ServerMeters, StatusBadge, proposedOrOffline, serverTone, whyKey } from './server-bits';
 
 export function ServerCard({
@@ -115,6 +116,7 @@ export function ServerCard({
           <VpcLabel server={server} />
         </div>
         <SshAccessLine server={server} />
+        <FirewallLine server={server} />
       </div>
 
       {diskAlert && <div className="text-[12px] font-medium text-crit">▲ {diskAlert}</div>}

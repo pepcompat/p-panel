@@ -1,0 +1,24 @@
+table inet ppanel
+delete table inet ppanel
+table inet ppanel {
+	chain input {
+		type filter hook input priority filter - 1; policy accept;
+		iifname "lo" accept comment "ppanel:baseline:lo"
+		ct state established,related accept comment "ppanel:baseline:ct"
+		ip saddr 172.20.0.1/32 tcp dport 22 accept comment "ppanel:rule:ssh-center:Center SSH gateway"
+		tcp dport { 80, 443 } accept comment "ppanel:rule:web"
+		ip saddr 10.0.0.0/24 tcp dport { 8000-8100, 9000 } accept comment "ppanel:rule:admin-v46"
+		ip6 saddr 2001:db8::/32 tcp dport { 8000-8100, 9000 } accept comment "ppanel:rule:admin-v46"
+		iifname "eth0" meta l4proto { icmp, ipv6-icmp } accept comment "ppanel:rule:ping"
+		ip saddr 198.51.100.0/24 drop comment "ppanel:rule:block-bad"
+		drop comment "ppanel:default:in"
+	}
+	chain output {
+		type filter hook output priority filter - 1; policy accept;
+		oifname "lo" accept comment "ppanel:baseline:lo"
+		ct state established,related accept comment "ppanel:baseline:ct"
+		ip daddr 203.0.113.53/32 udp dport 53 drop comment "ppanel:rule:dns-only-lab:no external dns"
+		ip6 daddr 2001:db8:1::/48 accept comment "ppanel:rule:egress-v6"
+		accept comment "ppanel:default:out"
+	}
+}

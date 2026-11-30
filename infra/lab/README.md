@@ -240,6 +240,51 @@ known_hosts entry then fails with "REMOTE HOST IDENTIFICATION HAS CHANGED". The 
 kernel; the "public" endpoint is the Mac loopback port forward (the Center sees 127.0.0.1:52222, sshd sees the Docker
 gateway address as client).
 
+## Firewall targets (P11)
+
+Profile `p11` in `infra/compose/lab.yml`, **not** started by `scripts/lab/up.sh` (unchanged). Started/stopped only by
+`scripts/lab/p11-fw.sh` (always `compose up --no-deps`: node-a/node-b/node-s and lab-dind are never recreated; it also
+starts `lab-do-fake` from profile `p9` with `--no-deps --no-build`):
+
+```sh
+scripts/lab/p11-fw.sh up                 # build (WITH_SSHD=1 WITH_FIREWALL=1) + start lab-node-f1/f2 (+ lab-do-fake); prints the labnet gateway
+scripts/lab/p11-fw.sh status             # containers, labnet attachment, nft tables, `inet ppanel`, ufw status, applies + watchdogs
+scripts/lab/p11-fw.sh cut node-f1        # docker network disconnect from labnet = simulated loss of connectivity to the Center
+scripts/lab/p11-fw.sh restore node-f1    # reconnect (alias lab-node-f1)
+scripts/lab/p11-fw.sh down [--volumes]   # remove f1/f2 (lab-do-fake stays: p9-net.sh down removes it)
+python3 -I scripts/lab/e2e_p11.py [--partial-mode backend|agent-stop] [--skip-do] --out docs/evidence/<date>/p11-e2e.json
+```
+
+| Piece                   | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| image                   | `ppanel-lab-node-f:dev` = node-s's build args (`NODE_ROLE a`, `WITH_SSHD=1`, all layers shared) + `WITH_FIREWALL=1`: `nftables`, `ufw`, `iptables` (nft mode). `/etc/default/ufw`: `IPT_SYSCTL` points to an empty file (`/proc/sys` is read-only in a container; ufw's sysctl tuning is a host concern), `IPV6=yes`. ufw is **disabled in the image**.                                                                                                                                                                                                                                                                                        |
+| `lab-node-f1`           | **nftables backend** (ufw installed but inactive). sshd on **`127.0.0.1:52231` → 22**.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `lab-node-f2`           | **UFW active**: the entrypoint (env `PPANEL_LAB_UFW=1`) adds the operator's own rule `ufw allow 22/tcp comment 'lab-operator-ssh'` (untagged = external for pPanel) and runs `ufw --force enable` (defaults deny incoming / allow outgoing) at every start. Verified: `ufw enable` works on this kernel (Docker Desktop LinuxKit, arm64) with iptables-nft. sshd on **`127.0.0.1:52232` → 22**.                                                                                                                                                                                                                                                |
+| caps                    | node-s's caps + **`NET_ADMIN`, `NET_RAW`** (only on these two nodes). They act on the container's **own** network namespace (never the Docker VM's); still `cap_drop: ALL`, `no-new-privileges`, not privileged.                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| agent                   | binary mounted like the other nodes; configs `agent-config/p11-node-f1.yaml` / `p11-node-f2.yaml` (`provider.metadataUrl` = lab-do-fake `/metadata/node-f1/v1.json` resp. `/metadata/node-f2/v1.json` → droplets 910011 / 910012); state volumes `node-f1-agent-state` / `node-f2-agent-state`. Never auto-started (`e2e_p11.py` enrolls and starts it). The firewall watchdog is the same binary (`firewall-watchdog` subcommand), started with `setsid`; tini (PID 1) reaps it.                                                                                                                                                              |
+| fake DigitalOcean (P11) | `lab-do-fake` adds `GET /v2/firewalls` (paginated, default `per_page` 2, three seeded firewalls: `lab-p11-web` on f1+f2, `lab-legacy-ssh` on node-a, `lab-db-by-tag`), `GET /v2/firewalls/:id`, `PUT /v2/firewalls/:id` **only with the write token** (`LAB_DO_WRITE_TOKEN`, default `lab-do-write-token-not-a-secret`; the read token gets 403; body validated, 422 on bad rules). Lab controls without auth: `GET /_lab/firewalls/:id/history` (every accepted PUT), `POST /_lab/firewalls/reset`, `POST /_lab/firewalls/fail-next-put`. The write token can also read everything. P9 routes unchanged (f1/f2 appear as two extra droplets). |
+| Center source / dest    | sshd sees connections from the Mac (Center) with source = the **labnet gateway** (`docker network inspect ppanel-lab-net`, e.g. `172.20.0.1`) → `PPANEL_CENTER_SOURCE_CIDRS=<gw>/32`. The agents dial `host.docker.internal:4443` → `PPANEL_CENTER_DEST_CIDRS=<getent ahostsv4 host.docker.internal in the node>/32`. Both determined at runtime by `e2e_p11.py`.                                                                                                                                                                                                                                                                              |
+
+Verified live (2026-11-30, real nft 1.0.9 / ufw 0.36.2 in the nodes, agent `firewall.*` code via the opt-in
+`TestLabFirewall` harness + the real `firewall-watchdog` subprocess): nft apply replaces `inet ppanel` in one
+transaction; a lockout version (no SSH from the Center, inbound drop) made the SSH banner on 127.0.0.1:52231
+unreachable, and with the applying process gone (= agent dead) the detached watchdog (ppid 1, own session) restored
+the previous table at the deadline (`WATCHDOG_DEADLINE`, `verified: true`) and SSH came back; the same with
+`p11-fw.sh cut node-f1` during the window; post-apply probe failure restored at once (`POST_PROBE_FAILED`); rollback /
+confirm races resolved to one outcome; a hand edit inside `inet ppanel` → `FIREWALL_DRIFT`, nothing changed; an
+external `inet p11external` table survived applies. On f2 (UFW active) tagged rules were prepended ahead of the
+operator's rules, untagged rules (`lab-operator-ssh`, an extra `8080/tcp`) survived apply, re-apply and the watchdog
+restore (`user*.rules` + `ufw reload`, `verified: true`), and a pPanel rule with the same tuple as an operator rule
+was refused (`FIREWALL_UFW_CONFLICT`) and restored. The renderer ⇄ normalizer round trip is pinned by a golden capture
+of the real `nft -j` output (`apps/agent/internal/firewall/testdata/golden-ruleset.json`).
+
+**Lab substitutes / deviations:** the nodes' firewall acts on the container netns, not a VM; Docker Desktop's port
+forward accepts the TCP connection on the Mac side even when the node drops it, so a **TCP connect to
+127.0.0.1:5223x is not evidence of reachability** — the E2E checks the SSH **banner**; the Center's protected SSH flow
+is evaluated against the published port (52231/52232) while sshd listens on 22 inside, so lab policies allow both
+(`22,52231[,52232]`); ufw sysctl tuning is disabled (see image row); no systemd: the watchdog runs in `detached` (setsid) mode here; the `systemd` mode (transient unit via `systemd-run`,
+survives an agent unit stop/upgrade) is unit-tested only — see `docs/AGENT_PROTOCOL.md` P11.
+
 ## Fixtures (`infra/nginx/fixtures/`)
 
 | File (node-a unless noted)                       | Exercises                                                                                                                                                                                                                             |
@@ -272,21 +317,21 @@ Agent state lives in the per-node named volume (`/var/lib/ppanel-agent`), remove
 
 ## Limitations — containers are NOT VMs
 
-| Aspect         | Lab reality                                                                             | Consequence                                                                                                      |
-| -------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Kernel         | Shared LinuxKit kernel of Docker Desktop (arm64)                                        | No kernel-level isolation tests; `uname -r` is not Ubuntu's                                                      |
-| Init / systemd | `tini` as PID 1, **no systemd**                                                         | systemd unit discovery, `systemctl reload nginx`, agent systemd packaging cannot be tested here                  |
-| Docker         | node-a: none. node-b: **dind sidecar** (privileged, lab only)                           | P4 deploys run against a real Engine, but nested in Docker Desktop's VM (no real host dockerd/systemd/iptables)  |
-| Firewall       | `cap_drop: ALL` (+ minimal caps); no NET_ADMIN                                          | UFW/nftables adapter tests (P11) BLOCKED                                                                         |
-| sshd           | only on `lab-node-s` (P10, profile `p10`): OpenSSH in a tini container, no systemd unit | P10-T1…T4 run here against a real sshd; systemd-managed sshd, PAM/login.defs policies of a real host not covered |
-| Network        | bridges only (P9: two internal "VPC" bridges), no public IP                             | DO VPC / private-vs-public path tests (P9) simulated with Docker networks, see the P9 section                    |
-| Reboot         | container restart ≠ host reboot                                                         | reboot reconciliation evidence is approximate                                                                    |
-| Arch           | arm64 only on this Mac                                                                  | amd64 behaviour not exercised locally (CI cross-builds the agent)                                                |
-| Packages       | Ubuntu archive at build time (not pinned per-package)                                   | versions recorded by `status.sh` output; rebuilds can drift                                                      |
+| Aspect         | Lab reality                                                                                                                                                 | Consequence                                                                                                                                                                                                               |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Kernel         | Shared LinuxKit kernel of Docker Desktop (arm64)                                                                                                            | No kernel-level isolation tests; `uname -r` is not Ubuntu's                                                                                                                                                               |
+| Init / systemd | `tini` as PID 1, **no systemd**                                                                                                                             | systemd unit discovery, `systemctl reload nginx`, agent systemd packaging cannot be tested here                                                                                                                           |
+| Docker         | node-a: none. node-b: **dind sidecar** (privileged, lab only)                                                                                               | P4 deploys run against a real Engine, but nested in Docker Desktop's VM (no real host dockerd/systemd/iptables)                                                                                                           |
+| Firewall       | `cap_drop: ALL`; only `lab-node-f1/f2` (P11, profile `p11`) get `NET_ADMIN`/`NET_RAW` in their own netns; nftables 1.0.9 on f1, UFW 0.36.2 **active** on f2 | P11 nftables + UFW adapters, watchdog restore (agent killed / network cut), drift and external rules run here (P11-T1…T4); a real VM host firewall (systemd unit, sysctl, real NIC, real DO Cloud Firewall) stays BLOCKED |
+| sshd           | only on `lab-node-s` (P10, profile `p10`): OpenSSH in a tini container, no systemd unit                                                                     | P10-T1…T4 run here against a real sshd; systemd-managed sshd, PAM/login.defs policies of a real host not covered                                                                                                          |
+| Network        | bridges only (P9: two internal "VPC" bridges), no public IP                                                                                                 | DO VPC / private-vs-public path tests (P9) simulated with Docker networks, see the P9 section                                                                                                                             |
+| Reboot         | container restart ≠ host reboot                                                                                                                             | reboot reconciliation evidence is approximate                                                                                                                                                                             |
+| Arch           | arm64 only on this Mac                                                                                                                                      | amd64 behaviour not exercised locally (CI cross-builds the agent)                                                                                                                                                         |
+| Packages       | Ubuntu archive at build time (not pinned per-package)                                                                                                       | versions recorded by `status.sh` output; rebuilds can drift                                                                                                                                                               |
 
 Tests that therefore stay **BLOCKED until real disposable Ubuntu VMs** are supplied:
 P1-T04 (real network drop), P2-T03 partially, P3-T03 with `systemctl reload`, P4 on a real (non-nested) dockerd host,
-P7-T01/P7-T03 (outage under real traffic), P8-T01/T02, P10 against a real VM sshd (lab-node-s covers P10-T1…T4), P11-T1…T4, P12-T1/T4,
+P7-T01/P7-T03 (outage under real traffic), P8-T01/T02, P10 against a real VM sshd (lab-node-s covers P10-T1…T4), P11 on a real VM host firewall / real DO Cloud Firewall (lab-node-f1/f2 + lab-do-fake cover P11-T1…T4), P12-T1/T4,
 P9-T1/T3/T4 (real VPC), E2E-02 (3 agents on VMs), E2E-05…E2E-07, E2E-10, E2E-17.
 Tests that **can** run here: P1-T01/T02 (enrollment/mTLS via host.docker.internal), P2-T01/T02,
 P3-T01/T02/T04/T05 (nginx-level, using `nginx -s reload` instead of systemd), P2-T04, P4 container deploy/rollback/redaction tests against lab-dind (node-b).
@@ -300,7 +345,10 @@ P3-T01/T02/T04/T05 (nginx-level, using `nginx -s reload` instead of systemd), P2
 - **Exception (P4): `ppanel-lab-dind` is privileged** — lab-only, never a production pattern (see above).
   The Mac's own Docker socket is never mounted anywhere.
 - Host ports, loopback only: `127.0.0.1:55000` (lab registry), P6 `127.0.0.1:58001` (backup maintenance
-  listener), `127.0.0.1:59000` (MinIO) and P9 `127.0.0.1:58090` (fake DigitalOcean, profile `p9`). The backup services run read-only (rest-server) with `cap_drop: ALL`.
+  listener), `127.0.0.1:59000` (MinIO), P9 `127.0.0.1:58090` (fake DigitalOcean, profile `p9`), P10 `127.0.0.1:52222`
+  and P11 `127.0.0.1:52231` / `127.0.0.1:52232` (sshd of lab-node-s / f1 / f2).
+- **Exception (P11): `NET_ADMIN` + `NET_RAW` on lab-node-f1/f2 only** — firewall changes stay inside those
+  containers' network namespaces; never `network_mode: host`, never privileged. The backup services run read-only (rest-server) with `cap_drop: ALL`.
 - External network use: Docker Hub (pinned images), the Ubuntu apt archive and (P6) the restic release on
   GitHub (sha256-verified) during image build.
   No production host, DNS, or cloud API is contacted.

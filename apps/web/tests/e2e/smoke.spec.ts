@@ -50,7 +50,9 @@ test('server detail network tab, TH locale, preview banner', async ({ page }) =>
   await expect(page.getByText('Preferred management connection').first()).toBeVisible();
   await page.screenshot({ path: 'test-results/server-network.png', fullPage: true });
   await tabs.getByRole('link', { name: 'Firewall', exact: true }).click();
-  await expect(page.getByText('Backend not implemented yet (PROPOSED)')).toBeVisible();
+  // P11: the firewall tab is real (db-prod-01 has unreviewed drift in the mock fixtures)
+  await expect(page.getByTestId('server-firewall')).toBeVisible();
+  await expect(page.getByTestId('drift-banner')).toBeVisible();
   await page.getByRole('radio', { name: 'TH' }).click();
   await expect(page.getByRole('link', { name: 'ภาพรวม' }).first()).toBeVisible();
   // /logs (P5) and /backups (P6) are real: no preview banner.
@@ -76,7 +78,7 @@ test('enroll shows one-time token once', async ({ page }) => {
   await page.screenshot({ path: 'test-results/enroll-token.png' });
 });
 
-const PREVIEW_ROUTES = ['/firewall', '/plugins', '/runtimes', '/databases', '/ai-mcp'];
+const PREVIEW_ROUTES = ['/plugins', '/runtimes', '/databases', '/ai-mcp'];
 
 test('every preview route renders with the preview banner and no page errors', async ({ page }) => {
   test.setTimeout(180_000); // dev server compiles each route on first visit
@@ -105,6 +107,8 @@ test('every preview route renders with the preview banner and no page errors', a
     '/network/gateways',
     '/servers/groups',
     '/ssh',
+    '/firewall',
+    '/firewall/rollouts/new',
   ]) {
     await page.goto(r);
     await expect(page.locator('h1').first(), r).toBeVisible();

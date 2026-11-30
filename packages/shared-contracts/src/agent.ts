@@ -6,6 +6,7 @@ import {
   type HeartbeatConnectionDirective,
 } from './network';
 import { agentSshFactsSchema } from './ssh';
+import { firewallDetectionSchema, heartbeatFirewallSchema } from './firewall';
 
 export const AGENT_PROTOCOL_VERSION = '1';
 
@@ -48,6 +49,8 @@ export const agentEnrollSchema = z.object({
       provider: agentProviderFactsSchema.nullish().catch(null),
       /** P10: sshd host key fingerprints + port (null = none readable) */
       ssh: agentSshFactsSchema.nullish().catch(null),
+      /** P11: firewall backend detection (nftables / ufw / iptables mode) */
+      firewall: firewallDetectionSchema.nullish().catch(null),
     })
     .strip()
     .optional(),
@@ -164,6 +167,8 @@ export const heartbeatSchema = z.object({
   provider: agentProviderFactsSchema.nullish().catch(undefined),
   /** P10: sshd host key fingerprints + port (null = absent; undefined = not reported → kept) */
   ssh: agentSshFactsSchema.nullish().catch(undefined),
+  /** P11: backend detection + pending watchdogs + last outcomes (undefined = not reported) */
+  firewall: heartbeatFirewallSchema.nullish().catch(undefined),
 });
 export type HeartbeatInput = z.infer<typeof heartbeatSchema>;
 

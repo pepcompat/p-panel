@@ -1,5 +1,11 @@
 import { z } from 'zod';
 import { sshKeysSyncParams } from './ssh';
+import {
+  firewallApplyParams,
+  firewallConfirmParams,
+  firewallInspectParams,
+  firewallRollbackParams,
+} from './firewall';
 
 /** systemd unit name accepted by typed jobs (no path traversal, must start alphanumeric). */
 export const SYSTEMD_UNIT_RE = /^[a-zA-Z0-9][a-zA-Z0-9@._-]{0,127}\.service$/;
@@ -739,6 +745,14 @@ export const JOB_TYPES = {
   'http.probe': { mutating: false, params: httpProbeParams },
   /** P10: rewrite only the pPanel-managed block of ~user/.ssh/authorized_keys (public keys only). */
   'ssh.keys.sync': { mutating: true, params: sshKeysSyncParams },
+  /** P11 read-only: firewall backends, pPanel's own rules (normalized) and external rules. */
+  'firewall.inspect': { mutating: false, params: firewallInspectParams },
+  /** P11: drift guard → snapshot → detached watchdog → apply pPanel's objects → post-apply probe. */
+  'firewall.apply': { mutating: true, params: firewallApplyParams },
+  /** P11: write the confirmed marker and stop the watchdog. */
+  'firewall.confirm': { mutating: true, params: firewallConfirmParams },
+  /** P11: restore the apply's snapshot now. */
+  'firewall.rollback': { mutating: true, params: firewallRollbackParams },
 } as const;
 
 /** Agent result error codes added in P6. */

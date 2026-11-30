@@ -132,6 +132,8 @@ model Server {
   buildNode        Boolean   @default(false) @map("build_node")
   /// P10: agent facts `ssh` ({ hostKeys: [{ algorithm, fingerprintSha256 }], port }), null = absent
   sshFacts         Json?     @map("ssh_facts")
+  /// P11: agent firewall detection ({ nftables, ufw, iptablesMode }), null = not reported
+  firewallFacts    Json?     @map("firewall_facts")
   enrollmentId     String?   @map("enrollment_id") @db.Uuid
   version          Int       @default(1)
   revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(3)
@@ -163,6 +165,7 @@ model Server {
   sshHostKeys      SshHostKey[]
   sshGrants        SshAccessGrant[]
   sshSessions      SshSession[]
+  firewallBackends FirewallBackend[]
 
   @@index([environment])
   @@index([lastHeartbeatAt])
@@ -1322,9 +1325,13 @@ model ProviderIntegration {
   lastSyncAt      DateTime? @map("last_sync_at") @db.Timestamptz(3)
   lastError       Json?     @map("last_error")
   lastSyncSummary Json?     @map("last_sync_summary")
+  /// P11: DigitalOcean Cloud Firewall writes (PUT /v2/firewalls/:id) allowed; step-up toggle only
+  firewallWrite   Boolean   @default(false) @map("firewall_write")
   createdBy       String?   @map("created_by") @db.Uuid
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  firewallBackends FirewallBackend[]
 
   @@map("provider_integrations")
 }
@@ -1564,4 +1571,178 @@ model SshSession {
   @@index([grantId])
   @@index([status])
   @@map("ssh_sessions")
+}
+
+// ============================================================================
+// P11 federated firewall policies (docs/P11_FIREWALL_CONTRACT.md §3)
+// ============================================================================
+
+model FirewallBackend {
+  id                    String    @id @db.Uuid
+  kind                  String // nftables | ufw | do_cloud
+  /// host backends: one row per server (kind follows detection)
+  serverId              String?   @unique @map("server_id") @db.Uuid
+  providerIntegrationId String?   @map("provider_integration_id") @db.Uuid
+  /// do_cloud: DigitalOcean firewall id
+  externalId            String?   @map("external_id")
+  name                  String
+  capabilities          Json
+  status                String    @default("ok") // ok | unavailable | error
+  detectedAt            DateTime  @default(now()) @map("detected_at") @db.Timestamptz(3)
+  /// sha256 of pPanel's objects after the last committed apply (agent-computed); drift baseline
+  lastAppliedSha256     String?   @map("last_applied_sha256")
+  lastAppliedAt         DateTime? @map("last_applied_at") @db.Timestamptz(3)
+  /// do_cloud: last read firewall { status, dropletIds, tags, inboundRules, outboundRules }
+  cloudState            Json?     @map("cloud_state")
+
+  server         Server?                 @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  integration    ProviderIntegration?    @relation(fields: [providerIntegrationId], references: [id], onDelete: Cascade)
+  observations   FirewallObservation[]
+  rolloutTargets FirewallRolloutTarget[]
+
+  @@unique([providerIntegrationId, externalId])
+  @@index([kind])
+  @@map("firewall_backends")
+}
+
+model FirewallPolicy {
+  id          String    @id @db.Uuid
+  name        String    @unique
+  description String?
+  targetKind  String    @default("host") @map("target_kind") // host | cloud
+  createdBy   String?   @map("created_by") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  archivedAt  DateTime? @map("archived_at") @db.Timestamptz(3)
+
+  versions    FirewallPolicyVersion[]
+  assignments FirewallAssignment[]
+  rollouts    FirewallRollout[]
+
+  @@map("firewall_policies")
+}
+
+/// Immutable: never updated or deleted by the API.
+model FirewallPolicyVersion {
+  id        String   @id @db.Uuid
+  policyId  String   @map("policy_id") @db.Uuid
+  version   Int
+  rules     Json
+  defaults  Json
+  sha256    String
+  note      String?
+  createdBy String?  @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  policy   FirewallPolicy    @relation(fields: [policyId], references: [id], onDelete: Cascade)
+  rollouts FirewallRollout[]
+
+  @@unique([policyId, version])
+  @@map("firewall_policy_versions")
+}
+
+model FirewallAssignment {
+  id        String   @id @db.Uuid
+  policyId  String   @map("policy_id") @db.Uuid
+  scopeType String   @map("scope_type") // environment | group | server | cloud_firewall
+  scopeId   String   @map("scope_id")
+  priority  Int      @default(100)
+  createdBy String?  @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  policy FirewallPolicy @relation(fields: [policyId], references: [id], onDelete: Cascade)
+
+  @@unique([policyId, scopeType, scopeId])
+  @@index([scopeType, scopeId])
+  @@map("firewall_assignments")
+}
+
+model FirewallObservation {
+  id              String    @id @db.Uuid
+  serverId        String?   @map("server_id") @db.Uuid
+  backendId       String    @map("backend_id") @db.Uuid
+  jobId           String?   @map("job_id") @db.Uuid
+  inspectedAt     DateTime  @map("inspected_at") @db.Timestamptz(3)
+  ppanelPresent   Boolean   @default(false) @map("ppanel_present")
+  ppanelSha256    String    @map("ppanel_sha256")
+  ppanelRules     Json      @map("ppanel_rules")
+  ppanelDefaults  Json?     @map("ppanel_defaults")
+  external        Json
+  rawSha256       String    @map("raw_sha256")
+  drift           Boolean   @default(false)
+  driftReviewedAt DateTime? @map("drift_reviewed_at") @db.Timestamptz(3)
+  driftReviewedBy String?   @map("drift_reviewed_by") @db.Uuid
+  driftReviewNote String?   @map("drift_review_note")
+
+  backend FirewallBackend @relation(fields: [backendId], references: [id], onDelete: Cascade)
+
+  @@index([backendId, inspectedAt])
+  @@index([serverId])
+  @@map("firewall_observations")
+}
+
+model FirewallRollout {
+  id                String    @id @db.Uuid
+  policyId          String    @map("policy_id") @db.Uuid
+  versionId         String    @map("version_id") @db.Uuid
+  /// blocked | awaiting_approval | ready | running | paused | partially_applied | completed | failed | cancelled | restoring | restored
+  status            String
+  plan              Json
+  planHash          String    @map("plan_hash")
+  approvalRequired  Boolean   @default(false) @map("approval_required")
+  approvedBy        String?   @map("approved_by") @db.Uuid
+  approvedAt        DateTime? @map("approved_at") @db.Timestamptz(3)
+  canaryTargetIds   String[]  @default([]) @map("canary_target_ids")
+  batchSize         Int       @default(5) @map("batch_size")
+  rollbackAfterSec  Int       @default(120) @map("rollback_after_sec")
+  acknowledgedRisks String[]  @default([]) @map("acknowledged_risks")
+  createdBy         String    @map("created_by") @db.Uuid
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  startedAt         DateTime? @map("started_at") @db.Timestamptz(3)
+  finishedAt        DateTime? @map("finished_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  policy  FirewallPolicy          @relation(fields: [policyId], references: [id], onDelete: Restrict)
+  version FirewallPolicyVersion   @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  targets FirewallRolloutTarget[]
+
+  @@index([status])
+  @@index([policyId, createdAt])
+  @@map("firewall_rollouts")
+}
+
+model FirewallRolloutTarget {
+  id             String    @id @db.Uuid
+  rolloutId      String    @map("rollout_id") @db.Uuid
+  backendId      String    @map("backend_id") @db.Uuid
+  serverId       String?   @map("server_id") @db.Uuid
+  stage          String // canary | batch
+  position       Int
+  /// pending | applying | verifying | committed | rolled_back | failed | skipped | restoring | restored
+  status         String    @default("pending")
+  /// worker sub-step: apply | verify | confirm | rollback | outcome (null when idle)
+  phase          String?
+  /// the agent job in flight for this target (apply / confirm / rollback)
+  jobId          String?   @map("job_id") @db.Uuid
+  applyId        String?   @unique @map("apply_id") @db.Uuid
+  /// resolved (literal) rules + defaults to apply, fixed at plan time
+  desired        Json
+  previousSha256 String?   @map("previous_sha256")
+  appliedSha256  String?   @map("applied_sha256")
+  /// host: { present, rules, defaults } observed at plan time; cloud: { inboundRules, outboundRules }
+  previousRules  Json?     @map("previous_rules")
+  verification   Json?
+  appliedAt      DateTime? @map("applied_at") @db.Timestamptz(3)
+  deadline       DateTime? @db.Timestamptz(3)
+  attempt        Int       @default(0)
+  errorCode      String?   @map("error_code")
+  error          String?
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  rollout FirewallRollout @relation(fields: [rolloutId], references: [id], onDelete: Cascade)
+  backend FirewallBackend @relation(fields: [backendId], references: [id], onDelete: Restrict)
+
+  @@unique([rolloutId, position])
+  @@index([backendId, status])
+  @@index([status])
+  @@map("firewall_rollout_targets")
 }

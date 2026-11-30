@@ -1,0 +1,20 @@
+# Example systemd drop-in for the P11 firewall jobs (firewall.inspect / apply / confirm / rollback).
+# NOT installed by default: the shipped ppanel-agent.service grants no network-admin capability.
+# Install only on hosts whose firewall pPanel should manage:
+#
+#   install -D -m 0644 ppanel-agent-firewall.conf.example /etc/systemd/system/ppanel-agent.service.d/firewall.conf
+#   systemctl daemon-reload && systemctl restart ppanel-agent
+#
+# Or set `firewall: { disabled: true }` in /etc/ppanel-agent/config.yaml to refuse every firewall.* job.
+[Service]
+# nft / ufw (iptables-nft) need CAP_NET_ADMIN (+ CAP_NET_RAW for some iptables matches). Bounding-set entries
+# in a drop-in are ADDED to the unit's existing CapabilityBoundingSet.
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW
+# ProtectSystem=strict makes /etc read-only: the UFW adapter rewrites /etc/ufw/user.rules + user6.rules
+# (snapshot restore) and ufw takes the xtables lock.
+ReadWritePaths=/etc/ufw
+ReadWritePaths=-/run/xtables.lock
+# The watchdog is started by the agent as its own transient unit (systemd-run, ppanel-fw-watchdog-<applyId>),
+# outside this unit's cgroup, so KillMode=mixed / a restart or upgrade of the agent never stops it. That needs
+# access to the systemd manager (root agent: default). No change is needed here for it.

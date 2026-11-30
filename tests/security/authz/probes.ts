@@ -736,6 +736,80 @@ export const PROBES: Probe[] = [
       body: () => ({}),
     },
   ),
+  // ------------------------------------------------------------------ P11 firewall
+  r('GET /api/v1/firewall/servers', () => '/api/v1/firewall/servers'),
+  r('GET /api/v1/firewall/servers/:id', (i) => `/api/v1/firewall/servers/${i.serverA}`),
+  r(
+    'POST /api/v1/firewall/servers/:id/inspect',
+    (i) => `/api/v1/firewall/servers/${i.serverA}/inspect`,
+    {
+      body: () => ({}),
+    },
+  ),
+  r(
+    'POST /api/v1/firewall/servers/:id/drift/review',
+    (i) => `/api/v1/firewall/servers/${i.serverA}/drift/review`,
+    { body: () => ({ note: 'probe review' }) },
+  ),
+  r('GET /api/v1/firewall/policies', () => '/api/v1/firewall/policies'),
+  r('POST /api/v1/firewall/policies', () => '/api/v1/firewall/policies', {
+    body: () => ({ name: 'probe-policy' }),
+  }),
+  r('GET /api/v1/firewall/policies/:id', (i) => `/api/v1/firewall/policies/${i.fwPolicy}`, {
+    globalRead: 'firewall policies are global objects; server-scoped assignments are filtered',
+  }),
+  r(
+    'POST /api/v1/firewall/policies/:id/versions',
+    (i) => `/api/v1/firewall/policies/${i.fwPolicy}/versions`,
+    { body: () => ({ rules: [], defaults: { inbound: 'accept', outbound: 'accept' } }) },
+  ),
+  r(
+    'GET /api/v1/firewall/policies/:id/versions/:version',
+    (i) => `/api/v1/firewall/policies/${i.fwPolicy}/versions/1`,
+    { globalRead: 'immutable versions of a global policy (structured rules, no server data)' },
+  ),
+  r(
+    'GET /api/v1/firewall/policies/:id/diff',
+    (i) => `/api/v1/firewall/policies/${i.fwPolicy}/diff?from=1&to=1`,
+    { globalRead: 'rule diff of a global policy' },
+  ),
+  r(
+    'POST /api/v1/firewall/policies/:id/archive',
+    (i) => `/api/v1/firewall/policies/${i.fwPolicy}/archive`,
+    { body: () => ({}) },
+  ),
+  r(
+    'POST /api/v1/firewall/policies/:id/assignments',
+    (i) => `/api/v1/firewall/policies/${i.fwPolicy}/assignments`,
+    { body: (i) => ({ scopeType: 'server', scopeId: i.serverB }) },
+  ),
+  r(
+    'DELETE /api/v1/firewall/assignments/:id',
+    (i) => `/api/v1/firewall/assignments/${i.fwAssignmentA}`,
+  ),
+  r('POST /api/v1/firewall/validate', () => '/api/v1/firewall/validate', {
+    body: (i) => ({ policyId: i.fwPolicy, versionId: i.fwVersion, serverIds: [i.serverA] }),
+  }),
+  r('GET /api/v1/firewall/rollouts', () => '/api/v1/firewall/rollouts'),
+  r('POST /api/v1/firewall/rollouts', () => '/api/v1/firewall/rollouts', {
+    body: (i) => ({ policyId: i.fwPolicy, versionId: i.fwVersion }),
+  }),
+  r('GET /api/v1/firewall/rollouts/:id', (i) => `/api/v1/firewall/rollouts/${i.fwRolloutA}`),
+  ...(['approve', 'start', 'resume', 'retry', 'restore', 'cancel'] as const).map((a) =>
+    r(
+      `POST /api/v1/firewall/rollouts/:id/${a}`,
+      (i) => `/api/v1/firewall/rollouts/${i.fwRolloutA}/${a}`,
+      {
+        body: () => ({}),
+      },
+    ),
+  ),
+  r('GET /api/v1/firewall/cloud', () => '/api/v1/firewall/cloud'),
+  r(
+    'POST /api/v1/provider-integrations/:id/firewall-write',
+    (i) => `/api/v1/provider-integrations/${i.provider}/firewall-write`,
+    { body: () => ({ enabled: true }) },
+  ),
   r('GET /api/v1/servers', () => '/api/v1/servers'),
   r('GET /api/v1/servers/:id', (i) => `/api/v1/servers/${i.serverA}`),
   r('PATCH /api/v1/servers/:id', (i) => `/api/v1/servers/${i.serverA}`, {

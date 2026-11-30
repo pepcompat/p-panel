@@ -31,6 +31,8 @@ type Facts struct {
 	// SSH (P10) is the sshd host key fingerprints + port; null when the host
 	// has no sshd host keys.
 	SSH *sshkeys.Facts `json:"ssh"`
+	// Firewall (P11) is the nftables / ufw / iptables-mode detection; null when not collected.
+	Firewall any `json:"firewall"`
 }
 
 // OSReleasePath is overridable for tests.

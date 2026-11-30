@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -558,4 +559,38 @@ func (m *Manager) Active() (Endpoint, bool) {
 		return Endpoint{}, false
 	}
 	return *m.active, true
+}
+
+// ProbeFor probes ONE endpoint for the P11 post-firewall-apply check: the advertised endpoint whose
+// normalized URL equals probeURL (the Center's hint), else the ACTIVE endpoint (the path the agent
+// actually uses). An arbitrary URL that is not advertised is never contacted. The selection is not
+// changed. ok=false when there is no endpoint to probe or no prober.
+func (m *Manager) ProbeFor(ctx context.Context, probeURL string) (ProbeResult, bool) {
+	m.mu.Lock()
+	var ep *Endpoint
+	if probeURL != "" {
+		// the Center sends `<gateway url>/agent/v1/ping`; endpoints are advertised without the path
+		probeURL = strings.TrimSuffix(strings.TrimSuffix(probeURL, "/"), PingPath)
+		if n, err := NormalizeURL(probeURL); err == nil {
+			if e, ok := m.endpointByURL(n); ok && Allows(m.st.Policy, e.Path) {
+				ep = &e
+			}
+		}
+	}
+	if ep == nil && m.active != nil {
+		e := *m.active
+		ep = &e
+	}
+	if ep == nil {
+		if o := Order(m.st.Policy, m.st.Endpoints); len(o) > 0 {
+			e := o[0]
+			ep = &e
+		}
+	}
+	probe := m.o.Probe
+	m.mu.Unlock()
+	if ep == nil || probe == nil {
+		return ProbeResult{}, false
+	}
+	return probe(ctx, *ep), true
 }

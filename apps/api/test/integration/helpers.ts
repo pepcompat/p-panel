@@ -64,6 +64,13 @@ export async function bootApp(overrides: Record<string, string> = {}): Promise<T
 }
 
 const TABLES = [
+  'firewall_rollout_targets',
+  'firewall_rollouts',
+  'firewall_observations',
+  'firewall_assignments',
+  'firewall_policy_versions',
+  'firewall_policies',
+  'firewall_backends',
   'ssh_sessions',
   'ssh_access_grants',
   'ssh_host_keys',

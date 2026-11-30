@@ -3,3 +3,6 @@ pnpm-lock.yaml
 **/dist
 **/.next
 .impeccable/
+
+# P11 agent golden / captured `nft -j` output: compared byte-for-byte by the Go tests
+apps/agent/internal/firewall/testdata/

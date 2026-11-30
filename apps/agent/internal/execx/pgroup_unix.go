@@ -4,8 +4,11 @@ package execx
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"strings"
 	"syscall"
 )
 
@@ -39,4 +42,36 @@ func signalGroup(cmd *exec.Cmd, sig os.Signal) error {
 		return cmd.Process.Signal(sig)
 	}
 	return nil
+}
+
+// StartDetached starts binary (absolute) with args in its OWN session (setsid): it is not in the
+// caller's process group, so it survives the caller being killed (P11 firewall watchdog). stdout and
+// stderr go to logFile (may be nil = /dev/null); the environment is the fixed minimal one. The child
+// is reaped in the background while the caller lives; afterwards init (tini in the lab) reaps it.
+func StartDetached(binary string, args []string, logFile *os.File) (int, error) {
+	if !filepath.IsAbs(binary) || filepath.Clean(binary) != binary {
+		return 0, fmt.Errorf("execx: binary must be a clean absolute path: %q", binary)
+	}
+	if len(args) > MaxArgs {
+		return 0, ErrUnsafeArg
+	}
+	for _, a := range args {
+		if len(a) > MaxArgBytes || strings.ContainsAny(a, "\x00\n\r") {
+			return 0, ErrUnsafeArg
+		}
+	}
+	cmd := exec.Command(binary, args...)
+	cmd.Env = append([]string(nil), fixedEnv...)
+	cmd.Dir = "/"
+	cmd.Stdin = nil
+	if logFile != nil {
+		cmd.Stdout, cmd.Stderr = logFile, logFile
+	}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if err := cmd.Start(); err != nil {
+		return 0, err
+	}
+	pid := cmd.Process.Pid
+	go func() { _ = cmd.Wait() }()
+	return pid, nil
 }

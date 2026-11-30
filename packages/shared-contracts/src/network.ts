@@ -193,6 +193,8 @@ export interface ProviderIntegration {
   createdAt: string;
   updatedAt: string;
   allowedActions: Array<'sync' | 'delete'>;
+  /** P11: DigitalOcean Cloud Firewall writes enabled (step-up toggle) */
+  firewallWrite?: boolean;
 }
 
 const ipv4 = z.string().ip({ version: 'v4' });

@@ -68,6 +68,13 @@ export interface WorldIds {
   sshHostKeyA: string;
   sshGrantA: string;
   sshSessionA: string;
+  // P11
+  fwPolicy: string;
+  fwVersion: string;
+  fwAssignmentA: string;
+  fwBackendA: string;
+  fwRolloutA: string;
+  fwCloud: string;
 }
 
 export interface World {
@@ -684,6 +691,151 @@ export async function buildWorld(
     },
   });
 
+  // ---------------------------------------------------------------- P11 firewall on A
+  const fwBackendA = uuidv7();
+  const nftCaps = {
+    ingress: true,
+    egress: true,
+    deny: true,
+    ranges: true,
+    ipv6: true,
+    interfaces: true,
+    defaults: true,
+    atomicApply: true,
+    timedRollback: true,
+    centerTimedRollback: false,
+    implicitDeny: false,
+  };
+  await db.firewallBackend.create({
+    data: {
+      id: fwBackendA,
+      kind: 'nftables',
+      serverId: serverA,
+      name: 'nftables',
+      capabilities: nftCaps,
+      status: 'ok',
+      lastAppliedSha256: hex64('1'),
+    },
+  });
+  // an unreviewed drift on A (pPanel table edited by hand)
+  await db.firewallObservation.create({
+    data: {
+      id: uuidv7(),
+      serverId: serverA,
+      backendId: fwBackendA,
+      inspectedAt: now,
+      ppanelPresent: true,
+      ppanelSha256: hex64('2'),
+      ppanelRules: [],
+      external: { nftables: [{ family: 'inet', table: `ext-${MARK_A}`, chains: [] }], ufw: [] },
+      rawSha256: hex64('3'),
+      drift: true,
+    },
+  });
+  const fwCloud = uuidv7();
+  await db.firewallBackend.create({
+    data: {
+      id: fwCloud,
+      kind: 'do_cloud',
+      providerIntegrationId: provider,
+      externalId: 'fw-global',
+      name: 'do-fw-global',
+      capabilities: {
+        ...nftCaps,
+        deny: false,
+        interfaces: false,
+        defaults: false,
+        implicitDeny: true,
+      },
+      status: 'ok',
+      cloudState: {
+        status: 'succeeded',
+        dropletIds: [],
+        tags: [],
+        inboundRules: [],
+        outboundRules: [],
+      },
+    },
+  });
+  const fwPolicy = uuidv7();
+  const fwVersion = uuidv7();
+  const fwRules = [
+    {
+      id: 'ssh-center',
+      direction: 'in',
+      action: 'allow',
+      protocol: 'tcp',
+      ports: '22',
+      sources: [{ kind: 'center' }],
+    },
+  ];
+  await db.firewallPolicy.create({
+    data: { id: fwPolicy, name: 'fw-global', targetKind: 'host', createdBy: ownerId },
+  });
+  await db.firewallPolicyVersion.create({
+    data: {
+      id: fwVersion,
+      policyId: fwPolicy,
+      version: 1,
+      rules: fwRules,
+      defaults: { inbound: 'drop', outbound: 'accept' },
+      sha256: hex64('4'),
+      createdBy: ownerId,
+    },
+  });
+  const fwAssignmentA = uuidv7();
+  await db.firewallAssignment.create({
+    data: {
+      id: fwAssignmentA,
+      policyId: fwPolicy,
+      scopeType: 'server',
+      scopeId: serverA,
+      createdBy: ownerId,
+    },
+  });
+  const fwRolloutA = uuidv7();
+  await db.firewallRollout.create({
+    data: {
+      id: fwRolloutA,
+      policyId: fwPolicy,
+      versionId: fwVersion,
+      status: 'partially_applied',
+      plan: {
+        versionSha256: hex64('4'),
+        risk: 'low',
+        requiredAcknowledgements: [],
+        targets: [],
+      },
+      planHash: hex64('5'),
+      approvalRequired: false,
+      createdBy: ownerId,
+      targets: {
+        create: [
+          {
+            id: uuidv7(),
+            backendId: fwBackendA,
+            serverId: serverA,
+            stage: 'batch',
+            position: 0,
+            status: 'committed',
+            desired: { rules: [], defaults: { inbound: 'accept', outbound: 'accept' } },
+            previousRules: { present: false, rules: [], defaults: null, sha256: null },
+          },
+          {
+            id: uuidv7(),
+            backendId: fwBackendA,
+            serverId: serverA,
+            stage: 'batch',
+            position: 1,
+            status: 'failed',
+            errorCode: `ERR_${MARK_A}`,
+            desired: { rules: [], defaults: { inbound: 'accept', outbound: 'accept' } },
+          },
+        ],
+      },
+    },
+  });
+
   // ---------------------------------------------------------------- enrollment / users
   const en = await t.http
     .post('/api/v1/enrollments')
@@ -751,6 +903,12 @@ export async function buildWorld(
     sshHostKeyA,
     sshGrantA,
     sshSessionA,
+    fwPolicy,
+    fwVersion,
+    fwAssignmentA,
+    fwBackendA,
+    fwRolloutA,
+    fwCloud,
   };
   void sha256Hex;
   // server-B principals must never see any of these (global admin objects included: they need a
@@ -767,6 +925,11 @@ export async function buildWorld(
     'repo',
     'provider',
     'sshCredential',
+    // P11: firewall policies / versions / cloud firewalls are global objects (assignments and
+    // rollout targets of server A are filtered by scope)
+    'fwPolicy',
+    'fwVersion',
+    'fwCloud',
   ]);
   const aSecrets = [
     MARK_A,

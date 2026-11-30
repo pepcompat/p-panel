@@ -15,6 +15,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"syscall"
@@ -30,6 +31,7 @@ import (
 	"github.com/ppanel/ppanel/apps/agent/internal/enroll"
 	"github.com/ppanel/ppanel/apps/agent/internal/execx"
 	"github.com/ppanel/ppanel/apps/agent/internal/facts"
+	"github.com/ppanel/ppanel/apps/agent/internal/firewall"
 	"github.com/ppanel/ppanel/apps/agent/internal/handlers"
 	"github.com/ppanel/ppanel/apps/agent/internal/host"
 	"github.com/ppanel/ppanel/apps/agent/internal/jobs"
@@ -54,6 +56,8 @@ commands:
   run           run the agent (heartbeat, task polling)
   check-config  validate config file and state directory
   version       print version information
+  firewall-watchdog --state-dir DIR --apply-id ID
+                internal: the detached P11 firewall watchdog (started by firewall.apply)
 `)
 }
 
@@ -73,6 +77,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return cmdRun(args[1:], stderr)
 	case "check-config":
 		return cmdCheck(args[1:], stdout, stderr)
+	case "firewall-watchdog":
+		return cmdFirewallWatchdog(args[1:], stderr)
 	case "help", "-h", "--help":
 		usage(stdout)
 		return 0
@@ -161,13 +167,24 @@ func cmdEnroll(args []string, stdout, stderr io.Writer) int {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	id, err := enroll.Run(ctx, enroll.Options{CenterURL: *center, Token: *token, StateDir: cfg.StateDir, CAFile: *caFile, Force: *force,
-		Provider: providerFacts(cfg, nil), SSHFacts: sshFacts})
+		Provider: providerFacts(cfg, nil), SSHFacts: sshFacts, FirewallFacts: firewallFacts(cfg)})
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
 	fmt.Fprintf(stdout, "enrolled: serverId=%s gateway=%s stateDir=%s\n", id.ServerID, id.GatewayURL, cfg.StateDir)
 	return 0
+}
+
+// firewallFacts returns the P11 backend detection for the enrollment facts (nil when disabled).
+func firewallFacts(cfg *config.Config) func(ctx context.Context) any {
+	if cfg.Firewall.Disabled {
+		return nil
+	}
+	return func(ctx context.Context) any {
+		h := &firewall.Host{Exec: execx.System{}}
+		return h.Detect(ctx)
+	}
 }
 
 // sshFacts reads the P10 `ssh` fact from /etc/ssh (public host keys only).
@@ -359,11 +376,32 @@ func cmdRun(args []string, stderr io.Writer) int {
 			log.Info("backups enabled", "restic", ver, "helperImage", cfg.Backup.HelperImage != "", "workDir", cfg.BackupWorkDir())
 		}
 	}
+	// P11 firewall.* jobs: on unless the LOCAL config disables them. Start-up reconciliation resolves
+	// applies whose watchdog is gone (agent/host restart) before any job is accepted.
+	if !cfg.Firewall.Disabled {
+		fw := newFirewallManager(cfg.StateDir, log.With("component", "firewall"))
+		fw.Probe = func(ctx context.Context, probeURL string) firewall.ProbeOutcome {
+			r, ok := a.Conn().ProbeFor(ctx, probeURL)
+			if !ok {
+				return firewall.ProbeOutcome{Error: "NO_ENDPOINT"}
+			}
+			return firewall.ProbeOutcome{OK: r.OK, URL: r.URL, Path: r.Path, LatencyMs: r.LatencyMs, Error: r.Error}
+		}
+		fctx, fcancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		if acts := fw.Reconcile(fctx); len(acts) > 0 {
+			log.Warn("firewall applies reconciled at start-up", "actions", acts)
+		}
+		fcancel()
+		deps.Firewall = fw
+	}
 	handlers.RegisterAll(reg, deps)
 	opts := agent.Options{Config: cfg, Registry: reg, Host: env, Sampler: sampler, Logger: log,
 		Containers: &logship.Collector{Docker: docker.New(cfg.DockerSocket)}, Provider: providerFacts(cfg, log), SSHFacts: sshFacts}
 	if pipe != nil {
 		opts.Logs = pipe
+	}
+	if deps.Firewall != nil {
+		opts.Firewall = deps.Firewall.Report
 	}
 	a, err = agent.New(opts)
 	if err != nil {
@@ -374,6 +412,49 @@ func cmdRun(args []string, stderr io.Writer) int {
 	defer stop()
 	if err := a.Run(ctx); err != nil {
 		log.Error("agent exited", "error", err.Error())
+		return 1
+	}
+	return 0
+}
+
+// newFirewallManager builds the P11 firewall manager (agent and watchdog share it).
+func newFirewallManager(stateDir string, log *slog.Logger) *firewall.Manager {
+	return &firewall.Manager{StateDir: stateDir, Host: &firewall.Host{Exec: execx.System{}}, Log: log,
+		SpawnWatchdog: spawnFirewallWatchdog}
+}
+
+// spawnFirewallWatchdog starts THIS binary as `firewall-watchdog` outside the agent's lifetime: as a
+// transient systemd unit when the agent runs under systemd (survives a unit stop/restart/upgrade), else
+// (or if systemd-run fails) in its own session via setsid (survives an agent crash/kill).
+func spawnFirewallWatchdog(stateDir, applyID string) (firewall.WatchdogStart, error) {
+	self, err := os.Executable()
+	if err != nil {
+		return firewall.WatchdogStart{}, err
+	}
+	if r, err := filepath.EvalSymlinks(self); err == nil {
+		self = r
+	}
+	sp := &firewall.Spawner{Self: filepath.Clean(self), Exec: execx.System{}}
+	return sp.Spawn(stateDir, applyID)
+}
+
+// cmdFirewallWatchdog is the detached watchdog process (docs/AGENT_PROTOCOL.md P11).
+func cmdFirewallWatchdog(args []string, stderr io.Writer) int {
+	fs := flag.NewFlagSet("firewall-watchdog", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	stateDir := fs.String("state-dir", "", "agent state directory")
+	applyID := fs.String("apply-id", "", "apply id")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if *stateDir == "" || !filepath.IsAbs(*stateDir) || !firewall.ApplyIDRe.MatchString(*applyID) {
+		fmt.Fprintln(stderr, "firewall-watchdog: --state-dir (absolute) and a valid --apply-id are required")
+		return 2
+	}
+	log := NewLogger(stderr, "info").With("component", "firewall-watchdog")
+	m := newFirewallManager(filepath.Clean(*stateDir), log)
+	if err := m.RunWatchdog(context.Background(), *applyID); err != nil {
+		log.Error("firewall-watchdog failed", "applyId", *applyID, "error", err.Error())
 		return 1
 	}
 	return 0

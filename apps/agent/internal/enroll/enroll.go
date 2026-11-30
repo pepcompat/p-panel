@@ -44,6 +44,8 @@ type Options struct {
 	Provider func(ctx context.Context) *provider.Info
 	// SSHFacts returns the P10 ssh fact (nil func or nil result = null).
 	SSHFacts func() *sshkeys.Facts
+	// FirewallFacts returns the P11 firewall backend detection (nil func = null).
+	FirewallFacts func(ctx context.Context) any
 }
 
 // Request is the enrollment request body.
@@ -137,6 +139,9 @@ func Run(ctx context.Context, o Options) (*state.Identity, error) {
 	}
 	if o.SSHFacts != nil {
 		req.Facts.SSH = o.SSHFacts()
+	}
+	if o.FirewallFacts != nil {
+		req.Facts.Firewall = o.FirewallFacts(ctx)
 	}
 	var resp Response
 	if err := cl.Do(ctx, http.MethodPost, "/api/v1/agent/enroll", req, &resp); err != nil {

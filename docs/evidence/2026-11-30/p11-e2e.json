@@ -1,0 +1,496 @@
+{
+  "ranAt": "2026-11-30T07:14:10Z",
+  "suite": "p11-e2e",
+  "contract": "docs/P11_FIREWALL_CONTRACT.md \u00a78",
+  "labnetGateway": "172.20.0.1",
+  "centerDestCidr": "192.168.65.254",
+  "partialMode": "backend",
+  "steps": [
+    {
+      "step": "Center up (PPANEL_CENTER_SOURCE_CIDRS = labnet gateway, PPANEL_CENTER_DEST_CIDRS = host.docker.internal as seen by the nodes, PPANEL_SSH_LAB_ENDPOINTS for both sshd ports); operator + approver (TOTP)",
+      "ok": true,
+      "labnetGateway": "172.20.0.1",
+      "centerDest": "192.168.65.254",
+      "retired": {
+        "servers": 2,
+        "policies": 4
+      }
+    },
+    {
+      "step": "enrolled f1 (nftables) + f2 (UFW active), SSH endpoints 127.0.0.1:52231/52232, first observations (enrollment inspect)",
+      "ok": true,
+      "f1": {
+        "ufw": {
+          "active": false,
+          "version": "0.36.2",
+          "available": true
+        },
+        "nftables": {
+          "version": "1.0.9",
+          "available": true
+        },
+        "iptablesMode": "nft"
+      },
+      "f2": {
+        "ufw": {
+          "active": true,
+          "version": "0.36.2",
+          "available": true
+        },
+        "nftables": {
+          "version": "1.0.9",
+          "available": true
+        },
+        "iptablesMode": "nft"
+      },
+      "f2External": 2
+    },
+    {
+      "step": "T1 inbound default drop without SSH from the Center -> 422 MANAGEMENT_LOCKOUT/LOCKOUT_SSH; validate shows LOCKOUT_SSH; no rollout row, no firewall job, table unchanged",
+      "ok": true,
+      "status": 422,
+      "codes": ["LOCKOUT_SSH", "MANAGEMENT_LOCKOUT"],
+      "validateRisk": "critical"
+    },
+    {
+      "step": "T1 egress default drop cutting the Center gateway -> 422 LOCKOUT_CENTER_PATH; nothing queued, table unchanged",
+      "ok": true,
+      "status": 422,
+      "codes": ["LOCKOUT_CENTER_PATH", "MANAGEMENT_LOCKOUT"]
+    },
+    {
+      "step": "T2 first apply on f1 (uat, no approval): canary committed, verification recorded, `inet ppanel` holds the policy, SSH banner still reachable",
+      "ok": true,
+      "rollout": "completed",
+      "target": {
+        "stage": "batch",
+        "position": 0,
+        "status": "committed",
+        "applyId": "01a22b4a-8aaf-7a25-9cab-8ef74fa68754",
+        "errorCode": null,
+        "error": null,
+        "verification": {
+          "sshTcp": [
+            {
+              "ok": true,
+              "host": "127.0.0.1",
+              "port": 52231
+            }
+          ],
+          "probeOk": true,
+          "checkedAt": "2026-11-30T07:10:46.593Z",
+          "heartbeatAfterApply": true
+        },
+        "deadline": "2026-11-30T07:11:20.000Z"
+      },
+      "nftRules": ["ssh-center", "web"]
+    },
+    {
+      "step": "T2 apply v2 + `p11-fw.sh cut node-f1` right after pending_confirm -> no confirm -> watchdog restored the previous `inet ppanel` at the deadline (nft in the node) -> restore -> agent reported rolled_back -> target rolled_back",
+      "ok": true,
+      "targetAtCut": {
+        "stage": "batch",
+        "position": 0,
+        "status": "verifying",
+        "applyId": "01a22b4a-ba9c-7ffb-be72-820b1f34fa21",
+        "errorCode": null,
+        "error": null,
+        "verification": {
+          "sshTcp": [],
+          "probeOk": true,
+          "checkedAt": null,
+          "heartbeatAfterApply": null
+        },
+        "deadline": "2026-11-30T07:11:17.000Z"
+      },
+      "appliedRules": ["ssh-center", "t2-marker", "web"],
+      "restoredAfterSec": 31.0,
+      "outcome": {
+        "applyId": "01a22b4a-ba9c-7ffb-be72-820b1f34fa21",
+        "status": "rolled_back",
+        "reason": "WATCHDOG_DEADLINE",
+        "at": "2026-11-30T07:11:17.542Z",
+        "restoredSha256": "493c51bdc633d7959ca280927e3c2f03345c580f935a2a17392f25c22cf40b81",
+        "verified": true
+      },
+      "rollout": "failed",
+      "target": {
+        "stage": "batch",
+        "position": 0,
+        "status": "rolled_back",
+        "applyId": "01a22b4a-ba9c-7ffb-be72-820b1f34fa21",
+        "errorCode": "WATCHDOG_DEADLINE",
+        "error": null,
+        "verification": {
+          "sshTcp": [],
+          "probeOk": true,
+          "checkedAt": "2026-11-30T07:11:02.622Z",
+          "heartbeatAfterApply": false
+        },
+        "deadline": "2026-11-30T07:11:17.000Z"
+      }
+    },
+    {
+      "step": "T2 variant: agent SIGKILLed right after apply -> the detached watchdog (own session) survived and restored; the restarted agent reported the outcome -> target rolled_back",
+      "ok": true,
+      "targetAtKill": {
+        "stage": "batch",
+        "position": 0,
+        "status": "verifying",
+        "applyId": "01a22b4b-4666-790a-9da6-e3d62e936677",
+        "errorCode": null,
+        "error": null,
+        "verification": {
+          "sshTcp": [],
+          "probeOk": true,
+          "checkedAt": null,
+          "heartbeatAfterApply": null
+        },
+        "deadline": "2026-11-30T07:12:38.000Z"
+      },
+      "watchdogAfterKill": [
+        "9561 /opt/ppanel-agent/ppanel-agent-linux-arm64 firewall-watchdog --state-dir /var/lib/ppanel-agent --apply-id 01a22b4b-4666-790a-9da6-e3d62e936677"
+      ],
+      "restoredAfterSec": 31.1,
+      "outcome": {
+        "applyId": "01a22b4b-4666-790a-9da6-e3d62e936677",
+        "status": "rolled_back",
+        "reason": "WATCHDOG_DEADLINE",
+        "at": "2026-11-30T07:12:38.689Z",
+        "restoredSha256": "493c51bdc633d7959ca280927e3c2f03345c580f935a2a17392f25c22cf40b81",
+        "verified": true
+      },
+      "rollout": "failed",
+      "target": {
+        "stage": "batch",
+        "position": 0,
+        "status": "rolled_back",
+        "applyId": "01a22b4b-4666-790a-9da6-e3d62e936677",
+        "errorCode": "VERIFY_TIMEOUT",
+        "error": null,
+        "verification": {
+          "sshTcp": [],
+          "probeOk": true,
+          "checkedAt": "2026-11-30T07:12:23.620Z",
+          "heartbeatAfterApply": false
+        },
+        "deadline": "2026-11-30T07:12:38.000Z"
+      }
+    },
+    {
+      "step": "T3 production shared policy -> awaiting_approval; start before approval refused; self-approval 403 SELF_APPROVAL_FORBIDDEN; second person approves with step-up",
+      "ok": true,
+      "created": "awaiting_approval",
+      "earlyStart": [409, "APPROVAL_REQUIRED"],
+      "selfApproval": [403, "SELF_APPROVAL_FORBIDDEN"],
+      "approve": 200
+    },
+    {
+      "step": "T3 canary f1 committed before f2 started -> completed; per-target verification recorded (probe, heartbeat after apply, SSH TCP)",
+      "ok": true,
+      "rollout": "completed",
+      "canary": {
+        "stage": "canary",
+        "position": 0,
+        "status": "committed",
+        "applyId": "01a22b4c-7b4c-7fe9-8f79-b6b75a040a51",
+        "errorCode": null,
+        "error": null,
+        "verification": {
+          "sshTcp": [
+            {
+              "ok": true,
+              "host": "127.0.0.1",
+              "port": 52231
+            }
+          ],
+          "probeOk": true,
+          "checkedAt": "2026-11-30T07:12:55.253Z",
+          "heartbeatAfterApply": true
+        },
+        "deadline": "2026-11-30T07:13:27.000Z"
+      },
+      "other": {
+        "stage": "batch",
+        "position": 1,
+        "status": "committed",
+        "applyId": "01a22b4c-ae00-7190-8172-bd0858cc9f69",
+        "errorCode": null,
+        "error": null,
+        "verification": {
+          "sshTcp": [
+            {
+              "ok": true,
+              "host": "127.0.0.1",
+              "port": 52232
+            }
+          ],
+          "probeOk": true,
+          "checkedAt": "2026-11-30T07:13:02.087Z",
+          "heartbeatAfterApply": true
+        },
+        "deadline": "2026-11-30T07:13:40.000Z"
+      },
+      "transitions": [
+        "('applying', 'pending')",
+        "('committed', 'applying')",
+        "('committed', 'committed')",
+        "('committed', 'verifying')",
+        "('verifying', 'pending')"
+      ],
+      "f1Rules": ["deny-telnet", "ssh-center", "web"],
+      "f2Tagged": ["deny-telnet", "ssh-center", "web"]
+    },
+    {
+      "step": "T3 failing second target (backend) -> partially_applied (never completed with a non-committed target)",
+      "ok": true,
+      "rollout": "partially_applied",
+      "canary": {
+        "stage": "canary",
+        "position": 0,
+        "status": "committed",
+        "applyId": "01a22b4c-cbf6-7363-a06c-ebea8b0c1ad7",
+        "errorCode": null,
+        "error": null,
+        "verification": {
+          "sshTcp": [
+            {
+              "ok": true,
+              "host": "127.0.0.1",
+              "port": 52231
+            }
+          ],
+          "probeOk": true,
+          "checkedAt": "2026-11-30T07:13:10.314Z",
+          "heartbeatAfterApply": true
+        },
+        "deadline": "2026-11-30T07:13:48.000Z"
+      },
+      "other": {
+        "stage": "batch",
+        "position": 1,
+        "status": "failed",
+        "applyId": "01a22b4c-e8dc-735f-bc7b-8252c5a521ba",
+        "errorCode": "BACKEND_UNAVAILABLE",
+        "error": "ufw is not installed or not active on this host",
+        "verification": null,
+        "deadline": null
+      },
+      "f2NftTables": "table ip nat\ntable ip filter\ntable ip6 filter"
+    },
+    {
+      "step": "T3 retry of the failed target -> completed (every target committed)",
+      "ok": true,
+      "rollout": "completed",
+      "targets": [
+        {
+          "stage": "canary",
+          "position": 0,
+          "status": "committed",
+          "applyId": "01a22b4c-cbf6-7363-a06c-ebea8b0c1ad7",
+          "errorCode": null,
+          "error": null,
+          "verification": {
+            "sshTcp": [
+              {
+                "ok": true,
+                "host": "127.0.0.1",
+                "port": 52231
+              }
+            ],
+            "probeOk": true,
+            "checkedAt": "2026-11-30T07:13:10.314Z",
+            "heartbeatAfterApply": true
+          },
+          "deadline": "2026-11-30T07:13:48.000Z"
+        },
+        {
+          "stage": "batch",
+          "position": 1,
+          "status": "committed",
+          "applyId": "01a22b4c-f773-7c63-8760-ef57a28b6ef4",
+          "errorCode": null,
+          "error": null,
+          "verification": {
+            "sshTcp": [
+              {
+                "ok": true,
+                "host": "127.0.0.1",
+                "port": 52232
+              }
+            ],
+            "probeOk": true,
+            "checkedAt": "2026-11-30T07:13:17.117Z",
+            "heartbeatAfterApply": true
+          },
+          "deadline": "2026-11-30T07:13:59.000Z"
+        }
+      ]
+    },
+    {
+      "step": "T4 hand-added external rules reported as external (nft table inet p11external; untagged UFW 7777), not drift",
+      "ok": true,
+      "f1External": [
+        {
+          "table": "p11external",
+          "chains": [
+            {
+              "hook": "input",
+              "name": "input",
+              "policy": "accept",
+              "ruleCount": 1
+            }
+          ],
+          "family": "inet"
+        }
+      ],
+      "f2External": [
+        {
+          "rule": "allow tcp 7777 0.0.0.0/0 any 0.0.0.0/0 in comment=7031312d6532652d666f726569676e",
+          "number": 6,
+          "normalized": {
+            "id": "external-6",
+            "ports": "7777",
+            "action": "allow",
+            "sources": [
+              {
+                "kind": "any"
+              }
+            ],
+            "protocol": "tcp",
+            "direction": "in"
+          }
+        },
+        {
+          "rule": "allow tcp 7777 ::/0 any ::/0 in comment=7031312d6532652d666f726569676e",
+          "number": 10,
+          "normalized": {
+            "id": "external-10",
+            "ports": "7777",
+            "action": "allow",
+            "sources": [
+              {
+                "kind": "any"
+              }
+            ],
+            "protocol": "tcp",
+            "direction": "in"
+          }
+        }
+      ]
+    },
+    {
+      "step": "T4 edit inside `inet ppanel` -> drift (firewall.drift.detected) -> rollout 422 DRIFT_UNREVIEWED",
+      "ok": true,
+      "observation": {
+        "drift": true,
+        "ppanelSha256": "ec439e802db652d76090d2ef711e910ebf6969cfdb6b1819421447c6c8b6a6cf"
+      },
+      "status": 422,
+      "codes": ["DRIFT_UNREVIEWED"]
+    },
+    {
+      "step": "T4 after review the apply replaced only pPanel's table: hand edit gone, external nft table and untagged UFW rules (operator SSH, 7777) still present",
+      "ok": true,
+      "rollout": "completed",
+      "f1Rules": ["deny-telnet", "metrics", "ssh-center", "web"],
+      "f2Tagged": ["deny-telnet", "metrics", "ssh-center", "web"]
+    },
+    {
+      "step": "DO cloud firewalls listed from lab-do-fake (paginated), droplets 910011/910012 mapped to f1/f2, read-only",
+      "ok": true,
+      "firewall": {
+        "backendId": "01a22b4d-4206-7fe6-b59a-787731a17ad6",
+        "name": "lab-p11-web",
+        "dropletIds": ["910011", "910012"],
+        "servers": [
+          {
+            "serverId": "01a22b4a-7cb0-7a34-b9ba-1d6c5cb1beb0",
+            "serverName": "p11-node-f2-22624",
+            "dropletId": "910012"
+          },
+          {
+            "serverId": "01a22b4a-7bc0-7a46-bec3-16144db17c6b",
+            "serverName": "p11-node-f1-22624",
+            "dropletId": "910011"
+          }
+        ],
+        "firewallWrite": false
+      }
+    },
+    {
+      "step": "DO write refused until firewallWrite (CLOUD_WRITE_DISABLED); no PUT reached the fake",
+      "ok": true,
+      "create": [409, "CLOUD_WRITE_DISABLED"],
+      "start": [null, null]
+    },
+    {
+      "step": "DO apply (PUT rendered rules, droplets/tags preserved) + Center-side rollback (PUT previous rules) when verification fails (agents stopped: no heartbeats)",
+      "ok": true,
+      "puts": 2,
+      "rollout": "failed",
+      "target": {
+        "stage": "batch",
+        "position": 0,
+        "status": "rolled_back",
+        "applyId": "01a22b4d-4edf-7660-9c39-5103f4e80b6c",
+        "errorCode": "VERIFY_TIMEOUT",
+        "error": null,
+        "verification": {
+          "sshTcp": [],
+          "probeOk": null,
+          "servers": [
+            {
+              "serverId": "01a22b4a-7bc0-7a46-bec3-16144db17c6b",
+              "heartbeatAfterApply": false
+            },
+            {
+              "serverId": "01a22b4a-7cb0-7a34-b9ba-1d6c5cb1beb0",
+              "heartbeatAfterApply": false
+            }
+          ],
+          "checkedAt": "2026-11-30T07:14:07.646Z",
+          "heartbeatAfterApply": false
+        },
+        "deadline": "2026-11-30T07:14:21.486Z"
+      },
+      "appliedInbound": [
+        {
+          "protocol": "tcp",
+          "ports": "22",
+          "sources": {
+            "addresses": ["172.20.0.1/32"]
+          }
+        },
+        {
+          "protocol": "tcp",
+          "ports": "52231",
+          "sources": {
+            "addresses": ["172.20.0.1/32"]
+          }
+        },
+        {
+          "protocol": "tcp",
+          "ports": "52232",
+          "sources": {
+            "addresses": ["172.20.0.1/32"]
+          }
+        },
+        {
+          "protocol": "tcp",
+          "ports": "80",
+          "sources": {
+            "addresses": ["0.0.0.0/0", "::/0"]
+          }
+        },
+        {
+          "protocol": "tcp",
+          "ports": "443",
+          "sources": {
+            "addresses": ["0.0.0.0/0", "::/0"]
+          }
+        }
+      ]
+    }
+  ]
+}

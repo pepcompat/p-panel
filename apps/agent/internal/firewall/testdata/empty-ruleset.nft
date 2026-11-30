@@ -1,0 +1,14 @@
+table inet ppanel {
+	chain input {
+		type filter hook input priority filter - 1; policy accept;
+		iifname "lo" accept comment "ppanel:baseline:lo"
+		ct state established,related accept comment "ppanel:baseline:ct"
+		accept comment "ppanel:default:in"
+	}
+	chain output {
+		type filter hook output priority filter - 1; policy accept;
+		oifname "lo" accept comment "ppanel:baseline:lo"
+		ct state established,related accept comment "ppanel:baseline:ct"
+		accept comment "ppanel:default:out"
+	}
+}

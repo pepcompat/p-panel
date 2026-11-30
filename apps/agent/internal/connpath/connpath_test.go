@@ -489,3 +489,30 @@ func TestPingPolicyAllowsFalseNeverSelected(t *testing.T) {
 		t.Fatal("pingPolicyAllows")
 	}
 }
+
+// P11: ProbeFor probes the advertised endpoint matching the Center's hint, else the active one; an
+// unadvertised URL is never contacted.
+func TestProbeForUsesAdvertisedEndpointsOnly(t *testing.T) {
+	fp := &fakeProbe{ok: map[string]bool{pub.URL: true, priv.URL: true}, hit: map[string]int{}}
+	m, _ := newMgr(t, []Endpoint{pub, priv}, fp, time.Now)
+	m.ProbeAll(context.Background())
+	act, _ := m.Active()
+	r, ok := m.ProbeFor(context.Background(), "")
+	if !ok || r.URL != act.URL || !r.OK {
+		t.Fatalf("%+v %v", r, ok)
+	}
+	other := pub
+	if act.URL == pub.URL {
+		other = priv
+	}
+	if r, ok := m.ProbeFor(context.Background(), other.URL+PingPath); !ok || r.URL != other.URL {
+		t.Fatalf("hint not used: %+v", r)
+	}
+	if r, ok := m.ProbeFor(context.Background(), "https://evil.example:4443"); !ok || r.URL != act.URL {
+		t.Fatalf("unadvertised URL used: %+v", r)
+	}
+	m2, _ := newMgr(t, []Endpoint{pub}, nil, time.Now)
+	if _, ok := m2.ProbeFor(context.Background(), ""); ok {
+		t.Fatal("probe without prober")
+	}
+}

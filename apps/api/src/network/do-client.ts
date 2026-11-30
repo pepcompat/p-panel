@@ -1,8 +1,12 @@
 /**
- * P9 DigitalOcean API client — read-only by construction: it can only send GET (any other method is
- * refused before a socket is opened), to an allowlisted API base, after the SSRF guard resolved the
- * host (the request connects to the checked address, no second lookup). Bounded: timeout per request,
- * response size cap, page cap, redirects are never followed.
+ * P9 DigitalOcean API client — read-only by construction: `request` can only send GET (any other
+ * method is refused before a socket is opened), to an allowlisted API base, after the SSRF guard
+ * resolved the host (the request connects to the checked address, no second lookup). Bounded: timeout
+ * per request, response size cap, page cap, redirects are never followed.
+ *
+ * P11 adds exactly ONE write: `putFirewall` (PUT /v2/firewalls/:id). It is a separate method, only
+ * works on a client constructed with `firewallWrite: true` (the integration's step-up toggle), and
+ * cannot reach any other path or method.
  */
 import { DEFAULT_DO_API_BASE, ERROR_CODES } from '@ppanel/shared-contracts';
 import http from 'node:http';
@@ -66,7 +70,12 @@ export interface DoClientOptions {
   /** operator-allowlisted lab base: private addresses allowed (metadata addresses never) */
   allowPrivate: boolean;
   resolver?: Resolver;
+  /** P11: the integration's `firewallWrite` flag; without it `putFirewall` is refused */
+  firewallWrite?: boolean;
 }
+
+export const DO_FIREWALL_ID_RE = /^[A-Za-z0-9-]{1,64}$/;
+export const DO_MAX_WRITE_BYTES = 256 * 1024;
 
 const defaultResolver: Resolver = (host) => lookup(host, { all: true, verbatim: true });
 
@@ -88,7 +97,30 @@ export class DoClient {
       throw new ProviderError(ERROR_CODES.PROVIDER_API_NOT_ALLOWED, 'invalid provider API path');
     const url = new URL(this.base.pathname.replace(/\/$/, '') + pathAndQuery, this.base);
     const address = await this.resolve(url.hostname.replace(/^\[|\]$/g, ''));
-    return this.send(url, address);
+    return this.send(url, address, 'GET');
+  }
+
+  /**
+   * P11: the only write the client can perform — replace one Cloud Firewall's rules. Refused unless
+   * the client was built with `firewallWrite: true`; the id is validated and the path is fixed.
+   */
+  async putFirewall(firewallId: string, body: Record<string, unknown>): Promise<unknown> {
+    if (this.o.firewallWrite !== true)
+      throw new ProviderError(
+        ERROR_CODES.PROVIDER_API_NOT_ALLOWED,
+        'firewall writes are not enabled for this integration',
+      );
+    if (!DO_FIREWALL_ID_RE.test(firewallId))
+      throw new ProviderError(ERROR_CODES.PROVIDER_API_NOT_ALLOWED, 'invalid firewall id');
+    const payload = JSON.stringify(body);
+    if (Buffer.byteLength(payload) > DO_MAX_WRITE_BYTES)
+      throw new ProviderError(ERROR_CODES.PROVIDER_API_NOT_ALLOWED, 'firewall body too large');
+    const url = new URL(
+      `${this.base.pathname.replace(/\/$/, '')}/v2/firewalls/${firewallId}`,
+      this.base,
+    );
+    const address = await this.resolve(url.hostname.replace(/^\[|\]$/g, ''));
+    return this.send(url, address, 'PUT', payload);
   }
 
   get<T>(pathAndQuery: string): Promise<T> {
@@ -142,7 +174,12 @@ export class DoClient {
     return { address: first.address, family: first.family === 6 ? 6 : 4 };
   }
 
-  private send(url: URL, target: { address: string; family: 4 | 6 }): Promise<unknown> {
+  private send(
+    url: URL,
+    target: { address: string; family: 4 | 6 },
+    method: 'GET' | 'PUT',
+    payload?: string,
+  ): Promise<unknown> {
     const pinned: LookupFunction = (_host, opts, cb) => {
       if ((opts as { all?: boolean }).all)
         (cb as (e: null, a: Array<{ address: string; family: number }>) => void)(null, [
@@ -155,13 +192,19 @@ export class DoClient {
       const req = mod.request(
         url,
         {
-          method: 'GET',
+          method,
           lookup: pinned,
           agent: false,
           headers: {
             Accept: 'application/json',
             Authorization: `Bearer ${this.o.token}`,
             'User-Agent': 'ppanel-center',
+            ...(payload !== undefined
+              ? {
+                  'Content-Type': 'application/json',
+                  'Content-Length': String(Buffer.byteLength(payload)),
+                }
+              : {}),
           },
         },
         (res) => {
@@ -214,6 +257,7 @@ export class DoClient {
         if (e instanceof ProviderError) return reject(e);
         reject(new ProviderError(ERROR_CODES.PROVIDER_UNAVAILABLE, 'provider API unreachable'));
       });
+      if (payload !== undefined) req.write(payload);
       req.end();
     });
   }
@@ -260,4 +304,22 @@ export function normalizeDroplet(d: DoDroplet): {
     privateIpv4: ip('private'),
     publicIpv4: ip('public'),
   };
+}
+
+// ---------------------------------------------------------------- P11 Cloud Firewalls (subset)
+
+export interface DoFirewallRule {
+  protocol?: string;
+  ports?: string;
+  sources?: { addresses?: string[]; droplet_ids?: number[]; tags?: string[] } | null;
+  destinations?: { addresses?: string[]; droplet_ids?: number[]; tags?: string[] } | null;
+}
+export interface DoFirewall {
+  id: string;
+  name?: string;
+  status?: string;
+  droplet_ids?: Array<number | string> | null;
+  tags?: string[] | null;
+  inbound_rules?: DoFirewallRule[] | null;
+  outbound_rules?: DoFirewallRule[] | null;
 }

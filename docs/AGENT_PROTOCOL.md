@@ -406,3 +406,152 @@ file stops at its first `Match`): 22 when no Port line exists; **`port` is omitt
 (the Center's schema defaults it to 22 and would drop the whole fact on an explicit `null`). No host public key →
 `ssh: null`. Sent in enrollment `facts.ssh`, in **every heartbeat** (`ssh`, re-read each time so a changed host key is
 reported within one interval) and in the `inventory.collect` result (`ssh`).
+
+## Host firewall jobs (P11) — authoritative
+
+Contract: `docs/P11_FIREWALL_CONTRACT.md` §1, §2, §4, §6. Implemented by `apps/agent/internal/firewall` (+
+`internal/handlers/firewall_jobs.go`, the `firewall-watchdog` subcommand in `cmd/ppanel-agent`). **Structured rules
+only**: no parameter is ever nft/ufw/iptables text; the agent renders from fixed templates and runs `nft`/`ufw` through
+`execx` (absolute binaries, argv, minimal env, never a shell). pPanel owns **only** the nftables table `inet ppanel`
+and UFW rules whose comment starts with `ppanel:`; everything else is reported as external and never modified.
+On by default; agent config `firewall: { disabled: true }` (local only) turns every `firewall.*` job into
+`FIREWALL_DISABLED` before ack.
+
+### Params (strict; unknown fields refused)
+
+- `firewall.inspect { backend?: 'nftables'|'ufw' }` — read-only, 2 min.
+- `firewall.apply { applyId, backend: 'nftables'|'ufw', rules, defaults, expectedPpanelSha256: sha|null,
+rollbackAfterSec, center: { probeUrl } }` — mutating, 10 min (UFW runs one `ufw` call per rendered rule).
+  `firewall.restore` takes the same params with `backend`, `expectedPpanelSha256` and `center` optional (= apply of
+  the previous rules; the Center may equally use `firewall.apply`).
+- `firewall.confirm { applyId }`, `firewall.rollback { applyId }` — mutating, 2 / 5 min.
+- Validation (before ack, `REJECTED_INVALID_PARAMS` unless noted): `applyId` `^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$` (it
+  names a directory; the Center sends uuidv7); ≤ 200 rules, unique `id` `^[a-z0-9-]{1,40}$`; `direction` in|out;
+  `action` allow|deny; `protocol` tcp|udp|icmp|any; `ports` only for tcp/udp: ≤ 10 items `N` or `N-M`, 1–65535, no
+  leading zeros/signs, ranges low ≤ high; addresses only `{kind:'any'}` or `{kind:'cidr', value}` with a literal
+  IPv4/IPv6 address or CIDR (no zones, no IPv4-mapped IPv6; `server`/`group`/`center` → refused: the Center resolves
+  them); inbound rules filter on `sources` only, outbound on `destinations` only (the other side absent or any);
+  `interface` `^[a-zA-Z0-9_.-]{1,15}$` (not `.`/`..`); `comment` ≤ 64 of `[A-Za-z0-9 ._:-]`; `defaults` accept|drop;
+  `rollbackAfterSec` integer literal 30–900 (`60.5`, `"60"`, `6e1` refused); `expectedPpanelSha256` 64 lowercase hex
+  or null (null = no drift guard: first apply / after a drift review); `probeUrl` https. UFW: non-accept defaults or
+  `icmp` → `CAPABILITY_UNSUPPORTED`.
+- Canonical form (what is rendered and what inspect reports): addresses per family merged to the minimal sorted CIDR
+  cover (`10.0.0.0/25`+`10.0.0.128/25` → `10.0.0.0/24`, `10.0.0.7` → `10.0.0.7/32`, any wins); ports sorted and merged
+  (`443,80,81` → `80-81,443`).
+
+### Rendering
+
+- nftables (one `nft -f` transaction, checked first with `nft -c -f`): `table inet ppanel` + `delete table inet
+ppanel` + the full table, so the table is atomically replaced whether or not it existed:
+  `chain input|output { type filter hook input|output priority filter - 1; policy accept; }` with, in order, the
+  baseline (`iifname|oifname "lo" accept`, `ct state established,related accept`), the rules (a rule with addresses in
+  both families becomes one nft rule per family; icmp = `icmp`/`ipv6-icmp`), and the default as the final rule
+  (`accept|drop`). Every rule carries its identity in the comment: `ppanel:baseline:lo|ct`,
+  `ppanel:rule:<id>[:<comment>]`, `ppanel:default:in|out`. `deny` = `drop`; a `drop` here is final for the packet, an
+  `accept` lets it continue to the host's other tables (a packet must pass both).
+- UFW: `ufw status numbered` → `ufw --force delete N` for every `# ppanel:` rule (highest number first), then
+  `ufw prepend <allow|deny> <in|out> [on IF] [proto tcp|udp] from <src|any> to <dst|any> [port a,b:c] comment
+ppanel:<ruleId>:<versionSha8>` in reverse order, so pPanel's rules end up **first** (in rule order) ahead of the
+  operator's rules. One ufw rule per source × destination pair; > 15 multiport slots are split. `versionSha8` = first
+  8 hex of sha256 of the canonical rules. ufw's "Skipping inserting existing rule" (an operator rule with the same
+  tuple) → `FIREWALL_UFW_CONFLICT` and restore (pPanel never edits an untagged rule). Defaults are never touched.
+
+### Apply sequence (`firewall.apply`)
+
+1. Only one apply may be pending per host: another apply without an outcome → `FIREWALL_APPLY_PENDING` (so a watchdog
+   can never restore a snapshot older than a later apply). A re-delivered `applyId` returns the stored result (never
+   applies twice). Backend must be usable (`nft list tables` works / ufw installed **and active**) else
+   `BACKEND_UNAVAILABLE`.
+2. Drift guard: the current pPanel `sha256` ≠ `expectedPpanelSha256` → `FIREWALL_DRIFT` (details expected/observed);
+   nothing changed, no directory left.
+3. Render + `nft -c` (`FIREWALL_RENDER_INVALID`, nothing changed) → snapshot to `<stateDir>/firewall/<applyId>/`
+   (dir 0700, files 0600, atomic writes): `previous.nft` (`nft -s list table inet ppanel`; no file = table absent) or
+   `user.rules.prev`/`user6.rules.prev`, plus `meta.json` (backend, deadline = now + rollbackAfterSec, previous sha).
+4. Watchdog: `ppanel-agent firewall-watchdog --state-dir <dir> --apply-id <id>` started as a transient systemd unit
+   under systemd, else with `setsid` (own session and process group, env replaced, log `<applyId>/watchdog.log`; see
+   "Watchdog start mode" below); the apply waits ≤ 5 s until it holds
+   `<applyId>/watchdog.lock`, else `FIREWALL_WATCHDOG_FAILED` (nothing changed).
+5. Apply (`nft -f`, or the ufw sequence). Failure → restore now → `FIREWALL_APPLY_FAILED` (or the specific code) with
+   `details.restore`.
+6. Post-apply probe (5 s): TLS (agent client cert, pinned CA) + `GET /agent/v1/ping` to the advertised endpoint whose
+   URL equals `probeUrl` without its `/agent/v1/ping` suffix, else the **active** endpoint (an unadvertised URL is
+   never contacted). Not ok → restore now, result `rolled_back`, reason `POST_PROBE_FAILED`.
+7. Result `{ applyId, backend, status: 'pending_confirm'|'rolled_back', reason?, appliedSha256 (inspect after apply),
+previousSha256, deadline (RFC 3339), watchdogPid, watchdogMode: 'systemd'|'detached', watchdogUnit?, probe: { ok, url, path, latencyMs?, error? }, renderedRules,
+restore? }`.
+
+### Watchdog, confirm, rollback, outcomes
+
+- The watchdog polls once a second (SIGTERM/SIGINT/SIGHUP only wake it; they never disarm it). It exits when
+  `outcome.json` exists. At the deadline it takes `apply.lock` (flock, shared with the agent), re-checks `confirmed`,
+  restores the snapshot (`nft -f` of `table`+`delete table`+`previous.nft`, or removal when the table did not exist;
+  UFW: atomic rewrite of `user.rules`/`user6.rules` + `ufw reload`) and writes `outcome.json`
+  `{ applyId, status: 'rolled_back', reason: 'WATCHDOG_DEADLINE', at, restoredSha256, verified }` (`verified` = the
+  re-inspected sha equals the previous sha; a failed restore → `status: 'failed', reason: 'RESTORE_FAILED', error`).
+  Every writer of `outcome.json` holds `apply.lock`, so confirm and deadline cannot both win.
+- `firewall.confirm` → `confirmed` marker + outcome `committed` (reason `CONFIRMED`) + SIGTERM to the watchdog (only if
+  `/proc/<pid>/cmdline` is this apply's watchdog) → `{ applyId, status: 'committed', reason, at }`; when the watchdog
+  already restored → `{ status: 'rolled_back', reason: 'WATCHDOG_DEADLINE' }`. Unknown applyId →
+  `FIREWALL_APPLY_UNKNOWN`.
+- `firewall.rollback` → restore now, outcome `rolled_back` reason `ROLLBACK_REQUESTED` (idempotent: an existing
+  rolled_back outcome is returned); after `committed` → `FIREWALL_ALREADY_COMMITTED` (use `firewall.restore` /
+  `apply` with the previous rules).
+- Heartbeat `firewall: { backends, pending: [{ applyId, deadline }], outcomes: [{ applyId, status, reason, at }] }`
+  (outcomes newest first, last 10; `backends` = the detection below, cached ≤ 5 min). Sent in **every** heartbeat.
+- Start-up reconciliation (before any job is accepted): for every apply without an outcome whose watchdog is not
+  alive (lock free): `confirmed` marker → outcome `committed`; deadline passed → restore now, reason
+  `AGENT_STARTUP_RESTORE`; otherwise a new watchdog is armed. Directories with an outcome older than 7 days are
+  removed (checked hourly from the heartbeat); pending applies are never removed.
+
+### `firewall.inspect` result and sha256
+
+`{ inspectedAt, backends: { nftables: { available, version }, ufw: { available, active, version }, iptablesMode:
+'nft'|'legacy'|null, selected: 'ufw'|'nftables'|null }, backend, ppanel: { present, backend, rules: [§1 rules,
+canonical], defaults (nft only, else null), baseline: ['input:lo', 'input:ct', …], unrecognized: [raw JSON of
+anything in pPanel's objects the templates cannot produce], sha256 }, external: { nftables: [{ family, table,
+chains: [{ name, hook, policy, ruleCount }] }] (every table except inet ppanel, incl. iptables-nft/ufw tables),
+ufw: [{ number (as `ufw status numbered`), rule (the `### tuple ###` record), normalized: rule|null }],
+iptablesSaveSha256 (iptables-save + ip6tables-save without comments/counters) }, rawSha256, firewall: <heartbeat
+block> }`. nftables state is read with `nft -s -j list ruleset` (stateless JSON, no counters); UFW from the
+`### tuple ###` records of `/etc/ufw/user*.rules` (read without following symlinks). Backend selection: `ufw` if
+active, else `nftables` if usable, else none. `ppanel.sha256` = sha256 of the canonical normalized state (rules,
+defaults, baseline, unrecognized entries, chain signatures): **opaque** — compare it only with other agent-reported
+shas (`appliedSha256` is the inspect sha right after the apply; any hand edit inside `inet ppanel` or of a tagged UFW
+rule changes it; counters do not). Note: the sha formula belongs to the agent version; a normalization change in a
+future agent shows up once as drift. Detection is also sent in enrollment `facts.firewall` and `inventory.collect`
+(`firewall`).
+
+### Error codes (agent)
+
+`FIREWALL_DRIFT`, `POST_PROBE_FAILED` (result reason), `BACKEND_UNAVAILABLE`, `CAPABILITY_UNSUPPORTED` (contract), plus
+agent-side `FIREWALL_APPLY_PENDING`, `FIREWALL_APPLY_UNKNOWN`, `FIREWALL_APPLY_FAILED`, `FIREWALL_RENDER_INVALID`,
+`FIREWALL_UFW_CONFLICT`, `FIREWALL_ALREADY_COMMITTED`, `FIREWALL_WATCHDOG_FAILED`, `FIREWALL_SNAPSHOT_FAILED`,
+`FIREWALL_INSPECT_FAILED`, `FIREWALL_DISABLED`. Outcome reasons: `CONFIRMED`, `WATCHDOG_DEADLINE`,
+`ROLLBACK_REQUESTED`, `POST_PROBE_FAILED`, `APPLY_FAILED`, `AGENT_STARTUP_RESTORE`, `RESTORE_FAILED`.
+
+### Agent config (`firewall:`, local only)
+
+```yaml
+firewall:
+  disabled: false # default; true = every firewall.* job is refused before ack (FIREWALL_DISABLED)
+```
+
+Production (systemd): the shipped `packaging/ppanel-agent.service` grants **no** network-admin capability and keeps
+`ProtectSystem=strict`. Hosts whose firewall pPanel should manage install the example drop-in
+`apps/agent/packaging/ppanel-agent-firewall.conf.example` as
+`/etc/systemd/system/ppanel-agent.service.d/firewall.conf` (`CapabilityBoundingSet`/`AmbientCapabilities`
+`CAP_NET_ADMIN CAP_NET_RAW`, `ReadWritePaths=/etc/ufw -/run/xtables.lock`); without it `nft`/`ufw` fail and the apply
+is refused or restored.
+
+Watchdog start mode (apply result `watchdogMode`, plus `watchdogUnit` for systemd; logged by the agent):
+
+- `systemd` — the agent runs under systemd (`INVOCATION_ID` set) and `systemd-run` is found: the watchdog is started
+  as its own transient service `systemd-run --unit=ppanel-fw-watchdog-<applyId> --collect --quiet
+--property=Type=exec --property=KillMode=process --property=StandardOutput=append:<dir>/watchdog.log
+--property=StandardError=append:<dir>/watchdog.log -- <agent binary> firewall-watchdog --state-dir … --apply-id …`
+  (exec args, no shell). It lives outside the agent unit's cgroup, so `KillMode=mixed`, a unit stop/restart or an
+  upgrade during the rollback window never reaches it. `watchdogPid` = the unit's `MainPID` (best effort, may be 0;
+  liveness is always the `watchdog.lock` flock).
+- `detached` — otherwise, or when `systemd-run` fails (logged): `setsid` child as before; it survives an agent crash
+  or SIGKILL (verified in the lab: tini PID 1, no systemd), but not a systemd unit stop. If it dies anyway, the
+  start-up reconciliation re-arms it (before the deadline) or restores at once (after it).

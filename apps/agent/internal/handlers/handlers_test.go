@@ -71,7 +71,7 @@ func grant(typ string, params any) *jobs.Grant {
 func TestRegistryIsAllowlist(t *testing.T) {
 	reg, _, _ := setup(t)
 	got := strings.Join(reg.Types(), ",")
-	if got != "backup.run,backup.snapshots,backup.verify,compose.apply,compose.stop,container.list,container.logs,container.remove,container.restart,container.run_candidate,container.start,container.stop,discovery.scan,http.probe,image.build,inventory.collect,network.diagnose,nginx.apply,nginx.read_files,nginx.revert,nginx.validate,restore.run,service.restart,source.inspect,ssh.keys.sync" {
+	if got != "backup.run,backup.snapshots,backup.verify,compose.apply,compose.stop,container.list,container.logs,container.remove,container.restart,container.run_candidate,container.start,container.stop,discovery.scan,firewall.apply,firewall.confirm,firewall.inspect,firewall.restore,firewall.rollback,http.probe,image.build,inventory.collect,network.diagnose,nginx.apply,nginx.read_files,nginx.revert,nginx.validate,restore.run,service.restart,source.inspect,ssh.keys.sync" {
 		t.Fatalf("registered handlers: %s", got)
 	}
 }

@@ -63,6 +63,11 @@ export const RESTRICTED_JOB_TYPES: readonly JobType[] = [
   'http.probe',
   // P10: authorized_keys sync is driven by the credential workflow (desired key set per server+user)
   'ssh.keys.sync',
+  // P11: firewall jobs are driven by the firewall workflows (preflight, watchdog, verification)
+  'firewall.inspect',
+  'firewall.apply',
+  'firewall.confirm',
+  'firewall.rollback',
 ];
 
 /** Mutating jobs lock a per-server resource so two never run concurrently on the same target. */
@@ -82,6 +87,8 @@ export function resourceKeyFor(
   if (type === 'image.build') return `build:${String(params.app)}`;
   // P10: one authorized_keys rewrite per server user at a time
   if (type === 'ssh.keys.sync') return `ssh_keys:${String(params.user)}`;
+  // P11: apply / confirm / rollback of pPanel's firewall objects serialize per server
+  if (type.startsWith('firewall.')) return `firewall:${serverId ?? ''}`;
   // P6: backups serialize per repository (agent holds a per-repo mutex too); restores of an app
   // target share the app lock with container/compose jobs
   if (type === 'backup.run')

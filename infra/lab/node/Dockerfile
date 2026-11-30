@@ -94,6 +94,22 @@ RUN set -eux; \
     fi; \
     rm -rf /tmp/ppanel-sshd
 
+# P11 (lab-node-f1 / lab-node-f2 only, WITH_FIREWALL=1): nftables + ufw (+ iptables, pulled in by ufw) for the
+# federated firewall tests. Declared AFTER the sshd layer so node-s / node-f share every earlier layer.
+# IPT_SYSCTL points at an empty file: /proc/sys is read-only in a container, and ufw's sysctl tuning is a host
+# concern (lab deviation, see infra/lab/README.md). ufw stays DISABLED in the image; the entrypoint enables it
+# only when PPANEL_LAB_UFW=1 (lab-node-f2).
+ARG WITH_FIREWALL=0
+RUN set -eux; \
+    if [ "$WITH_FIREWALL" = "1" ]; then \
+      apt-get update; \
+      apt-get install -y --no-install-recommends nftables ufw iptables; \
+      rm -rf /var/lib/apt/lists/*; \
+      : > /etc/ufw/sysctl-lab.conf; \
+      sed -i 's|^IPT_SYSCTL=.*|IPT_SYSCTL=/etc/ufw/sysctl-lab.conf|' /etc/default/ufw; \
+      sed -i 's|^IPV6=.*|IPV6=yes|' /etc/default/ufw; \
+    fi
+
 COPY lab/node/entrypoint.sh /usr/local/bin/ppanel-lab-entrypoint
 RUN chmod 0755 /usr/local/bin/ppanel-lab-entrypoint
 

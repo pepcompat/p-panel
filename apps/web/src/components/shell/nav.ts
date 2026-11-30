@@ -50,7 +50,6 @@ export const NAV: NavItem[] = [
     href: '/firewall',
     label: 'nav.firewall',
     section: 'nav.section.infrastructure',
-    preview: true,
   },
   {
     id: 'ssh',

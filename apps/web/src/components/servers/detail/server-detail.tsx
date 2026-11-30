@@ -32,6 +32,7 @@ import { ServerMonitoringTab } from '@/components/p5/monitoring-view';
 import { LogExplorer } from '@/components/p5/log-explorer';
 import { ServerBackupsTab } from '@/components/p6/scoped-backups';
 import { OpenTerminalAction, ServerSshTab } from '@/components/p10/ssh-access';
+import { ServerFirewallTab } from '@/components/p11/server-firewall-tab';
 import type { MessageKey } from '@/i18n/en';
 
 function Header({ server, now }: { server: Server; now: number }) {
@@ -182,6 +183,7 @@ export function ServerDetail({ id, tab }: { id: string; tab: ServerTab }) {
           {tab === 'logs' && <LogExplorer fixed={{ serverId: server.id }} />}
           {tab === 'backups' && <ServerBackupsTab server={server} />}
           {tab === 'terminal' && <ServerSshTab server={server} />}
+          {tab === 'firewall' && <ServerFirewallTab server={server} />}
           {tab !== 'overview' &&
             tab !== 'network' &&
             tab !== 'settings' &&
@@ -189,7 +191,8 @@ export function ServerDetail({ id, tab }: { id: string; tab: ServerTab }) {
             tab !== 'monitoring' &&
             tab !== 'logs' &&
             tab !== 'backups' &&
-            tab !== 'terminal' && <ProposedTab server={server} tab={tab} now={now} />}
+            tab !== 'terminal' &&
+            tab !== 'firewall' && <ProposedTab server={server} tab={tab} now={now} />}
         </div>
       )}
     </div>

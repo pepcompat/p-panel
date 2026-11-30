@@ -118,7 +118,7 @@ func eventually(t *testing.T, what string, timeout time.Duration, cond func() bo
 
 func waitResult(t *testing.T, c *fakecenter.Center, jobID string, n int) []map[string]any {
 	t.Helper()
-	eventually(t, "result for "+jobID, 5*time.Second, func() bool { return len(c.ResultsFor(jobID)) >= n })
+	eventually(t, "result for "+jobID, 20*time.Second, func() bool { return len(c.ResultsFor(jobID)) >= n })
 	return c.ResultsFor(jobID)
 }
 

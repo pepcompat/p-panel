@@ -2,7 +2,14 @@
  * P10 pure helpers: SSH key generation / import / normalisation, fingerprints, grant hash, tickets,
  * endpoint address verification and host-key comparison. No I/O, no private material in errors.
  */
-import { createHash, createPrivateKey, createPublicKey, randomBytes } from 'node:crypto';
+import {
+  createHash,
+  createPrivateKey,
+  createPublicKey,
+  generateKeyPairSync,
+  randomBytes,
+  type JsonWebKey,
+} from 'node:crypto';
 import { isIP } from 'node:net';
 import {
   ERROR_CODES,
@@ -74,8 +81,22 @@ const b64u = (s: string | undefined) => {
  */
 export function toOpenSshPrivate(parsed: ParsedKey): string {
   const blob = parsed.getPublicSSH();
-  const type = blobKeyType(blob);
   const jwk = createPrivateKey(parsed.getPrivatePEM()).export({ format: 'jwk' });
+  return serializeOpenSsh(blobKeyType(blob), blob, jwk);
+}
+
+/**
+ * A fresh ed25519 key as `openssh-key-v1`, generated with node:crypto. (ssh2 1.16.0's own
+ * generateKeyPairSync('ed25519') drops a leading zero byte of the public key about 1 in 250 times,
+ * producing a key that ssh2 itself can't parse.)
+ */
+export function newEd25519OpenSsh(): string {
+  const jwk = generateKeyPairSync('ed25519').privateKey.export({ format: 'jwk' });
+  const blob = Buffer.concat([sshString('ssh-ed25519'), sshString(b64u(jwk.x))]);
+  return serializeOpenSsh('ssh-ed25519', blob, jwk);
+}
+
+function serializeOpenSsh(type: string | null, blob: Buffer, jwk: JsonWebKey): string {
   let body: Buffer;
   if (type === 'ssh-ed25519') {
     const seed = b64u(jwk.d);
@@ -175,15 +196,15 @@ export function importPrivateKey(text: string, passphrase?: string): NormalizedK
 
 /** Center-generated ed25519 key. */
 export function generateEd25519(): NormalizedKey {
-  const kp = sshUtils.generateKeyPairSync('ed25519');
-  const parsed = single(sshUtils.parseKey(kp.private));
+  const privateOpenSsh = newEd25519OpenSsh();
+  const parsed = single(sshUtils.parseKey(privateOpenSsh));
   if (parsed instanceof Error) throw new Error('ed25519 generation failed');
   const blob = parsed.getPublicSSH();
   return {
     algorithm: 'ssh-ed25519',
     publicKey: publicLine(blob),
     fingerprintSha256: fingerprintOf(blob),
-    privateOpenSsh: kp.private,
+    privateOpenSsh,
   };
 }
 

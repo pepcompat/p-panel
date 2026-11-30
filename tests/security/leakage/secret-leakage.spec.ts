@@ -335,9 +335,9 @@ describe('P7-T03 canary secret scan', () => {
 
     // ---- P10 SSH: imported private key (passphrase-protected) + single-use WebSocket ticket
     {
-      const { sshUtils } = await import('../../../apps/api/test/support/p10-deps');
+      const { sshEd25519 } = await import('../../../apps/api/test/support/p10-deps');
       canaries.sshPassphrase = C('sshpass');
-      const kp = sshUtils.generateKeyPairSync('ed25519', {
+      const kp = sshEd25519({
         passphrase: canaries.sshPassphrase,
         cipher: 'aes256-ctr',
         rounds: 4,

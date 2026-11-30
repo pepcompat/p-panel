@@ -4,7 +4,7 @@
  * The per-route authorization matrix (401 / role / IDOR) covers every SSH route via authz/probes.ts.
  */
 import type { AddressInfo } from 'node:net';
-import { sshUtils, WebSocket } from '../../../apps/api/test/support/p10-deps';
+import { sshEd25519, sshUtils, WebSocket } from '../../../apps/api/test/support/p10-deps';
 import { bearer, stepUpToken } from '../../../apps/api/test/integration/helpers';
 import { PROBES } from '../authz/probes';
 import { nestRoutes } from '../lib/routes';
@@ -128,7 +128,7 @@ describe('P10 private key material is never exposed', () => {
   it('import → list → deploy → rotate → revoke: no response, audit row, job param or column but the envelope holds key material', async () => {
     const su = await stepUpToken(w.t, w.p.owner);
     const passphrase = 'CANARYSSHPASS' + Math.random().toString(36).slice(2);
-    const kp = sshUtils.generateKeyPairSync('ed25519', {
+    const kp = sshEd25519({
       passphrase,
       cipher: 'aes256-ctr',
       rounds: 4,

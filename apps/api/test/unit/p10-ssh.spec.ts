@@ -14,6 +14,7 @@ import { utils as sshUtils } from 'ssh2';
 import { describe, expect, it } from 'vitest';
 import { AppError } from '../../src/common/app-error';
 import { sha256Hex } from '../../src/common/crypto';
+import { sshEd25519 } from '../support/p10-deps';
 import { redact } from '../../src/common/logger';
 import { parseSshLabEndpoints } from '../../src/config/config';
 import { resourceKeyFor, RESTRICTED_JOB_TYPES } from '../../src/jobs/jobs.service';
@@ -59,10 +60,15 @@ describe('P10 key generation + import', () => {
     ];
     for (const [type, opts, alg] of cases) {
       for (const passphrase of [undefined, 'test-pass']) {
-        const kp = sshUtils.generateKeyPairSync(
-          type as 'ed25519',
-          (passphrase ? { ...opts, passphrase, cipher: 'aes256-ctr', rounds: 4 } : opts) as never,
-        );
+        const kp =
+          type === 'ed25519'
+            ? sshEd25519(passphrase ? { passphrase, cipher: 'aes256-ctr', rounds: 4 } : undefined)
+            : sshUtils.generateKeyPairSync(
+                type as 'ecdsa',
+                (passphrase
+                  ? { ...opts, passphrase, cipher: 'aes256-ctr', rounds: 4 }
+                  : opts) as never,
+              );
         const k = importPrivateKey(kp.private, passphrase);
         expect(k.algorithm).toBe(alg);
         // the normalised (unencrypted, passphrase discarded) form parses back to the same key
@@ -92,7 +98,7 @@ describe('P10 key generation + import', () => {
   });
 
   it('rejects encrypted-without-passphrase and wrong passphrase with SSH_KEY_ENCRYPTED', () => {
-    const kp = sshUtils.generateKeyPairSync('ed25519', {
+    const kp = sshEd25519({
       passphrase: 'right',
       cipher: 'aes256-ctr',
       rounds: 4,
@@ -106,7 +112,7 @@ describe('P10 key generation + import', () => {
     expect(codeOf(() => importPrivateKey(rsa2048.private))).toBe('SSH_KEY_UNSUPPORTED');
     const p384 = sshUtils.generateKeyPairSync('ecdsa', { bits: 384 });
     expect(codeOf(() => importPrivateKey(p384.private))).toBe('SSH_KEY_UNSUPPORTED');
-    const ed = sshUtils.generateKeyPairSync('ed25519');
+    const ed = sshEd25519();
     expect(codeOf(() => importPrivateKey(ed.public))).toBe('SSH_KEY_UNSUPPORTED');
     expect(
       codeOf(() =>

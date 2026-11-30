@@ -10,6 +10,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
 import { uuidv7 } from '../../src/common/ids';
 import { SshGrantsService } from '../../src/ssh/grants.service';
+import { newEd25519OpenSsh } from '../../src/ssh/ssh-keys';
+import { sshEd25519 } from '../support/p10-deps';
 import { bearer, bootApp, login, resetDb, stepUpToken, type TestApp } from './helpers';
 
 const ORIGIN = 'http://localhost:3100';
@@ -31,7 +33,7 @@ interface FakeSshd {
 }
 
 function startSshd(port = 0, hostPrivate?: string): Promise<FakeSshd> {
-  const key = hostPrivate ?? sshUtils.generateKeyPairSync('ed25519').private;
+  const key = hostPrivate ?? newEd25519OpenSsh();
   const f: FakeSshd = {
     server: null as unknown as SshServer,
     port: 0,
@@ -404,7 +406,7 @@ describe('P10 credentials, deployments, endpoints, host keys', () => {
     expect(r.body.data[0].deployments[0]).toMatchObject({ sshUser: 'ops', status: 'installed' });
     expect(Object.keys(r.body.data[0])).not.toContain('privateKeyEnc');
     // import: encrypted without passphrase, RSA 2048, too large body
-    const enc = sshUtils.generateKeyPairSync('ed25519', {
+    const enc = sshEd25519({
       passphrase: 'pw',
       cipher: 'aes256-ctr',
       rounds: 4,

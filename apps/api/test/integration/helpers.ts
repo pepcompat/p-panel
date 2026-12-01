@@ -64,6 +64,15 @@ export async function bootApp(overrides: Record<string, string> = {}): Promise<T
 }
 
 const TABLES = [
+  // P13 (signing keys + service credential are kept, like the CA: the running app caches them)
+  'mcp_tool_invocations',
+  'mcp_idempotency',
+  'approval_requests',
+  'ai_automation_policies',
+  'mcp_token_denylist',
+  'mcp_refresh_tokens',
+  'mcp_oauth_codes',
+  'mcp_clients',
   'database_operations',
   'managed_databases',
   'database_credential_refs',

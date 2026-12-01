@@ -61,6 +61,7 @@ import { DeploymentsService } from './deployments.service';
 import { ManagedRoutingService } from './managed-routing.service';
 import { SecretsService } from './secrets.service';
 import { WebhooksService } from './webhooks.service';
+import { McpDeployService } from '../mcp/mcp-deploy.service';
 
 const uuid = new ParseUUIDPipe();
 const STEP_UP = STEP_UP_HEADER.toLowerCase();
@@ -76,6 +77,7 @@ export class DeployController {
     private readonly routing: ManagedRoutingService,
     private readonly composeApps: ComposeAppsService,
     private readonly builds: BuildsService,
+    private readonly mcpDeploy: McpDeployService,
   ) {}
 
   // ---------------------------------------------------------------- container / compose apps
@@ -336,6 +338,14 @@ export class DeployController {
     @Headers('idempotency-key') idem: string | undefined,
     @Res({ passthrough: true }) res: Response,
   ) {
+    if (user.mcp) {
+      // P13 §5: MCP principals go through the AI deploy rules, then the same deployment path
+      const m = await this.mcpDeploy.create(user, id, body, idem);
+      res.status(m.status);
+      return m.body;
+    }
+    if (body.buildId && body.image)
+      throw AppError.badRequest('Give either image or buildId, not both');
     const r = await this.composeApps.deploy(user, id, body, idem);
     res.status(r.created ? 202 : 200);
     return { deployment: r.deployment };
@@ -381,11 +391,18 @@ export class DeployController {
   @Post('applications/:id/rollback')
   @HttpCode(202)
   @RequirePermission('apps.deploy')
-  rollback(
+  async rollback(
     @CurrentUser() user: AuthUser,
     @Param('id', uuid) id: string,
     @Body(new ZodPipe(rollbackSchema)) body: z.infer<typeof rollbackSchema>,
+    @Headers('idempotency-key') idem: string | undefined,
+    @Res({ passthrough: true }) res: Response,
   ) {
+    if (user.mcp) {
+      const m = await this.mcpDeploy.rollback(user, id, body.reason, idem);
+      res.status(m.status);
+      return m.body;
+    }
     return this.composeApps.rollback(user, id, body.reason);
   }
 

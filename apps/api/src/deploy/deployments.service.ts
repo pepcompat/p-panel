@@ -22,6 +22,7 @@ import type {
   OperationApproval,
   Prisma,
 } from '@prisma/client';
+import { ApprovalRequestsStore, approvalBlocker } from '../approvals/approval-requests.store';
 import { AuditService } from '../audit/audit.service';
 import { AuthService } from '../auth/auth.service';
 import { AuthzService } from '../auth/authz.service';
@@ -202,6 +203,7 @@ export class DeploymentsService implements OnModuleInit {
     private readonly discovery: DiscoveryService,
     private readonly secrets: SecretsService,
     private readonly preflight: PreflightService,
+    private readonly approvalRequests: ApprovalRequestsStore,
   ) {}
 
   onModuleInit(): void {
@@ -240,6 +242,7 @@ export class DeploymentsService implements OnModuleInit {
     const out: DeploymentAction[] = [];
     if (
       d.status === 'awaiting_approval' &&
+      !user.mcp &&
       this.authz.can(user, 'approvals.decide', scope) &&
       d.createdBy !== user.id
     )
@@ -313,7 +316,16 @@ export class DeploymentsService implements OnModuleInit {
       where: { id: { in: ids } },
       select: { id: true, displayName: true },
     });
-    return new Map(users.map((u) => [u.id, u.displayName]));
+    const out = new Map(users.map((u) => [u.id, u.displayName]));
+    // P13: deployments requested by an MCP client are labelled "AI: <client name>"
+    const rest = ids.filter((id) => !out.has(id));
+    if (rest.length)
+      for (const c of await this.prisma.mcpClient.findMany({
+        where: { id: { in: rest } },
+        select: { id: true, name: true },
+      }))
+        out.set(c.id, `AI: ${c.name}`);
+    return out;
   }
 
   private async approvalsFor(ids: string[]): Promise<OperationApproval[]> {
@@ -431,13 +443,29 @@ export class DeploymentsService implements OnModuleInit {
 
   async runPreflight(user: AuthUser, appId: string, image: string | undefined) {
     const ref = await loadContainerApp(this.apps, this.prisma, user, appId);
-    await this.authz.enforce(user, 'apps.deploy', serverScope(ref.app.server), {
-      action: 'deployments.preflight',
-      targetType: 'application',
-      targetId: appId,
-    });
+    // P13: preflight is read-only; an MCP token with deploy:read (apps.read) may plan/validate
+    await this.authz.enforce(
+      user,
+      user.mcp ? 'apps.read' : 'apps.deploy',
+      serverScope(ref.app.server),
+      {
+        action: 'deployments.preflight',
+        targetType: 'application',
+        targetId: appId,
+      },
+    );
     const checks = await this.preflight.run({ app: ref.app, container: ref.container, image });
-    return { ok: checks.every((c) => c.ok), checks };
+    const planHash =
+      image && isDigestPinned(image) && ref.container
+        ? await this.planHashFor(ref, image, 'manual', null)
+        : null;
+    return {
+      ok: checks.every((c) => c.ok),
+      checks,
+      planHash,
+      environment: ref.app.server.environment,
+      approvalRequired: ref.app.server.environment === 'production',
+    };
   }
 
   // ---------------------------------------------------------------- create
@@ -462,6 +490,11 @@ export class DeploymentsService implements OnModuleInit {
     await this.enforceDeploy(user, ref, 'deployments.create');
     if (idempotencyKey !== undefined && !/^[A-Za-z0-9_.:-]{8,128}$/.test(idempotencyKey))
       throw AppError.badRequest('Idempotency-Key must be 8-128 chars of [A-Za-z0-9_.:-]');
+    if (input.buildId) {
+      if (input.image) throw AppError.badRequest('Give either image or buildId, not both');
+      const built = await this.imageOfBuild(appId, input.buildId);
+      input = { ...input, image: built.image, sourceRef: input.sourceRef ?? built.sourceRef };
+    }
     if (!input.image)
       throw new AppError(
         422,
@@ -475,8 +508,48 @@ export class DeploymentsService implements OnModuleInit {
       reason: input.reason,
       idempotencyKey,
       commitSha: input.sourceRef?.commitSha,
+      ...(input.buildId ? { buildId: input.buildId } : {}),
     });
     return { created, deployment: await this.get(user, row.id) };
+  }
+
+  /** P13: the recomputed plan hash of a deployment (approval invalidation check); null if gone. */
+  async currentPlanHash(deploymentId: string): Promise<string | null> {
+    const d = await this.prisma.deployment.findUnique({ where: { id: deploymentId } });
+    if (!d) return null;
+    try {
+      const ref = await this.refFor(d.applicationId);
+      const plan = planOf(d.plan);
+      return await this.planHashFor(
+        ref,
+        d.image,
+        d.trigger,
+        d.trigger === 'rollback' && !plan ? d.containerName : null,
+        plan,
+      );
+    } catch {
+      return null;
+    }
+  }
+
+  /** P13: a succeeded build of this app → its pushed digest (+ commit). */
+  async imageOfBuild(
+    appId: string,
+    buildId: string,
+  ): Promise<{ image: string; sourceRef?: SourceRef }> {
+    const b = await this.prisma.build.findUnique({ where: { id: buildId } });
+    if (!b || b.applicationId !== appId) throw AppError.notFound('Build');
+    if (b.status !== 'succeeded' || !b.image || !isDigestPinned(b.image))
+      throw AppError.conflict('The build has not produced a pinned image', ERROR_CODES.CONFLICT, {
+        status: b.status,
+      });
+    return {
+      image: b.image,
+      sourceRef: {
+        commitSha: b.commitSha,
+        ...(b.branch ? { branch: b.branch } : {}),
+      } as SourceRef,
+    };
   }
 
   async redeploy(user: AuthUser, appId: string, reason?: string) {
@@ -657,6 +730,25 @@ export class DeploymentsService implements OnModuleInit {
           },
           tx,
         );
+        if (status === 'awaiting_approval')
+          await this.approvalRequests.createInTx(tx, {
+            subjectType: 'deployment',
+            subjectId: id,
+            requester: ApprovalRequestsStore.requesterOf(actor.user, actor.id),
+            environment: app.server.environment,
+            serverId: app.serverId,
+            applicationId: app.id,
+            action: opts.trigger === 'rollback' ? 'deployment.rollback' : 'deployment.create',
+            artifact: {
+              image: opts.image,
+              commitSha: opts.commitSha ?? null,
+              composeVersion: opts.compose?.version ?? null,
+            },
+            expectedVersion: container.currentDeploymentId,
+            planHash,
+            risk: 'HIGH',
+            reason: opts.reason ?? null,
+          });
         if (status === 'queued') await this.begin(tx, d, ref, actor.id);
         return d;
       });
@@ -952,10 +1044,45 @@ export class DeploymentsService implements OnModuleInit {
    * The approval is single-use (consumed by the job it starts) and bound to the planHash; any change to
    * image/config/domains/secret versions since the request makes the recomputed hash differ → 409.
    */
-  async approve(user: AuthUser, id: string, planHash: string, stepUp: string | undefined) {
+  async approve(
+    user: AuthUser,
+    id: string,
+    planHash: string,
+    stepUp: string | undefined,
+    via: 'deployment' | 'approval' = 'deployment',
+  ) {
+    if (user.mcp)
+      throw AppError.forbidden('AI clients can never approve', ERROR_CODES.AI_CANNOT_APPROVE);
     const { d, app } = await this.loadDeployment(user, id);
     const audit = { action: 'deployments.approve', targetType: 'deployment', targetId: id };
     await this.authz.enforce(user, 'approvals.decide', serverScope(app.server), audit);
+    // P13 approval engine: the deployment's ApprovalRequest (none for pre-P13 deployments)
+    const request =
+      d.status === 'awaiting_approval'
+        ? await this.approvalRequests.latestFor('deployment', d.id)
+        : null;
+    if (request) {
+      const ownerId =
+        request.requestedByKind === 'mcp_client' && request.requestedById
+          ? ((
+              await this.prisma.mcpClient.findUnique({
+                where: { id: request.requestedById },
+                select: { ownerUserId: true },
+              })
+            )?.ownerUserId ?? null)
+          : null;
+      const block = approvalBlocker(request, { id: user.id, isAi: false }, ownerId);
+      // the P4 route keeps its creator check/code below; engine rules apply on top
+      if (block && !(via === 'deployment' && request.requestedById === user.id)) {
+        await this.audit.record({
+          actorId: user.id,
+          ...audit,
+          result: 'denied',
+          metadata: { reason: block.code, approvalRequestId: request.id },
+        });
+        throw block;
+      }
+    }
     if (d.createdBy === user.id) {
       await this.audit.record({
         actorId: user.id,
@@ -984,6 +1111,15 @@ export class DeploymentsService implements OnModuleInit {
       d.trigger === 'rollback' && !plan ? d.containerName : null,
       plan,
     );
+    if (current !== d.planHash && request) {
+      await this.approvalRequests.invalidate({ id: request.id }, 'plan_changed');
+      if (via === 'approval')
+        throw AppError.conflict(
+          'The plan changed since approval was requested; the request was invalidated',
+          ERROR_CODES.APPROVAL_INVALIDATED,
+          { planHash: d.planHash, currentPlanHash: current },
+        );
+    }
     if (current !== d.planHash || planHash !== d.planHash)
       throw AppError.conflict(
         current !== d.planHash
@@ -1059,13 +1195,20 @@ export class DeploymentsService implements OnModuleInit {
       });
       if (used.count !== 1)
         throw AppError.conflict('Approval is no longer valid', ERROR_CODES.APPROVAL_REQUIRED);
+      if (request)
+        await this.approvalRequests.consumeInTx(tx, request.id, user.id, job?.id ?? null);
       await this.audit.record(
         {
           actorId: user.id,
           ...audit,
           result: 'success',
           diff: { planHash },
-          metadata: { planHash, approvalId: approval.id, jobId: job?.id ?? null },
+          metadata: {
+            planHash,
+            approvalId: approval.id,
+            jobId: job?.id ?? null,
+            ...(request ? { approvalRequestId: request.id } : {}),
+          },
         },
         tx,
       );
@@ -1083,18 +1226,82 @@ export class DeploymentsService implements OnModuleInit {
       targetId: id,
     });
     if (!CANCELLABLE.includes(d.status)) throw this.stateError(d, CANCELLABLE);
+    await this.cancelRow(d, { id: user.id, label: user.email, code: 'CANCELLED' });
+    await this.notifySettled(d.applicationId);
+    return this.get(user, id);
+  }
+
+  /**
+   * P13: the client was revoked/disabled → cancel its deployments that have not started executing
+   * (awaiting approval, queued, or whose current job is not yet running). Running ones finish and
+   * their timeline shows the real outcome. Returns the cancelled deployment ids.
+   */
+  async cancelNotStartedFor(clientId: string): Promise<string[]> {
+    const rows = await this.prisma.deployment.findMany({
+      where: { createdBy: clientId, status: { in: CANCELLABLE } },
+      include: { steps: true },
+    });
+    const out: string[] = [];
+    for (const d of rows) {
+      const jobIds = d.steps.filter((x) => x.status === 'running' && x.jobId).map((x) => x.jobId!);
+      if (jobIds.length) {
+        const started = await this.prisma.job.count({
+          where: { id: { in: jobIds }, OR: [{ status: 'running' }, { startedAt: { not: null } }] },
+        });
+        if (started > 0) continue;
+      }
+      try {
+        await this.cancelRow(d, {
+          id: null,
+          label: 'client revocation',
+          code: 'CANCELLED_BY_REVOCATION',
+        });
+        out.push(d.id);
+        await this.notifySettled(d.applicationId);
+      } catch (err) {
+        logger.emit('warn', 'cancel on revocation skipped', { deploymentId: d.id, err });
+      }
+    }
+    return out;
+  }
+
+  /** P13: cancel a not-yet-running deployment for the approval engine (rejected / superseded). */
+  async cancelForEngine(
+    deploymentId: string,
+    actor: { id: string | null; label: string; code: string },
+    invalidation: 'subject_cancelled' | 'superseded',
+  ): Promise<void> {
+    const d = await this.prisma.deployment.findUnique({
+      where: { id: deploymentId },
+      include: { steps: true },
+    });
+    if (!d || !CANCELLABLE.includes(d.status)) return;
+    await this.cancelRow(d, actor, invalidation);
+    await this.notifySettled(d.applicationId);
+  }
+
+  private async cancelRow(
+    d: DeploymentRow & { steps: StepRow[] },
+    actor: { id: string | null; label: string; code: string },
+    invalidation: 'subject_cancelled' | 'superseded' = 'subject_cancelled',
+  ): Promise<void> {
     const now = new Date();
     const cancelledJobs: string[] = [];
     await this.prisma.$transaction(async (tx) => {
       await this.moveOrThrow(tx, d.id, CANCELLABLE, {
         status: 'cancelled',
         finishedAt: now,
-        error: { code: 'CANCELLED', message: `Cancelled by ${user.email}` },
+        error: { code: actor.code, message: `Cancelled by ${actor.label}` },
       });
       await tx.operationApproval.updateMany({
         where: { subjectType: 'deployment', subjectId: d.id, usedAt: null, invalidatedAt: null },
         data: { invalidatedAt: now },
       });
+      await this.approvalRequests.invalidate(
+        { subjectType: 'deployment', subjectId: d.id },
+        invalidation,
+        tx,
+      );
       for (const s of d.steps.filter((x) => x.status === 'running' && x.jobId)) {
         const r = await tx.job.updateMany({
           where: { id: s.jobId!, status: { in: ['queued', 'leased'] } },
@@ -1123,18 +1330,17 @@ export class DeploymentsService implements OnModuleInit {
       }
       await this.audit.record(
         {
-          actorId: user.id,
+          actorId: actor.id,
+          ...(actor.id ? {} : { actorType: 'system' as const }),
           action: 'deployments.cancel',
           targetType: 'deployment',
           targetId: d.id,
           result: 'success',
-          metadata: { from: d.status, cancelledJobs },
+          metadata: { from: d.status, cancelledJobs, reason: actor.code },
         },
         tx,
       );
     });
-    await this.notifySettled(d.applicationId);
-    return this.get(user, id);
   }
 
   // ---------------------------------------------------------------- rollback
@@ -1242,6 +1448,21 @@ export class DeploymentsService implements OnModuleInit {
           },
           tx,
         );
+        if (status === 'awaiting_approval')
+          await this.approvalRequests.createInTx(tx, {
+            subjectType: 'deployment',
+            subjectId: id,
+            requester: ApprovalRequestsStore.requesterOf(user, user.id),
+            environment: app.server.environment,
+            serverId: app.serverId,
+            applicationId: app.id,
+            action: 'deployment.rollback',
+            artifact: { image: prev.image, commitSha: prev.commitSha, composeVersion: null },
+            expectedVersion: current?.id ?? null,
+            planHash,
+            risk: 'HIGH',
+            reason: reason ?? null,
+          });
         if (status === 'queued') await this.begin(tx, d, ref, user.id);
       });
     } catch (e) {

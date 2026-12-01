@@ -2,13 +2,13 @@
 
 import { useState } from 'react';
 import { useT } from '@/i18n/provider';
-import { useDesignData, type DesignTone } from '@/mocks/use-design-data';
-import { Card, DefList } from '@/components/ui/card';
-import { OutlineTag, ToneBadge } from '@/components/ui/badge';
+import type { DesignTone } from '@/mocks/use-design-data';
+import { Card } from '@/components/ui/card';
+import { ToneBadge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/form';
 import { Notice } from '@/components/ui/states';
 import { cn } from '@/lib/utils';
-import { LocalTabs, PreviewAction, PreviewPage, Table, Td, Th, riskTone } from './shared';
+import { PreviewAction, PreviewPage, Table, Td, Th } from './shared';
 
 export function BackupsPreview() {
   const t = useT();
@@ -124,158 +124,6 @@ export function BackupsPreview() {
           </PreviewAction>
         </Card>
       </div>
-    </PreviewPage>
-  );
-}
-
-type Tool = [string, string, string, string, string, string];
-
-export function AiMcpPreview() {
-  const t = useT();
-  const d = useDesignData();
-  const [tab, setTab] = useState<'conn' | 'agents' | 'tools' | 'jobs'>('conn');
-  const [q, setQ] = useState('');
-  const tools = (d.TOOLS as unknown as Tool[]).filter(
-    (x) =>
-      x[0].includes(q.trim().toLowerCase()) || x[1].toLowerCase().includes(q.trim().toLowerCase()),
-  );
-  return (
-    <PreviewPage title={t('preview.ai.title')} subtitle={t('preview.ai.subtitle')}>
-      <LocalTabs
-        label="AI & MCP sections"
-        value={tab}
-        onChange={setTab}
-        tabs={[
-          ['conn', 'MCP connection'],
-          ['agents', 'AI agents'],
-          ['tools', 'Tool catalog'],
-          ['jobs', 'AI jobs'],
-        ]}
-      />
-      {tab === 'conn' && (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,380px),1fr))] items-start gap-4">
-          <Card className="flex flex-col gap-2.5 p-4">
-            <div className="flex items-center">
-              <h2 className="m-0 flex-1 text-[15px] font-semibold">MCP endpoint</h2>
-              <ToneBadge tone="off">not deployed</ToneBadge>
-            </div>
-            <DefList
-              rows={[
-                ['Endpoint', 'https://center.w3.local/mcp', { mono: true }],
-                ['Transport', 'Streamable HTTP'],
-                ['Authorization', 'OAuth 2.1 + PKCE · audience w3-mcp'],
-                ['Limits', '60 req/min per client · 256 KB request'],
-              ]}
-            />
-          </Card>
-          <Card className="flex flex-col gap-2.5 p-4">
-            <h2 className="m-0 text-[15px] font-semibold">Connect a client</h2>
-            <pre className="m-0 rounded-md bg-terminal p-3 font-mono text-[12px] whitespace-pre-wrap text-terminal-fg">
-              claude mcp add --transport http w3 https://center.w3.local/mcp
-            </pre>
-            <span className="text-[12px] text-fg-muted">
-              Sign-in happens in the browser through OAuth. This snippet contains no token or
-              credential.
-            </span>
-          </Card>
-        </div>
-      )}
-      {tab === 'agents' && (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-3">
-          {d.INIT_AGENTS.map((a) => (
-            <Card as="article" key={a.id} className="flex flex-col gap-2 p-4">
-              <div className="flex items-center gap-2">
-                <b className="flex-1">{a.name}</b>
-                <ToneBadge
-                  tone={a.state === 'active' ? 'ok' : a.state === 'revoked' ? 'crit' : 'off'}
-                >
-                  {a.state}
-                </ToneBadge>
-              </div>
-              <DefList
-                keyWidth={90}
-                rows={[
-                  ['Owner', a.owner],
-                  ['Environments', a.envs],
-                  ['Groups', a.groups],
-                  ['Scopes', a.scopes, { mono: true }],
-                  ['Last activity', a.last],
-                ]}
-              />
-              <div className="flex gap-2">
-                <PreviewAction size="sm">Disable</PreviewAction>
-                <PreviewAction size="sm">Revoke</PreviewAction>
-              </div>
-            </Card>
-          ))}
-        </div>
-      )}
-      {tab === 'tools' && (
-        <>
-          <Input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search tools…"
-            aria-label="Search tools"
-            className="max-w-[320px]"
-          />
-          <Table
-            head={
-              <>
-                <Th>Tool</Th>
-                <Th>Area</Th>
-                <Th>Risk</Th>
-                <Th>Claude Code</Th>
-                <Th>Codex</Th>
-                <Th>Hermes</Th>
-              </>
-            }
-          >
-            {tools.map((x) => (
-              <tr key={x[0]}>
-                <Td className="font-mono text-[12.5px]">{x[0]}</Td>
-                <Td>{x[1]}</Td>
-                <Td>
-                  <ToneBadge tone={riskTone(x[2])} glyph={false} size="sm">
-                    {x[2]}
-                  </ToneBadge>
-                </Td>
-                <Td className="text-[12.5px]">{x[3]}</Td>
-                <Td className="text-[12.5px]">{x[4]}</Td>
-                <Td className="text-[12.5px]">{x[5]}</Td>
-              </tr>
-            ))}
-          </Table>
-          <span className="text-[12px] text-fg-muted">
-            No tool exposes an interactive shell or arbitrary command.
-          </span>
-        </>
-      )}
-      {tab === 'jobs' && (
-        <Card className="flex flex-col gap-3 p-4">
-          <h2 className="m-0 text-[15px] font-semibold">
-            ai-772 · Production deploy shop-frontend
-          </h2>
-          <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
-            {(d.AI_STAGES as readonly string[]).map((s, i) => (
-              <li key={s} className="flex items-center gap-3 text-[13px]">
-                <span
-                  aria-hidden="true"
-                  className={i < 3 ? 'text-ok' : i === 3 ? 'text-warn' : 'text-off'}
-                >
-                  {i < 3 ? '●' : i === 3 ? '◆' : '○'}
-                </span>
-                <span className="min-w-[150px]">{s}</span>
-                <OutlineTag>{(d.AI_ACTOR as readonly string[])[i]}</OutlineTag>
-              </li>
-            ))}
-          </ol>
-          <Notice tone="info" glyph="◆">
-            AI proposed · awaiting human approval in Approvals. Only the Center authorizes, executes
-            and verifies.
-          </Notice>
-        </Card>
-      )}
     </PreviewPage>
   );
 }

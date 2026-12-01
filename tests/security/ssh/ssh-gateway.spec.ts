@@ -201,7 +201,7 @@ describe('P10 private key material is never exposed', () => {
 describe('P10 route coverage', () => {
   it('every SSH route has a security probe and a coarse permission or explicit service check', () => {
     const routes = nestRoutes(w.t).filter((r) => r.path.includes('/ssh'));
-    expect(routes.length).toBe(21);
+    expect(routes.length).toBe(22); // P13: + POST servers/:id/ssh/endpoints/test (read-only test)
     for (const r of routes) {
       expect(r.isPublic, r.path).toBe(false);
       const p = PROBES.find((x) => x.route === `${r.method} ${r.path}`);

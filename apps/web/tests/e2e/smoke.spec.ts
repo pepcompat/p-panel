@@ -78,18 +78,19 @@ test('enroll shows one-time token once', async ({ page }) => {
   await page.screenshot({ path: 'test-results/enroll-token.png' });
 });
 
-const PREVIEW_ROUTES = ['/ai-mcp'];
-
-test('every preview route renders with the preview banner and no page errors', async ({ page }) => {
+// P13: /ai-mcp was the last preview route; every route is real now (no preview banner).
+test('every route renders without page errors; former preview routes have no preview banner', async ({
+  page,
+}) => {
   test.setTimeout(180_000); // dev server compiles each route on first visit
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await signIn(page);
   await expect(page).toHaveURL(/\/overview/);
-  for (const r of PREVIEW_ROUTES) {
+  for (const r of ['/ai-mcp', '/ai-mcp?tab=agents', '/ai-mcp?tab=policies', '/approvals']) {
     await page.goto(r);
-    await expect(page.getByTestId('preview-banner'), r).toBeVisible();
     await expect(page.locator('h1').first(), r).toBeVisible();
+    await expect(page.getByTestId('preview-banner'), r).toHaveCount(0);
   }
   for (const r of [
     '/overview',

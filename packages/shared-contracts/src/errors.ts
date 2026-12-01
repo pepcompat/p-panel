@@ -1,3 +1,4 @@
+import { MCP_ERROR_CODES } from './mcp';
 import { PLUGIN_ERROR_CODES } from './plugins';
 
 /** Stable error codes used in `{ error: { code } }`. Clients must branch on these, never on message text. */
@@ -219,5 +220,7 @@ export const ERROR_CODES = {
   BACKEND_CHANGED: 'BACKEND_CHANGED',
   // P12 plugins / runtimes / databases (docs/P12_PLUGINS_CONTRACT.md §5)
   ...PLUGIN_ERROR_CODES,
+  // P13 MCP / approvals (docs/P13_MCP_CONTRACT.md §7)
+  ...MCP_ERROR_CODES,
 } as const;
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];

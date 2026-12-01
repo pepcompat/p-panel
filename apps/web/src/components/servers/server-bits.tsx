@@ -10,7 +10,11 @@ import type { MessageKey } from '@/i18n/en';
 
 export function StatusBadge({ status }: { status: Server['status'] }) {
   const t = useT();
-  return <ToneBadge tone={STATUS_TONE[status]}>{t(statusKey(status))}</ToneBadge>;
+  return (
+    <span data-testid="server-status" data-status={status} className="inline-flex">
+      <ToneBadge tone={STATUS_TONE[status]}>{t(statusKey(status))}</ToneBadge>
+    </span>
+  );
 }
 
 export function PathBadge({

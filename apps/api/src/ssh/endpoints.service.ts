@@ -1,3 +1,4 @@
+import { connect as tcpConnect } from 'node:net';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   ERROR_CODES,
@@ -5,6 +6,7 @@ import {
   type SshEndpoint,
   type SshEndpointPath,
   type SshHostKey,
+  type SshEndpointTestResult,
 } from '@ppanel/shared-contracts';
 import { AuditService } from '../audit/audit.service';
 import { AuthService } from '../auth/auth.service';
@@ -12,6 +14,7 @@ import { AuthzService } from '../auth/authz.service';
 import { AppError } from '../common/app-error';
 import { uuidv7 } from '../common/ids';
 import { PrismaService } from '../common/prisma.service';
+import { RateLimiter } from '../common/rate-limiter';
 import type { AuthUser } from '../common/principal';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { scopeOf } from '../servers/servers.service';
@@ -28,6 +31,7 @@ export class SshEndpointsService {
     private readonly auth: AuthService,
     private readonly audit: AuditService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly limiter: RateLimiter,
   ) {}
 
   /** Out-of-scope servers look like unknown ones (404, no existence oracle). */
@@ -183,6 +187,63 @@ export class SshEndpointsService {
       rows.map((r) => r.trustedBy),
     );
     return rows.map((r) => toHostKeyView(r, labels));
+  }
+
+  /**
+   * P13 (w3_ssh_test_connection): TCP connect + SSH banner + host key from the handshake (5 s);
+   * never authenticates, records nothing on the endpoint. fleet.read; 10/min per principal.
+   */
+  async testEndpoint(
+    user: AuthUser,
+    serverId: string,
+    path: SshEndpointPath,
+  ): Promise<SshEndpointTestResult> {
+    this.limiter.hit(`ssh-test:${user.id}`, 10, 60_000);
+    await this.loadServer(user, serverId, 'fleet.read', 'ssh.endpoint.test');
+    const ep = await this.prisma.sshEndpoint.findUnique({
+      where: { serverId_path: { serverId, path } },
+    });
+    if (!ep)
+      throw AppError.validation({ path: [`no ${path} SSH endpoint configured for this server`] });
+    const started = Date.now();
+    const banner = await readSshBanner(ep.host, ep.port, 5000);
+    const out: SshEndpointTestResult = {
+      reachable: banner.ok,
+      banner: banner.ok ? banner.banner : null,
+      hostKeyFingerprint: null,
+      hostKeyTrusted: null,
+      latencyMs: banner.ok ? banner.latencyMs : null,
+      error: banner.ok ? null : banner.error,
+    };
+    if (banner.ok) {
+      try {
+        const k = await Promise.race([
+          scanHostKey(ep.host, ep.port),
+          new Promise<never>((_, rej) =>
+            setTimeout(
+              () => rej(new Error('timeout')),
+              Math.max(500, 5000 - (Date.now() - started)),
+            ),
+          ),
+        ]);
+        out.hostKeyFingerprint = k.fingerprintSha256;
+        out.hostKeyTrusted =
+          (await this.prisma.sshHostKey.count({
+            where: { endpointId: ep.id, status: 'trusted', fingerprintSha256: k.fingerprintSha256 },
+          })) > 0;
+      } catch {
+        out.error = 'SSH handshake did not complete';
+      }
+    }
+    await this.audit.record({
+      actorId: user.id,
+      action: 'ssh.endpoint.test',
+      targetType: 'server',
+      targetId: serverId,
+      result: out.reachable ? 'success' : 'failure',
+      metadata: { path, reachable: out.reachable, hostKeyTrusted: out.hostKeyTrusted },
+    });
+    return out;
   }
 
   async scan(user: AuthUser, serverId: string, path: SshEndpointPath): Promise<SshHostKey[]> {
@@ -344,4 +405,45 @@ export class SshEndpointsService {
     }
     return this.hostKeyViews(k.serverId);
   }
+}
+
+/** Reads the SSH identification line (RFC 4253 §4.2) and closes; nothing is sent. */
+export function readSshBanner(
+  host: string,
+  port: number,
+  timeoutMs: number,
+): Promise<{ ok: true; banner: string; latencyMs: number } | { ok: false; error: string }> {
+  return new Promise((resolve) => {
+    const started = Date.now();
+    let buf = '';
+    let done = false;
+    const sock = tcpConnect({ host, port });
+    const finish = (
+      r: { ok: true; banner: string; latencyMs: number } | { ok: false; error: string },
+    ) => {
+      if (done) return;
+      done = true;
+      sock.destroy();
+      resolve(r);
+    };
+    sock.setTimeout(timeoutMs, () => finish({ ok: false, error: 'timeout' }));
+    sock.on('error', (e: NodeJS.ErrnoException) =>
+      finish({ ok: false, error: e.code ?? 'connect_failed' }),
+    );
+    sock.on('data', (d: Buffer) => {
+      buf += d.toString('latin1');
+      const i = buf.indexOf('\n');
+      if (i >= 0 || buf.length > 255) {
+        const line = buf.slice(0, i >= 0 ? i : 255).replace(/\r$/, '');
+        // printable ASCII only (server-controlled text)
+        const clean = line.replace(/[^\x20-\x7e]/g, '').slice(0, 255);
+        finish(
+          clean.startsWith('SSH-')
+            ? { ok: true, banner: clean, latencyMs: Date.now() - started }
+            : { ok: false, error: 'not_ssh' },
+        );
+      }
+    });
+    sock.on('end', () => finish({ ok: false, error: 'closed' }));
+  });
 }

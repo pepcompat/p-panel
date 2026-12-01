@@ -2,7 +2,7 @@
 
 > Tracking skeleton created in P0 (2026-11-17). **Maintained by the lead.** States: `TODO | IN_PROGRESS | PASS | FAIL | BLOCKED | NOT_APPLICABLE` (brief §17). PASS requires executed evidence.
 
-Current phase: P12 complete (lab substitute); next P13
+Current phase: P13 complete (lab); next P14
 Last verified revision: (no commits yet)
 
 ## P0
@@ -170,17 +170,17 @@ Phase tests: P12-T1, P12-T2, P12-T3, P12-T4 (see `TEST_REPORT.md`) · Gate: PASS
 
 ## P13
 
-| Task ID | Status | Change/PR | Test command | Evidence | Notes                                                                                            |
-| ------- | ------ | --------- | ------------ | -------- | ------------------------------------------------------------------------------------------------ |
-| P13-01  | TODO   |           |              |          | Implement `apps/mcp` and protocol conformance for Streamable HTTP using current official SDK.    |
-| P13-02  | TODO   |           |              |          | OAuth/token scopes, client binding, revocation, rate limits, Origin and input/schema validation. |
-| P13-03  | TODO   |           |              |          | Implement read-only tools first, permission-filtered tool discovery and audit.                   |
-| P13-04  | TODO   |           |              |          | Tool adapters to existing Center services with structured error codes, pagination and redaction. |
-| P13-05  | TODO   |           |              |          | Approval Engine binding exact plan hash, immutable artifact, resource scope and expiration.      |
-| P13-06  | TODO   |           |              |          | UAT deployment MCP flow; production request/approval → deploy → verify/rollback.                 |
-| P13-07  | TODO   |           |              |          | MCP operations UI: clients, tools, scopes, automation policies, approvals, job timeline.         |
+| Task ID | Status | Change/PR | Test command                                              | Evidence                                                                                                                                                                                                                                   | Notes                                                                                            |
+| ------- | ------ | --------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| P13-01  | PASS   |           | e2e_p13.py (T6) + apps/mcp tests                          | docs/evidence/2026-12-01/p13-e2e.json; apps/mcp on @modelcontextprotocol/sdk 1.32.2, Streamable HTTP, protocol 2025-11-25/2025-06-18/2025-03-26, RFC 9728 metadata                                                                         | Implement `apps/mcp` and protocol conformance for Streamable HTTP using current official SDK.    |
+| P13-02  | PASS   |           | e2e_p13.py (T1) + p13-mcp integration + security mcp.spec | docs/evidence/2026-12-01/p13-e2e.json; OAuth 2.1 AS in the Center (client_credentials, PKCE code, rotating refresh, RFC 8693 exchange, RFC 8707 resource, JWKS), scopes ∩ owner rights, revocation, rate limits, Origin, schema validation | OAuth/token scopes, client binding, revocation, rate limits, Origin and input/schema validation. |
+| P13-03  | PASS   |           | e2e_p13.py (T1/T6)                                        | docs/evidence/2026-12-01/p13-e2e.json; read tools first, permission-filtered tools/list, Center-side invocation audit                                                                                                                      | Implement read-only tools first, permission-filtered tool discovery and audit.                   |
+| P13-04  | PASS   |           | apps/mcp tools.spec + e2e_p13.py                          | docs/evidence/2026-12-01/p13-e2e.json; tools adapt existing Center REST APIs; structured error categories, cursors, redaction, `untrusted` wrapping                                                                                        | Tool adapters to existing Center services with structured error codes, pagination and redaction. |
+| P13-05  | PASS   |           | e2e_p13.py (T3) + p13-mcp integration                     | docs/evidence/2026-12-01/p13-e2e.json; ApprovalRequest wrapping deployment approvals: plan hash + digest + expected version + expiry, single use, invalidation, no AI/owner self-approval                                                  | Approval Engine binding exact plan hash, immutable artifact, resource scope and expiration.      |
+| P13-06  | PASS   |           | e2e_p13.py (T2/T3/T4)                                     | docs/evidence/2026-12-01/p13-e2e.json; UAT deploy via MCP; production request → human approval → deploy of the exact digest; idempotency + ALREADY_DEPLOYED                                                                                | UAT deployment MCP flow; production request/approval → deploy → verify/rollback.                 |
+| P13-07  | PASS   |           | web p13.spec + unit                                       | docs/evidence/2026-12-01/p13-e2e.json; AI & MCP menu (connections, agents, tool catalog, policies, activity, AI job timeline), Approval Inbox, OAuth consent page; EN/TH                                                                   | MCP operations UI: clients, tools, scopes, automation policies, approvals, job timeline.         |
 
-Phase tests: P13-T1, P13-T2, P13-T3, P13-T4, P13-T5, P13-T6 (see `TEST_REPORT.md`) · Gate: TODO
+Phase tests: P13-T1, P13-T2, P13-T3, P13-T4, P13-T5, P13-T6 (see `TEST_REPORT.md`) · Gate: PASS (lab; MCP is an adapter over the Center APIs; real Claude Code / Codex BLOCKED)
 
 ## P14
 

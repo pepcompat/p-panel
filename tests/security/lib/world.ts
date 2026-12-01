@@ -88,6 +88,12 @@ export interface WorldIds {
   managedDbA: string;
   dbCredentialA: string;
   dbOperationA: string;
+  // P13
+  mcpClient: string;
+  aiPolicy: string;
+  approvalRequestA: string;
+  invocationA: string;
+  oauthRequest: string;
 }
 
 const REPO = path.resolve(__dirname, '../../..');
@@ -1001,6 +1007,77 @@ export async function buildWorld(
     { roleKey: 'viewer', scopeType: 'server', scopeId: serverB },
   ]);
 
+  // ---------------------------------------------------------------- P13 MCP / approvals
+  await t.http.get('/api/v1/oauth/jwks'); // signing key created up front (snapshots stay stable)
+  const mcpClient = uuidv7();
+  await db.mcpClient.create({
+    data: {
+      id: mcpClient,
+      name: 'sec-agent',
+      kind: 'custom',
+      ownerUserId: ownerId,
+      grantTypes: ['client_credentials', 'authorization_code'],
+      redirectUris: ['http://127.0.0.1:33418/cb'],
+      scopes: ['fleet:read', 'deploy:read', 'deploy:uat', 'approvals:request'],
+      environments: ['development', 'uat'],
+      createdBy: ownerId,
+    },
+  });
+  const aiPolicy = uuidv7();
+  await db.aiAutomationPolicy.create({
+    data: {
+      id: aiPolicy,
+      clientId: mcpClient,
+      environment: 'development',
+      mode: 'active',
+      createdBy: ownerId,
+    },
+  });
+  const approvalRequestA = uuidv7();
+  await db.approvalRequest.create({
+    data: {
+      id: approvalRequestA,
+      subjectType: 'deployment',
+      subjectId: deploymentPendingA,
+      requestedByKind: 'mcp_client',
+      requestedById: mcpClient,
+      environment: 'development',
+      serverId: serverA,
+      applicationId: appA,
+      action: 'deployment.create',
+      artifact: { image: `registry.example.test/${MARK_A.toLowerCase()}@sha256:${hex64('e')}` },
+      planHash: hex64('f'),
+      risk: 'HIGH',
+      expiresAt: new Date(Date.now() + 3600_000),
+    },
+  });
+  const invocationA = uuidv7();
+  await db.mcpToolInvocation.create({
+    data: {
+      id: invocationA,
+      clientId: mcpClient,
+      tool: 'w3_deployment_status',
+      outcome: 'ok',
+      correlationId: `corr-${MARK_A}`,
+      resourceType: 'deployment',
+      resourceId: deploymentA,
+    },
+  });
+  const oauthRequest = uuidv7();
+  await db.mcpOAuthCode.create({
+    data: {
+      id: oauthRequest,
+      clientId: mcpClient,
+      status: 'pending',
+      redirectUri: 'http://127.0.0.1:33418/cb',
+      scopes: ['fleet:read'],
+      state: 'sec-state',
+      codeChallenge: 'x'.repeat(43),
+      resource: t.config.PPANEL_MCP_RESOURCE_URL,
+      expiresAt: new Date(Date.now() + 3600_000),
+    },
+  });
+
   const p: Principals = {
     owner,
     viewer: await login(t, 'user1'),
@@ -1058,6 +1135,11 @@ export async function buildWorld(
     managedDbA,
     dbCredentialA,
     dbOperationA,
+    mcpClient,
+    aiPolicy,
+    approvalRequestA,
+    invocationA,
+    oauthRequest,
   };
   void sha256Hex;
   // server-B principals must never see any of these (global admin objects included: they need a

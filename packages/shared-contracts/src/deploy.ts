@@ -301,6 +301,8 @@ export const createDeploymentSchema = z
      * Compose apps (P4b): omitted — the latest (or `composeVersion`) compose version is deployed.
      */
     image: z.string().trim().min(1).max(400).optional(),
+    /** P13: container apps — deploy the digest a succeeded build of this app pushed (instead of `image`) */
+    buildId: z.string().uuid().optional(),
     composeVersion: z.number().int().min(1).optional(),
     sourceRef: sourceRefSchema.optional(),
     reason: z.string().trim().max(500).optional(),

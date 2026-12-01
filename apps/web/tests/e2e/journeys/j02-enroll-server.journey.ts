@@ -53,18 +53,30 @@ test('J02 enroll a lab server from the UI; it appears online and reconnects', as
   const card = page.getByTestId('server-card').filter({ hasText: name });
   await expect(async () => {
     await page.reload();
-    await expect(card.getByText('Online')).toBeVisible({ timeout: 3_000 });
+    // the status badge itself (a text match also hits other card lines)
+    await expect(card.getByTestId('server-status')).toHaveAttribute('data-status', 'online', {
+      timeout: 3_000,
+    });
   }).toPass({ timeout: 120_000, intervals: [2_000] });
   await shot(page, info, 'j02-2-server-online');
 
   const admin = await apiLogin(request, 'superadmin@ppanel.local');
-  // 4 — reconnect: kill the agent, restart it, heartbeat resumes and the server stays online
-  const before = await expectCall<{ lastHeartbeatAt: string }>(
-    request,
-    'GET',
-    `/servers/${serverId}`,
-    200,
-    { token: admin },
+  // 4 — reconnect: kill the agent, restart it, heartbeat resumes and the server stays online.
+  // The baseline must be a real heartbeat: the card can show "Online" text (other card lines) before the
+  // API has the first heartbeat, and comparing against a null lastHeartbeatAt never succeeds.
+  const before = await poll(
+    async () => {
+      const s = await expectCall<{ status: string; lastHeartbeatAt: string | null }>(
+        request,
+        'GET',
+        `/servers/${serverId}`,
+        200,
+        { token: admin },
+      );
+      return s.status === 'online' && s.lastHeartbeatAt ? (s as { lastHeartbeatAt: string }) : null;
+    },
+    90_000,
+    'first heartbeat',
   );
   killLabAgent(J02_NODE);
   await new Promise((r) => setTimeout(r, 5_000));

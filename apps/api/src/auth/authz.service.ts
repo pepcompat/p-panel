@@ -31,6 +31,31 @@ export function bindingCovers(b: BindingRow, target: ResourceScope | undefined):
   }
 }
 
+/**
+ * P13: does the MCP restriction (scopes ∩ client environments/groups) allow `perm` on `target`?
+ * Always true for human principals. The owner's bindings are checked separately (intersection).
+ */
+export function mcpAllows(
+  user: AuthUser,
+  perm: Permission,
+  target: ResourceScope | undefined,
+): boolean {
+  const m = user.mcp;
+  if (!m) return true;
+  const envs = m.grants[perm];
+  if (!envs || envs.length === 0) return false;
+  if (!target) return m.environments.every((e) => envs.includes(e));
+  if (target.environment !== undefined && !envs.includes(target.environment)) return false;
+  if (target.environment === undefined && target.serverId === undefined) return false;
+  if (
+    m.allowedServerIds &&
+    target.serverId !== undefined &&
+    !m.allowedServerIds.includes(target.serverId)
+  )
+    return false;
+  return true;
+}
+
 @Injectable()
 export class AuthzService {
   constructor(private readonly audit: AuditService) {}
@@ -42,13 +67,23 @@ export class AuthzService {
   }
 
   hasAnywhere(user: AuthUser, perm: Permission): boolean {
+    if (user.mcp && !(user.mcp.grants[perm]?.length ?? 0)) return false;
     return user.bindings.some((b) => rolePermissions(b.roleKey).includes(perm));
+  }
+
+  /** Permissions effective for the principal (MCP: owner's permissions ∩ scope grants). */
+  effectivePermissions(user: AuthUser): Permission[] {
+    const own = this.permissionsOf(user.bindings);
+    return user.mcp ? own.filter((p) => (user.mcp!.grants[p]?.length ?? 0) > 0) : own;
   }
 
   /** `target` undefined means a global (unscoped) resource → only global bindings qualify. */
   can(user: AuthUser, perm: Permission, target?: ResourceScope): boolean {
-    return user.bindings.some(
-      (b) => rolePermissions(b.roleKey).includes(perm) && bindingCovers(b, target),
+    return (
+      mcpAllows(user, perm, target) &&
+      user.bindings.some(
+        (b) => rolePermissions(b.roleKey).includes(perm) && bindingCovers(b, target),
+      )
     );
   }
 
@@ -76,6 +111,17 @@ export class AuthzService {
 
   /** Prisma `where` restricting servers to those the user may `perm`. null = no access at all. */
   serverWhere(user: AuthUser, perm: Permission): Prisma.ServerWhereInput | null {
+    const base = this.ownerServerWhere(user, perm);
+    const m = user.mcp;
+    if (!base || !m) return base;
+    const envs = m.grants[perm] ?? [];
+    if (envs.length === 0) return null;
+    const and: Prisma.ServerWhereInput[] = [base, { environment: { in: envs } }];
+    if (m.allowedServerIds) and.push({ id: { in: m.allowedServerIds } });
+    return { AND: and };
+  }
+
+  private ownerServerWhere(user: AuthUser, perm: Permission): Prisma.ServerWhereInput | null {
     const relevant = user.bindings.filter((b) => rolePermissions(b.roleKey).includes(perm));
     if (relevant.length === 0) return null;
     if (relevant.some((b) => b.scopeType === 'global')) return {};
@@ -90,7 +136,11 @@ export class AuthzService {
   /** Environments in which the user holds `perm` (for enrollment listing). 'all' when global. */
   environmentsFor(user: AuthUser, perm: Permission): string[] | 'all' {
     const relevant = user.bindings.filter((b) => rolePermissions(b.roleKey).includes(perm));
-    if (relevant.some((b) => b.scopeType === 'global')) return 'all';
-    return relevant.filter((b) => b.scopeType === 'environment').map((b) => b.scopeId!);
+    const own: string[] | 'all' = relevant.some((b) => b.scopeType === 'global')
+      ? 'all'
+      : relevant.filter((b) => b.scopeType === 'environment').map((b) => b.scopeId!);
+    if (!user.mcp) return own;
+    const envs = user.mcp.grants[perm] ?? [];
+    return own === 'all' ? envs : own.filter((e) => envs.includes(e));
   }
 }

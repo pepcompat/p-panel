@@ -24,6 +24,7 @@ model User {
   mfaFactors    MfaFactor[]
   recoveryCodes RecoveryCode[]
   roleBindings  RoleBinding[]
+  mcpClients    McpClient[]
 
   @@map("users")
 }
@@ -1982,4 +1983,231 @@ model DatabaseOperation {
   @@index([managedDatabaseId, createdAt])
   @@index([jobId])
   @@map("database_operations")
+}
+
+// ---------------------------------------------------------------------------
+// P13 — MCP clients, OAuth 2.1 authorization server, AI policies, approval engine
+// ---------------------------------------------------------------------------
+
+/// An AI agent (MCP client) registered by an admin. Rights = scopes ∩ environments/groups ∩ owner's live permissions.
+model McpClient {
+  id              String    @id @db.Uuid
+  name            String
+  /// claude_code | codex | hermes | custom
+  kind            String
+  ownerUserId     String    @map("owner_user_id") @db.Uuid
+  /// active | disabled | revoked
+  status          String    @default("active")
+  grantTypes      String[]  @map("grant_types")
+  /// argon2id; client_credentials clients only
+  secretHash      String?   @map("secret_hash")
+  redirectUris    String[]  @default([]) @map("redirect_uris")
+  scopes          String[]
+  environments    String[]
+  /// empty = every server of the environments
+  serverGroupIds  String[]  @default([]) @map("server_group_ids") @db.Uuid
+  createdBy       String    @map("created_by") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  disabledAt      DateTime? @map("disabled_at") @db.Timestamptz(3)
+  revokedAt       DateTime? @map("revoked_at") @db.Timestamptz(3)
+  lastUsedAt      DateTime? @map("last_used_at") @db.Timestamptz(3)
+  /// bulk revocation watermark: every token of this client issued (iat) before it is invalid
+  tokensNotBefore DateTime? @map("tokens_not_before") @db.Timestamptz(3)
+
+  owner    User                 @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
+  codes    McpOAuthCode[]
+  refresh  McpRefreshToken[]
+  policies AiAutomationPolicy[]
+
+  @@index([ownerUserId])
+  @@map("mcp_clients")
+}
+
+/// Authorization request (pending consent) → approved code (hashed, 60 s, PKCE S256, single use).
+model McpOAuthCode {
+  id            String    @id @db.Uuid
+  clientId      String    @map("client_id") @db.Uuid
+  /// consenting user (= client owner)
+  userId        String?   @map("user_id") @db.Uuid
+  /// pending | approved | denied | used
+  status        String    @default("pending")
+  codeHash      String?   @unique @map("code_hash")
+  redirectUri   String    @map("redirect_uri")
+  scopes        String[]
+  state         String
+  codeChallenge String    @map("code_challenge")
+  resource      String
+  /// refresh family minted from this code (code reuse → family revoked)
+  familyId      String?   @map("family_id") @db.Uuid
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt        DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  client McpClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
+  @@map("mcp_oauth_codes")
+}
+
+/// Opaque rotating refresh token (sha256), 7 days, bound to client; reuse → family revoked.
+model McpRefreshToken {
+  id            String    @id @db.Uuid
+  clientId      String    @map("client_id") @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  familyId      String    @map("family_id") @db.Uuid
+  tokenHash     String    @unique @map("token_hash")
+  scopes        String[]
+  resource      String
+  /// jti of the access token issued together with this refresh token (denylisted on family revoke)
+  accessJti     String?   @map("access_jti")
+  accessExpAt   DateTime? @map("access_exp_at") @db.Timestamptz(3)
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(3)
+  rotatedAt     DateTime? @map("rotated_at") @db.Timestamptz(3)
+  replacedById  String?   @map("replaced_by_id") @db.Uuid
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(3)
+  revokedReason String?   @map("revoked_reason")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  client McpClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@index([clientId])
+  @@map("mcp_refresh_tokens")
+}
+
+/// Revoked access-token jtis (kept until the token would have expired).
+model McpTokenDenylist {
+  jti       String   @id
+  clientId  String?  @map("client_id") @db.Uuid
+  reason    String
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("mcp_token_denylist")
+}
+
+/// Center OAuth signing keys (Ed25519). Private JWK AES-256-GCM under PPANEL_MASTER_KEY.
+model McpSigningKey {
+  kid           String    @id
+  alg           String
+  /// current | previous | retired
+  status        String
+  publicJwk     Json      @map("public_jwk")
+  privateJwkEnc String    @map("private_jwk_enc")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  rotatedAt     DateTime? @map("rotated_at") @db.Timestamptz(3)
+
+  @@index([status])
+  @@map("mcp_signing_keys")
+}
+
+/// The MCP server's own service credential (token exchange only).
+model McpService {
+  id         String   @id
+  secretHash String   @map("secret_hash")
+  /// env | admin
+  source     String
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("mcp_services")
+}
+
+/// Per client × environment [× application] automation mode for mutation tools.
+model AiAutomationPolicy {
+  id            String   @id @db.Uuid
+  clientId      String   @map("client_id") @db.Uuid
+  environment   String
+  applicationId String?  @map("application_id") @db.Uuid
+  tools         String[] @default([])
+  /// active | dry_run | disabled
+  mode          String
+  createdBy     String   @map("created_by") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  client McpClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId, environment])
+  @@map("ai_automation_policies")
+}
+
+/// Approval engine request; wraps OperationApproval (deployments). At most one pending per subject.
+model ApprovalRequest {
+  id                String    @id @db.Uuid
+  subjectType       String    @map("subject_type")
+  subjectId         String    @map("subject_id") @db.Uuid
+  /// user | mcp_client | system (webhook)
+  requestedByKind   String    @map("requested_by_kind")
+  requestedById     String?   @map("requested_by_id") @db.Uuid
+  environment       String
+  serverId          String    @map("server_id") @db.Uuid
+  applicationId     String    @map("application_id") @db.Uuid
+  action            String
+  /// { image, commitSha?, composeVersion? }
+  artifact          Json
+  expectedVersion   String?   @map("expected_version")
+  planHash          String    @map("plan_hash")
+  risk              String
+  /// pending | approved | rejected | expired | invalidated | consumed
+  status            String    @default("pending")
+  reason            String?
+  expiresAt         DateTime  @map("expires_at") @db.Timestamptz(3)
+  decidedBy         String?   @map("decided_by") @db.Uuid
+  decidedAt         DateTime? @map("decided_at") @db.Timestamptz(3)
+  invalidatedReason String?   @map("invalidated_reason")
+  consumedByJobId   String?   @map("consumed_by_job_id") @db.Uuid
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([subjectType, subjectId])
+  @@index([status, createdAt])
+  @@index([requestedById])
+  @@map("approval_requests")
+}
+
+/// (client, tool, idempotency key) → result, 24 h.
+model McpIdempotency {
+  id         String   @id @db.Uuid
+  clientId   String   @map("client_id") @db.Uuid
+  tool       String
+  key        String
+  inputHash  String   @map("input_hash")
+  httpStatus Int      @map("http_status")
+  result     Json
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([clientId, tool, key])
+  @@index([expiresAt])
+  @@map("mcp_idempotency")
+}
+
+/// One row per MCP tool call, created by the Center at token exchange (server-side recording).
+model McpToolInvocation {
+  id             String   @id @db.Uuid
+  clientId       String   @map("client_id") @db.Uuid
+  sessionId      String?  @map("session_id")
+  tool           String
+  inputRedacted  Json?    @map("input_redacted")
+  /// pending | ok | denied | error
+  outcome        String
+  errorCode      String?  @map("error_code")
+  correlationId  String   @map("correlation_id")
+  idempotencyKey String?  @map("idempotency_key")
+  resourceType   String?  @map("resource_type")
+  resourceId     String?  @map("resource_id")
+  jobId          String?  @map("job_id") @db.Uuid
+  centerCalls    Int      @default(0) @map("center_calls")
+  durationMs     Int?     @map("duration_ms")
+  tokenJti       String?  @map("token_jti")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([clientId, createdAt])
+  @@index([resourceId])
+  @@index([createdAt])
+  @@map("mcp_tool_invocations")
 }

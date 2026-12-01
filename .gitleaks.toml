@@ -36,4 +36,8 @@ paths = [
   '''^apps/web/tests/e2e/p10\.spec\.ts$''',
   '''^apps/web/tests/unit/p10-mock\.test\.ts$''',
   '''^apps/web/tests/unit/p10\.test\.tsx$''',
+  # P13: fake MCP service secrets / a fake (unsigned) JWT in tests, and idempotency keys in the web mock.
+  '''^apps/api/test/integration/p13-mcp\.spec\.ts$''',
+  '''^apps/mcp/test/unit\.spec\.ts$''',
+  '''^apps/web/src/mocks/p13-routes\.ts$''',
 ]

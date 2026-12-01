@@ -8,7 +8,7 @@ import { requestContext } from '../common/request-context';
 
 export interface AuditInput {
   actorId?: string | null;
-  actorType?: 'user' | 'agent' | 'system' | 'anonymous';
+  actorType?: 'user' | 'agent' | 'system' | 'anonymous' | 'mcp_client';
   action: string;
   targetType?: string;
   targetId?: string | null;
@@ -25,17 +25,31 @@ export class AuditService {
 
   async record(input: AuditInput, tx?: Tx): Promise<void> {
     const ctx = requestContext.getStore();
+    // P13: every audit row written during an exchanged MCP call is attributed to the client + owner
+    const mcp = ctx?.mcp && input.actorId === ctx.mcp.clientId ? ctx.mcp : undefined;
+    const metadata = mcp
+      ? {
+          ...(input.metadata ?? {}),
+          mcp: {
+            clientId: mcp.clientId,
+            ownerId: mcp.ownerId,
+            invocationId: mcp.invocationId,
+            tool: mcp.tool,
+            actor: 'mcp-server',
+          },
+        }
+      : input.metadata;
     const data: Prisma.AuditEventUncheckedCreateInput = {
       id: uuidv7(),
       actorId: input.actorId ?? null,
-      actorType: input.actorType ?? (input.actorId ? 'user' : 'anonymous'),
+      actorType: input.actorType ?? (mcp ? 'mcp_client' : input.actorId ? 'user' : 'anonymous'),
       action: input.action,
       targetType: input.targetType ?? null,
       targetId: input.targetId ?? null,
       result: input.result,
       requestId: ctx?.requestId ?? null,
       diffHash: input.diff === undefined ? null : stableHash(input.diff),
-      metadata: input.metadata ? (redact(input.metadata) as Prisma.InputJsonValue) : undefined,
+      metadata: metadata ? (redact(metadata) as Prisma.InputJsonValue) : undefined,
       ip: ctx?.ip ?? null,
     };
     try {

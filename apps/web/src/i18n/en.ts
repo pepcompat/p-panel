@@ -10,6 +10,7 @@ import { p9En } from './p9';
 import { p10En } from './p10';
 import { p11En } from './p11';
 import { p12En } from './p12';
+import { p13En } from './p13';
 
 export const en = {
   ...p4bEn,
@@ -19,6 +20,7 @@ export const en = {
   ...p10En,
   ...p11En,
   ...p12En,
+  ...p13En,
   'app.name': 'pPanel',
   'app.tagline': 'center v0.1',
   'app.skipToContent': 'Skip to content',

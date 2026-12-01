@@ -160,6 +160,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         err: exception,
       });
     if (res.headersSent) return;
+    (res.locals as { errorCode?: string }).errorCode = body.error.code;
     if (headers) for (const [k, v] of Object.entries(headers)) res.setHeader(k, v);
     res.status(status).json(body);
   }

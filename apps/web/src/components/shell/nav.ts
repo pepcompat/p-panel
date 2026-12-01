@@ -99,7 +99,6 @@ export const NAV: NavItem[] = [
     href: '/ai-mcp',
     label: 'nav.aiMcp',
     section: 'nav.section.automation',
-    preview: true,
   },
   {
     id: 'settings',

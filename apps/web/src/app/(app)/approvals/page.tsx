@@ -1,7 +1,12 @@
-import { ApprovalsView } from '@/components/p4/approvals-view';
+import { Suspense } from 'react';
+import { ApprovalInbox } from '@/components/p13/approval-inbox';
 
 export const metadata = { title: 'Approvals' };
 
 export default function Page() {
-  return <ApprovalsView />;
+  return (
+    <Suspense fallback={null}>
+      <ApprovalInbox />
+    </Suspense>
+  );
 }

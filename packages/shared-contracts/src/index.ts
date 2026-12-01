@@ -21,3 +21,4 @@ export * from './network';
 export * from './ssh';
 export * from './firewall';
 export * from './plugins';
+export * from './mcp';

@@ -195,6 +195,13 @@ const envSchema = z.object({
   PPANEL_CATALOG_DIR: z.string().max(500).default(''),
   /** Comma list of base64 ed25519 public keys (raw 32 bytes or SPKI DER) trusted for the catalog. */
   PPANEL_CATALOG_TRUSTED_KEYS: z.string().max(4000).default(''),
+  // ---------------------------------------------------------------- P13 MCP / OAuth
+  /** The MCP server's resource URL (RFC 8707): the only `resource` the authorization server accepts. */
+  PPANEL_MCP_RESOURCE_URL: z.string().url().default('http://localhost:4200/mcp'),
+  /** MCP server service credential (token exchange); hashed (argon2id) into mcp_services at boot. */
+  PPANEL_MCP_SERVICE_SECRET: emptyAsUnset(
+    z.string().min(32, 'PPANEL_MCP_SERVICE_SECRET must be at least 32 characters').optional(),
+  ),
 });
 
 export type AppConfig = z.infer<typeof envSchema> & {

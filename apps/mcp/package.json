@@ -1,0 +1,31 @@
+{
+  "name": "@ppanel/mcp",
+  "version": "0.8.0-rc.1",
+  "private": true,
+  "description": "pPanel MCP server: a Streamable HTTP adapter over the Center API (no direct host access)",
+  "scripts": {
+    "dev": "tsup --watch src --onSuccess \"node --enable-source-maps dist/main.js\"",
+    "build": "tsup",
+    "start": "node --enable-source-maps dist/main.js",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --config vitest.config.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@ppanel/shared-contracts": "workspace:*",
+    "express": "5.2.1",
+    "jose": "6.2.17",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@types/express": "5.0.6",
+    "@types/node": "22.20.5",
+    "eslint": "9.39.5",
+    "tsup": "8.5.1",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.73.0",
+    "vitest": "3.2.7"
+  }
+}

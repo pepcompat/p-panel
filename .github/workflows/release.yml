@@ -50,7 +50,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        service: [api, web]
+        service: [api, web, mcp]
     steps:
       - uses: actions/checkout@v4.2.2
       - uses: docker/setup-qemu-action@v3.6.0
@@ -158,6 +158,12 @@ jobs:
             echo
             echo '```'
             cat dl/digest-api/api.txt dl/digest-web/web.txt
+            echo '```'
+            echo
+            echo "Optional MCP server image (not yet wired into install.sh; see docs/MCP_CLIENT_SETUP.md):"
+            echo
+            echo '```'
+            cat dl/digest-mcp/mcp.txt
             echo '```'
             echo
             if [ -f dl/release-files/SHA256SUMS.sig ]; then

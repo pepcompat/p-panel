@@ -192,6 +192,12 @@ jobs:
           docker build -f apps/web/Dockerfile -t "ppanel-web:ci-${GITHUB_SHA::12}" \
             --build-arg PPANEL_VERSION="$(cat VERSION 2>/dev/null || echo 0.0.0-ci)" \
             --build-arg PPANEL_COMMIT="${GITHUB_SHA::12}" .
+      - name: Build MCP server image (apps/mcp/Dockerfile)
+        if: hashFiles('apps/mcp/Dockerfile') != ''
+        run: |
+          docker build -f apps/mcp/Dockerfile -t "ppanel-mcp:ci-${GITHUB_SHA::12}" \
+            --build-arg PPANEL_VERSION="$(cat VERSION 2>/dev/null || echo 0.0.0-ci)" \
+            --build-arg PPANEL_COMMIT="${GITHUB_SHA::12}" .
       - name: Report missing Dockerfiles
         if: hashFiles('apps/api/Dockerfile') == '' || hashFiles('apps/web/Dockerfile') == ''
         run: |

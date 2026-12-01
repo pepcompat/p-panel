@@ -1,12 +1,17 @@
 import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Permission } from '@ppanel/shared-contracts';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
+import { decodeProtectedHeader } from 'jose';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/app-error';
 import { IS_PUBLIC, PERMISSION } from '../common/decorators';
 import { PrismaService } from '../common/prisma.service';
 import type { AuthUser } from '../common/principal';
+import { requestContext } from '../common/request-context';
+import { McpInvocationsService } from '../mcp/mcp-invocations.service';
+import { routeDecision } from '../mcp/mcp-rights';
+import { McpRightsService } from '../mcp/mcp-rights.service';
 import { AuthzService } from './authz.service';
 import { type AccessClaims, TokenService } from './token.service';
 
@@ -22,6 +27,8 @@ export class AuthGuard implements CanActivate {
     private readonly prisma: PrismaService,
     private readonly authz: AuthzService,
     private readonly audit: AuditService,
+    private readonly mcpRights: McpRightsService,
+    private readonly invocations: McpInvocationsService,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -30,6 +37,7 @@ export class AuthGuard implements CanActivate {
     const req = ctx.switchToHttp().getRequest<Request & { user?: AuthUser }>();
     req.user = await this.authenticate(req);
     const perm = this.reflector.getAllAndOverride<Permission | undefined>(PERMISSION, targets);
+    if (req.user.mcp) await this.mcpGate(req, ctx.switchToHttp().getResponse<Response>(), perm);
     if (perm && !this.authz.hasAnywhere(req.user, perm)) {
       if (req.method !== 'GET') {
         await this.audit.record({
@@ -46,10 +54,60 @@ export class AuthGuard implements CanActivate {
     return true;
   }
 
+  /**
+   * P13: an exchanged MCP token may only reach routes mapped for its tool and scopes
+   * (MCP_ROUTE_SCOPES / MCP_TOOL_ROUTES); every request is recorded on the tool invocation.
+   */
+  private async mcpGate(req: Request, res: Response, perm: Permission | undefined): Promise<void> {
+    const m = (req as Request & { user?: AuthUser }).user!.mcp!;
+    const store = requestContext.getStore();
+    if (store)
+      store.mcp = {
+        clientId: m.clientId,
+        ownerId: m.ownerId,
+        invocationId: m.invocationId,
+        tool: m.tool,
+      };
+    res.on('finish', () => {
+      void this.invocations.recordCall(
+        m.invocationId,
+        res.statusCode,
+        (res.locals as { errorCode?: string }).errorCode ?? null,
+      );
+    });
+    const routeKey = `${req.method} ${(req.route as { path?: string } | undefined)?.path ?? req.path}`;
+    const d = routeDecision(routeKey, m.tool, m.scopes, perm);
+    if (d.ok) return;
+    await this.audit.record({
+      actorId: m.clientId,
+      action: 'mcp.tool.denied',
+      targetType: 'route',
+      targetId: routeKey,
+      result: 'denied',
+      metadata: { reason: d.reason, code: d.code },
+    });
+    throw AppError.forbidden(
+      d.code === 'AI_CANNOT_APPROVE'
+        ? 'AI clients can never approve'
+        : 'This route is not available to this MCP token',
+      d.code,
+    );
+  }
+
   async authenticate(req: Request): Promise<AuthUser> {
     const header = req.header('authorization') ?? '';
     const m = /^Bearer\s+(\S+)$/i.exec(header);
     if (!m) throw AppError.unauthenticated();
+    let alg: unknown;
+    try {
+      alg = decodeProtectedHeader(m[1]!).alg;
+    } catch {
+      throw AppError.unauthenticated();
+    }
+    // P13: exchanged Center tokens are EdDSA (JWKS keys); user sessions are HS256. Anything else
+    // (none, RS*, ES*, HS384…) is rejected before verification.
+    if (alg === 'EdDSA') return this.mcpRights.authenticate(m[1]!);
+    if (alg !== 'HS256') throw AppError.unauthenticated();
     const claims = this.tokens.verify<AccessClaims>('access', m[1]!, () =>
       AppError.unauthenticated(),
     );

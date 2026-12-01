@@ -8,12 +8,35 @@ export interface BindingRow {
   scopeId: string | null;
 }
 
+/** P13: an exchanged Center token acting for an MCP client (rights = scopes ∩ envs/groups ∩ owner). */
+export interface McpPrincipal {
+  clientId: string;
+  clientName: string;
+  ownerId: string;
+  scopes: string[];
+  environments: string[];
+  serverGroupIds: string[];
+  /** servers of serverGroupIds (null = no group restriction) */
+  allowedServerIds: string[] | null;
+  /** permission → environments where the scopes grant it (already ∩ client environments) */
+  grants: Record<string, string[]>;
+  tool: string;
+  invocationId: string;
+  sessionId: string | null;
+  jti: string;
+  subjectJti: string;
+  expiresAt: Date;
+}
+
 export interface AuthUser {
+  /** user id, or the MCP client id for an MCP principal */
   id: string;
   email: string;
   sessionId: string;
   amr: string[];
+  /** the owner's live bindings for an MCP principal */
   bindings: BindingRow[];
+  mcp?: McpPrincipal;
 }
 
 export function toRoleBinding(b: BindingRow) {

@@ -215,7 +215,8 @@ test('J05 production deploy: second-person approval with step-up in the UI', asy
   await panel.getByLabel('2FA code').fill(await approver.totp.next());
   // wait for the approve call itself: navigating away right after the click can cancel it
   const approved = page.waitForResponse(
-    (r) => r.request().method() === 'POST' && /\/deployments\/[^/]+\/approve/.test(r.url()),
+    (r) =>
+      r.request().method() === 'POST' && /\/(deployments|approvals)\/[^/]+\/approve/.test(r.url()),
     { timeout: 30_000 },
   );
   await panel.getByRole('button', { name: /^Approve plan/ }).click();

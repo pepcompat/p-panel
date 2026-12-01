@@ -26,9 +26,11 @@ import {
   putSshEndpointsSchema,
   type ScanSshHostKeysInput,
   scanSshHostKeysSchema,
+  sshEndpointTestSchema,
   STEP_UP_HEADER,
 } from '@ppanel/shared-contracts';
 import type { Request } from 'express';
+import type { z } from 'zod';
 import { CurrentUser, RequirePermission } from '../common/decorators';
 import type { AuthUser } from '../common/principal';
 import { parseQuery } from '../common/query-builder';
@@ -147,6 +149,18 @@ export class SshController {
   @RequirePermission('fleet.read')
   hostKeys(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string) {
     return this.endpoints.listHostKeys(user, id);
+  }
+
+  /** P13: TCP + SSH banner + host key fingerprint; never authenticates (w3_ssh_test_connection). */
+  @Post('servers/:id/ssh/endpoints/test')
+  @HttpCode(200)
+  @RequirePermission('fleet.read')
+  testEndpoint(
+    @CurrentUser() user: AuthUser,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(sshEndpointTestSchema)) body: z.infer<typeof sshEndpointTestSchema>,
+  ) {
+    return this.endpoints.testEndpoint(user, id, body.path);
   }
 
   @Post('servers/:id/ssh/host-keys/scan')

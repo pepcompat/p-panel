@@ -89,6 +89,20 @@ import { PluginPlansService } from './plugins/plans.service';
 import { PluginsController } from './plugins/plugins.controller';
 import { PluginsService } from './plugins/plugins.service';
 import { RuntimesService } from './plugins/runtimes.service';
+import { ApprovalRequestsStore } from './approvals/approval-requests.store';
+import { ApprovalsController } from './approvals/approvals.controller';
+import { ApprovalsService } from './approvals/approvals.service';
+import { McpClientsService } from './mcp/mcp-clients.service';
+import { McpDeployService } from './mcp/mcp-deploy.service';
+import { McpIdempotencyService } from './mcp/mcp-idempotency.service';
+import { McpInvocationsService } from './mcp/mcp-invocations.service';
+import { McpKeysService } from './mcp/mcp-keys.service';
+import { McpPoliciesService } from './mcp/mcp-policies.service';
+import { McpRightsService } from './mcp/mcp-rights.service';
+import { McpTimelineService } from './mcp/mcp-timeline.service';
+import { McpController } from './mcp/mcp.controller';
+import { OAuthController } from './mcp/oauth.controller';
+import { OAuthService } from './mcp/oauth.service';
 
 /** Center API modular monolith. Config is injected so tests can boot isolated instances. */
 @Module({})
@@ -119,6 +133,10 @@ export class AppModule {
         SshController,
         FirewallController,
         PluginsController,
+        // P13
+        OAuthController,
+        McpController,
+        ApprovalsController,
       ],
       providers: [
         { provide: APP_CONFIG, useValue: config },
@@ -190,6 +208,18 @@ export class AppModule {
         PluginPlansService,
         RuntimesService,
         DatabasesService,
+        // P13 MCP / OAuth / approval engine
+        McpKeysService,
+        McpRightsService,
+        McpInvocationsService,
+        McpIdempotencyService,
+        ApprovalRequestsStore,
+        McpPoliciesService,
+        OAuthService,
+        ApprovalsService,
+        McpDeployService,
+        McpClientsService,
+        McpTimelineService,
         AgentService,
         AgentGatewayServer,
         { provide: APP_GUARD, useClass: AuthGuard },

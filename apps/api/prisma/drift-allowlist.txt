@@ -4,3 +4,7 @@
 DROP INDEX "role_bindings_user_role_scope_key";
 # One live managed database per (instance, name) — partial unique index, migration 20261202100000_p12_plugins.
 DROP INDEX "managed_databases_instance_live_name_key";
+# One AI policy per (client, environment, application|all) — COALESCE expression index, migration 20261203100000_p13_mcp.
+DROP INDEX "ai_automation_policies_scope_key";
+# One pending approval request per subject — partial unique index, migration 20261203100000_p13_mcp.
+DROP INDEX "approval_requests_pending_subject_key";

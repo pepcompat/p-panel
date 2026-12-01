@@ -336,9 +336,9 @@ test('production deploy waits for approval; the creator cannot approve', async (
   await expect(page).toHaveURL(/\/deployments\/[0-9a-f-]{36}$/, { timeout: 20_000 });
   const depUrl = new URL(page.url()).pathname;
 
-  // Approvals lists it (and the seeded billing-api request).
+  // The Approval Inbox lists it (and the seeded billing-api request) next to the P13 AI requests.
   await page.goto('/approvals');
-  await expect(page.getByTestId('approval-item')).toHaveCount(2);
+  await expect(page.locator('[data-testid="approval-item"][data-id^="dep-"]')).toHaveCount(2);
 
   await signOut(page);
   await signIn(page, 'superadmin', depUrl);

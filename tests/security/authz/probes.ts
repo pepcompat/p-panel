@@ -871,6 +871,107 @@ export const PROBES: Probe[] = [
     (i) => `/api/v1/database-operations/${i.dbOperationA}/approve`,
     { body: () => ({}) },
   ),
+  // ------------------------------------------------------------------ P13 OAuth / MCP / approvals
+  r(
+    'GET /api/v1/oauth/.well-known/oauth-authorization-server',
+    () => '/api/v1/oauth/.well-known/oauth-authorization-server',
+    { publicReason: 'RFC 8414 authorization server metadata (no secrets)' },
+  ),
+  r('GET /api/v1/oauth/jwks', () => '/api/v1/oauth/jwks', {
+    publicReason: 'JWKS: public signing keys (current + previous) only',
+  }),
+  r('GET /api/v1/oauth/authorize', () => '/api/v1/oauth/authorize?client_id=x', {
+    publicReason: 'OAuth authorize: only redirects to the consent page; consent needs a login',
+  }),
+  r('POST /api/v1/oauth/token', () => '/api/v1/oauth/token', {
+    publicReason: 'OAuth token endpoint: authorised by client credentials / code+PKCE / refresh',
+  }),
+  r('POST /api/v1/oauth/revoke', () => '/api/v1/oauth/revoke', {
+    publicReason: 'RFC 7009 revocation: authorised by the client credentials',
+  }),
+  r(
+    'GET /api/v1/oauth/authorize/requests/:id',
+    (i) => `/api/v1/oauth/authorize/requests/${i.oauthRequest}`,
+    { allowViewer: true, allowDeployer: true },
+  ),
+  r('POST /api/v1/oauth/authorize/decision', () => '/api/v1/oauth/authorize/decision', {
+    allowViewer: true,
+    allowDeployer: true,
+    body: (i) => ({ requestId: i.oauthRequest, state: 'sec-state', approve: true }),
+  }),
+  r('GET /api/v1/mcp/self', () => '/api/v1/mcp/self', { allowViewer: false, allowDeployer: false }),
+  r('POST /api/v1/mcp/invocations/current/result', () => '/api/v1/mcp/invocations/current/result', {
+    allowViewer: false,
+    allowDeployer: false,
+    body: () => ({ outcome: 'ok' }),
+  }),
+  r('GET /api/v1/mcp/clients', () => '/api/v1/mcp/clients'),
+  r('POST /api/v1/mcp/clients', () => '/api/v1/mcp/clients', {
+    body: () => ({
+      name: 'x',
+      kind: 'custom',
+      grantTypes: ['client_credentials'],
+      scopes: ['fleet:read'],
+      environments: ['uat'],
+    }),
+  }),
+  r('GET /api/v1/mcp/clients/:id', (i) => `/api/v1/mcp/clients/${i.mcpClient}`),
+  r('PATCH /api/v1/mcp/clients/:id', (i) => `/api/v1/mcp/clients/${i.mcpClient}`, {
+    body: () => ({ scopes: ['deploy:production:request'] }),
+  }),
+  ...(['rotate-secret', 'disable', 'enable', 'revoke'] as const).map((a) =>
+    r(`POST /api/v1/mcp/clients/:id/${a}`, (i) => `/api/v1/mcp/clients/${i.mcpClient}/${a}`, {
+      body: () => ({}),
+    }),
+  ),
+  r('GET /api/v1/mcp/policies', () => '/api/v1/mcp/policies'),
+  r('POST /api/v1/mcp/policies', () => '/api/v1/mcp/policies', {
+    body: (i) => ({ clientId: i.mcpClient, environment: 'uat', mode: 'active' }),
+  }),
+  r('PATCH /api/v1/mcp/policies/:id', (i) => `/api/v1/mcp/policies/${i.aiPolicy}`, {
+    body: () => ({ mode: 'dry_run' }),
+  }),
+  r('DELETE /api/v1/mcp/policies/:id', (i) => `/api/v1/mcp/policies/${i.aiPolicy}`),
+  // connection facts only (no credentials): any human with fleet.read
+  r('GET /api/v1/mcp/server-info', () => '/api/v1/mcp/server-info', {
+    allowViewer: true,
+    allowDeployer: true,
+  }),
+  r('GET /api/v1/mcp/tools', () => '/api/v1/mcp/tools'),
+  r('GET /api/v1/mcp/invocations', () => '/api/v1/mcp/invocations'),
+  r('GET /api/v1/mcp/invocations/:id', (i) => `/api/v1/mcp/invocations/${i.invocationA}`),
+  r('GET /api/v1/mcp/signing-keys', () => '/api/v1/mcp/signing-keys'),
+  r('POST /api/v1/mcp/signing-keys/rotate', () => '/api/v1/mcp/signing-keys/rotate', {
+    body: () => ({}),
+  }),
+  r('POST /api/v1/mcp/service/rotate-secret', () => '/api/v1/mcp/service/rotate-secret', {
+    body: () => ({}),
+  }),
+  r(
+    'GET /api/v1/deployments/:id/ai-timeline',
+    (i) => `/api/v1/deployments/${i.deploymentA}/ai-timeline`,
+  ),
+  r('GET /api/v1/approvals', () => '/api/v1/approvals'),
+  r('POST /api/v1/approvals', () => '/api/v1/approvals', {
+    body: (i) => ({ subjectType: 'deployment', subjectId: i.deploymentPendingA }),
+  }),
+  r('GET /api/v1/approvals/:id', (i) => `/api/v1/approvals/${i.approvalRequestA}`),
+  r(
+    'POST /api/v1/approvals/:id/approve',
+    (i) => `/api/v1/approvals/${i.approvalRequestA}/approve`,
+    {
+      body: () => ({ planHash: H('f') }),
+    },
+  ),
+  r('POST /api/v1/approvals/:id/reject', (i) => `/api/v1/approvals/${i.approvalRequestA}/reject`, {
+    body: () => ({ reason: 'probe' }),
+  }),
+  r(
+    'POST /api/v1/servers/:id/ssh/endpoints/test',
+    (i) => `/api/v1/servers/${i.serverA}/ssh/endpoints/test`,
+    { body: () => ({ path: 'public' }) },
+  ),
+  // ------------------------------------------------------------------ fleet
   r('GET /api/v1/servers', () => '/api/v1/servers'),
   r('GET /api/v1/servers/:id', (i) => `/api/v1/servers/${i.serverA}`),
   r('PATCH /api/v1/servers/:id', (i) => `/api/v1/servers/${i.serverA}`, {

@@ -227,7 +227,9 @@ export function TestView({ testId, now }: { testId: string; now: number }) {
           {t('p9.diag.requested', { ago: relativeTime(x.createdAt, t, now) })}
         </span>
         {x.jobId && (
-          <span className="font-mono text-[11.5px] text-fg-subtle">job {x.jobId.slice(0, 8)}</span>
+          <span className="font-mono text-[11.5px] text-fg-subtle">
+            {t('p14.jobShort', { id: x.jobId.slice(0, 8) })}
+          </span>
         )}
       </div>
       {x.error && (

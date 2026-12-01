@@ -18,7 +18,10 @@ threat in `docs/SECURITY_THREAT_MODEL.md` §3 and a test ID in `docs/TEST_REPORT
 | SSRF (webhooks, registry, git, Telegram, health)    | P7.01                  | `tests/security/ssrf/`                                               | automated (P7.01)            |
 | XSS rendering + CSP                                 | P7.01                  | `apps/web/tests/unit/security-xss.test.tsx`                          | automated (P7.01)            |
 | SSH gateway (WS hijack, ticket, CSRF, key exposure) | P10-T2, P10-T3         | `tests/security/ssh/` + `authz/probes.ts` + `apps/api` p10-ssh.spec  | automated (P10)              |
-| MCP auth / scope / self-approval / prompt injection | P13-T1…T5              | `tests/security/mcp/`                                                | TODO (P13)                   |
+| MCP auth / scope / self-approval / prompt injection | P13-T1…T5              | `tests/security/mcp/`                                                | automated (P13)              |
+| Cross-module leakage (SSH/MCP/DB/DO/catalog/TOTP)   | P14-T3                 | `tests/security/leakage/cross-module-leakage.spec.ts`                | automated (P14)              |
+| Artifact secret scan (evidence, logs, traces)       | P14-T3                 | `scripts/security/scan-artifacts.py` (+ self-test in the suite)      | automated (P14)              |
+| High-risk production mutations (inventory sweep)    | P14-T4                 | `tests/security/high-risk/` + shared-contracts `HIGH_RISK_MUTATIONS` | automated (P14)              |
 
 Run: `pnpm test:security` (typechecks `tests/security/tsconfig.json`, then runs
 `apps/api/vitest.security.config.ts` against the isolated database `ppanel_security`, created and migrated

@@ -331,6 +331,28 @@ network namespace; the restore test runs the scratch PostgreSQL as a container i
 Limitations: containers are not VMs — Docker Engine inside p1 runs on a privileged container's kernel. Real-VM runs
 stay BLOCKED.
 
+## Certification run and the storage-full node (P14)
+
+Contract: `docs/P14_CERTIFICATION_CONTRACT.md` §2. `scripts/lab/certify.sh [--with-journeys] [--only …] [--skip …]`
+runs every phase lab E2E, a chaos subset and the three P14 suites **sequentially** on the current commit, bringing
+the profiles up and down as it goes (`docker builder prune` between profiles when the VM disk is ≥ 80 %, never
+volumes) and writes `docs/evidence/<date>/certification/<suite>.json` + `summary.json` (console logs:
+`.lab/certification/logs/`, not committed). The P14 suites share `scripts/lab/_p14.py` (PASS / FAIL / BLOCKED per
+step; a failing section marks its dependents BLOCKED, the run never stops early):
+
+| Script                              | What one Center + real agents prove                                                                                   |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `e2e_p14_fleet.py` (P14-03)         | private-path enrollment (`private_preferred`, TCP to `lab-center-private:4444`) → discovery + import Observe → UAT deploy → production deploy with approval → logs searchable + metrics visible → backup → `restore_test` |
+| `e2e_p14_privileged.py` (P14-04)    | SSH key / host key / production grant / terminal with step-up (node-s) → shared firewall policy with canary + approval (f1/f2) → fail2ban install with approval (p1) → AI UAT deploy over MCP, production request → human approval → deploy |
+| `e2e_p14_faults.py` (P14-05, T1, T2) | Center down, agents down, job redelivery, gateway down (recorded as an outage, no HA claim), revoked MCP client, host-key mismatch, firewall lockout + watchdog, storage full |
+
+`lab-node-d` (profile `p14`, started and removed by `e2e_p14_faults.py`): the node-a image with one extra capability,
+`SYS_CHROOT`, and a 48 MiB tmpfs at `/p14root` (`exec`). The agent binary, `/etc/hosts` and `/etc/resolv.conf` are
+copied into it and the agent runs **chrooted** there, so `statfs("/")` — the disk metric of every heartbeat — is the
+tmpfs; filling it to > 90 % makes the Center's deployment preflight refuse with `DISK_LOW` without touching the
+Docker VM disk. No mounts, no privileged mode; the chrooted agent has no `/proc`, so only the disk metric is
+reported (CPU/memory stay empty) — lab substitute for a host whose root filesystem is full.
+
 ## Fixtures (`infra/nginx/fixtures/`)
 
 | File (node-a unless noted)                       | Exercises                                                                                                                                                                                                                             |

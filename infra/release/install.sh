@@ -17,6 +17,9 @@
 #   --version V           release to install (default: the bundle's VERSION file)
 #   --image-prefix P      registry prefix (default ghcr.io/pepcompat/; '' = local images ppanel-api:<v>)
 #   --images-dir DIR      `docker load` every *.tar / *.tar.gz in DIR first (offline / lab installs)
+#   --with-mcp            also run the MCP server for AI clients (compose profile `mcp`, image ppanel-mcp;
+#                         same as PPANEL_ENABLE_MCP=1). Generates PPANEL_MCP_SERVICE_SECRET (never printed).
+#                         Once enabled it stays enabled (set PPANEL_ENABLE_MCP=0 in .env to turn it off).
 #   --no-start            write files only, do not start the stack
 #   -h | --help
 set -euo pipefail
@@ -32,6 +35,7 @@ VERSION=""
 IMAGE_PREFIX="__unset__"
 IMAGES_DIR=""
 START=1
+WITH_MCP="${PPANEL_ENABLE_MCP:-0}"
 MIN_RAM_MB="${PPANEL_INSTALL_MIN_RAM_MB:-1900}"
 
 log() { printf '[install] %s\n' "$*" >&2; }
@@ -56,6 +60,7 @@ while [ $# -gt 0 ]; do
     --image-prefix) IMAGE_PREFIX="${2-}"; shift 2 ;;
     --images-dir) IMAGES_DIR="${2:?}"; shift 2 ;;
     --no-start) START=0; shift ;;
+    --with-mcp) WITH_MCP=1; shift ;;
     -h | --help) usage 0 ;;
     *) warn "unknown option: $1"; usage 2 ;;
   esac
@@ -82,6 +87,14 @@ env_set() {
 }
 env_default() { # set only when empty
   [ -n "$(env_get "$1" "$3")" ] || env_set "$1" "$2" "$3"
+}
+
+# profile_add <profile> → COMPOSE_PROFILES in .env gains <profile> (comma list, other entries kept)
+profile_add() {
+  local cur
+  cur="$(env_get COMPOSE_PROFILES "$ENV_FILE")"
+  case ",$cur," in *",$1,"*) return 0 ;; esac
+  env_set COMPOSE_PROFILES "${cur:+$cur,}$1" "$ENV_FILE"
 }
 
 version_ge() { # version_ge 24.0.7 24 → true when $1 >= $2 (numeric dotted)
@@ -140,7 +153,7 @@ fi
 
 # ---------------------------------------------------------------- files
 log "installing bundle files into $DIR"
-install -d -m 0755 "$DIR" "$DIR/observability" "$DIR/lib" "$DIR/systemd"
+install -d -m 0755 "$DIR" "$DIR/observability" "$DIR/lib" "$DIR/systemd" "$DIR/catalog"
 install -d -m 0711 "$DIR/secrets"
 install -d -m 0700 "$DIR/backups"
 if [ "$BUNDLE" != "$DIR" ]; then
@@ -199,6 +212,18 @@ gen JWT_ACCESS_SECRET -base64 48
 gen POSTGRES_PASSWORD -hex 24
 gen PPANEL_METRICS_SCRAPE_TOKEN -hex 32
 [ "$existing" -eq 0 ] && gen PPANEL_SETUP_TOKEN -hex 24
+# P13 MCP server (optional): service credential for the token exchange + compose profile `mcp`
+[ "$WITH_MCP" = 1 ] && env_set PPANEL_ENABLE_MCP 1 "$ENV_FILE"
+MCP=0
+[ "$(env_get PPANEL_ENABLE_MCP "$ENV_FILE")" = 1 ] && MCP=1
+if [ "$MCP" -eq 1 ]; then
+  # ppmss_ prefix (MCP_SECRET_PREFIXES.serviceSecret) so secret scanners recognise it
+  if [ -z "$(env_get PPANEL_MCP_SERVICE_SECRET "$ENV_FILE")" ]; then
+    env_set PPANEL_MCP_SERVICE_SECRET "ppmss_$(openssl rand -hex 32 | tr -d '\n')" "$ENV_FILE"
+    generated="$generated PPANEL_MCP_SERVICE_SECRET"
+  fi
+  profile_add mcp
+fi
 [ -n "$generated" ] && log "generated secrets:$generated (stored only in $ENV_FILE)"
 
 # Prometheus reads the scrape bearer from a file (nobody:nogroup inside the container)
@@ -242,6 +267,7 @@ ensure_image() { # ensure_image <ENV_KEY> <name>
 }
 ensure_image PPANEL_API_IMAGE ppanel-api
 ensure_image PPANEL_WEB_IMAGE ppanel-web
+if [ "$MCP" -eq 1 ]; then ensure_image PPANEL_MCP_IMAGE ppanel-mcp; fi
 
 compose config --quiet || die "compose configuration is invalid (see above)"
 if [ "$START" -eq 0 ]; then
@@ -257,10 +283,14 @@ compose up -d --quiet-pull --wait --wait-timeout 420 || {
   die "stack did not become healthy"
 }
 
-for svc in api web; do
+svcs=(api web)
+if [ "$MCP" -eq 1 ]; then svcs+=(mcp); fi
+for svc in "${svcs[@]}"; do
   key="PPANEL_$(printf '%s' "$svc" | tr '[:lower:]' '[:upper:]')_IMAGE_ID"
   want="$(env_get "$key" "$ENV_FILE")"
-  got="$(docker inspect --format '{{.Image}}' "$(compose ps -q "$svc")")"
+  cid="$(compose ps -q "$svc" | head -n1)"
+  [ -n "$cid" ] || die "$svc is not running"
+  got="$(docker inspect --format '{{.Image}}' "$cid")"
   [ "$want" = "$got" ] || die "$svc runs image $got, expected pinned $want"
 done
 
@@ -295,6 +325,18 @@ fi
 ver_json="$(probe /api/v1/version)"
 printf '%s' "$ver_json" | grep -q "\"version\":\"$VERSION\"" || die "Center reports an unexpected version: $ver_json"
 log "healthy: $base (version $VERSION)"
+if [ "$MCP" -eq 1 ]; then
+  prm=""
+  for _ in $(seq 1 15); do
+    prm="$(probe /.well-known/oauth-protected-resource/mcp 2>/dev/null || true)"
+    case "$prm" in *"\"resource\":\"https://$DOMAIN/mcp\""*) break ;; esac
+    sleep 2
+  done
+  case "$prm" in
+    *"\"resource\":\"https://$DOMAIN/mcp\""*) log "MCP server: https://$DOMAIN/mcp (protected-resource metadata OK)" ;;
+    *) die "MCP protected-resource metadata through the proxy is wrong or missing: ${prm:0:300}" ;;
+  esac
+fi
 
 status_json="$(probe /api/v1/setup/status || true)"
 cat >&2 <<EOF
@@ -307,6 +349,11 @@ cat >&2 <<EOF
  !!! ESCROW NOW: copy PPANEL_MASTER_KEY from $ENV_FILE to OFFLINE storage, separate from database
  !!! backups (docs/INSTALL.md §4). Without it no DB backup can be decrypted.
 EOF
+if [ "$MCP" -eq 1 ]; then
+  printf ' !!! MCP enabled: escrow PPANEL_MCP_SERVICE_SECRET with it (docs/RECOVERY_RUNBOOK.md §2)\n' >&2
+  printf '   MCP server (AI):      https://%s/mcp — register AI clients in the UI (docs/MCP_CLIENT_SETUP.md)\n' \
+    "$DOMAIN" >&2
+fi
 if [ "${tls_mode:-internal}" = internal ]; then
   printf '   internal TLS root CA: %s (agents: install-agent.sh --ca-file)\n' "$DIR/secrets/caddy-root.crt" >&2
 fi

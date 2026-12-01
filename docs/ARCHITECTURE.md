@@ -13,39 +13,49 @@ Status: v1 baseline (2026-11-17). Source: brief §2, §13–15; ADRs in `docs/ad
 ## 2. Components
 
 ```text
-Browser ──HTTPS──> apps/web (Next.js, :3100)
-   │                     │ server-side fetch with user's Bearer
-   └──────HTTPS──────────┴──> apps/api (NestJS modular monolith, :4000, /api/v1)
-                                ├─ modules: auth, users/rbac, audit, servers, enrollment,
-                                │  jobs, discovery, nginx, deploy*, monitoring*, logs*, backups*,
-                                │  network*, ssh*, firewall*, plugins*, approvals*, mcp*   (*later phases)
-                                ├─ agent-gateway: Node https server :4443, mTLS (same process)
-                                ├─ PostgreSQL 16 (Prisma)  — durable state, job leases, audit
-                                └─ Redis 7 (BullMQ later)  — scheduling / rate limits, non-authoritative
-apps/agent (Go, one per managed host) ──outbound mTLS long-poll──> :4443
-   └─ typed handlers: inventory.collect, discovery.scan, service.restart, nginx.validate/apply …
-packages/shared-contracts — TS types/Zod schemas for API envelope, permissions, job types
-apps/mcp (P13) — Streamable HTTP adapter over the same Center services
-optional Gateway (P9) — independent reverse-proxy process; stateless routing config
+Browser ──HTTPS──> apps/web (Next.js, :3100)            AI client (Claude Code / Codex / SDK)
+   │                                                        │ Streamable HTTP + OAuth bearer (aud = MCP)
+   │                                                        ▼
+   │                                        apps/mcp (:4200) — adapter only: no DB, no host access;
+   │                                          RFC 8693 exchange → 60 s Center token bound to one tool
+   └──────HTTPS (same origin /api/v1)──────────────┐        │
+                                                  ▼        ▼
+                         apps/api (NestJS modular monolith, :4000, /api/v1)
+                           ├─ auth/RBAC/step-up, OAuth 2.1 AS for MCP clients, audit
+                           ├─ servers, enrollment, jobs (typed, leased, idempotent)
+                           ├─ discovery + nginx revisions, deploy (container/compose/builds), webhooks
+                           ├─ observability (metrics/logs/alerts), backups/restores
+                           ├─ network (paths, VPC inventory, gateways), ssh gateway (WebSocket ↔ sshd)
+                           ├─ firewall (policies, rollouts, watchdog verification), plugins/runtimes/databases
+                           ├─ approvals (one engine), MCP admin + invocation audit
+                           ├─ agent gateway: https :4443 (public) / :4444 (private), mTLS
+                           ├─ PostgreSQL 16 (Prisma) — durable state, job leases, audit
+                           └─ Redis 7 — rate limits / scheduling, non-authoritative
+apps/agent (Go, one per managed host) ──outbound mTLS long-poll──> :4443 / :4444
+   └─ typed handlers only (no shell): inventory, discovery, nginx, containers, builds, backups,
+      network.diagnose, http.probe, ssh.keys.sync, firewall.* (+ host watchdog), plugin.* (built-in
+      adapters, transient systemd units), db.postgres.*
+packages/shared-contracts — Zod schemas/types shared by API, web, MCP (incl. the firewall validator)
+optional Gateway (P9) — an enrolled server running Nginx with pPanel-rendered routes; keeps serving
+  without the Center, but is a single ingress for gateway-routed domains (no HA claimed)
 ```
 
 ## 3. Repository layout (as built)
 
-| Path                                                           | Owner      | Contents                                                         |
-| -------------------------------------------------------------- | ---------- | ---------------------------------------------------------------- |
-| `apps/api`                                                     | API team   | NestJS, Prisma schema/migrations, agent gateway                  |
-| `apps/web`                                                     | Web team   | Next.js dashboard (routes per design `/overview`, `/servers`, …) |
-| `apps/agent`                                                   | Agent team | Go module, `cmd/ppanel-agent`, packaging                         |
-| `packages/shared-contracts`                                    | Lead       | shared TS contracts                                              |
-| `infra/compose/dev.yml`                                        | Lead       | Postgres :55432, Redis :56379 (127.0.0.1)                        |
-| `infra/compose/lab.yml`, `infra/lab/`, `infra/nginx/fixtures/` | P0         | disposable lab nodes + nginx fixtures                            |
-| `scripts/lab/`                                                 | P0         | lab up/down/status/smoke/checksum                                |
-| `docs/`                                                        | all        | contracts, ADRs, runbooks, tracking                              |
-| `.github/workflows/ci.yml`                                     | P0         | CI skeleton                                                      |
-
-Planned (brief §2.2): `apps/worker` (if job processing is split out), `apps/mcp`, `packages/ui`,
-`infra/observability`, `infra/backup`, `templates/`, `scripts/{install,upgrade,backup,restore}`,
-`tests/{integration,e2e,security,disaster-recovery}`.
+| Path                                    | Contents                                                           |
+| --------------------------------------- | ------------------------------------------------------------------ |
+| `apps/api`                              | NestJS Center API, Prisma schema/migrations, agent gateways        |
+| `apps/web`                              | Next.js dashboard (EN default, TH)                                 |
+| `apps/mcp`                              | MCP server (official SDK), OAuth resource server                   |
+| `apps/agent`                            | Go agent, `cmd/ppanel-agent`, packaging (systemd unit + drop-ins)  |
+| `packages/shared-contracts`             | shared Zod contracts, permissions, validators, high-risk inventory |
+| `catalog/`, `scripts/catalog/`          | plugin manifests (data only) and the ed25519 signer                |
+| `infra/release/`                        | production compose, Caddy, install/upgrade/rollback/backup scripts |
+| `infra/compose/`, `infra/lab/`          | dev stack and disposable lab nodes (containers, not VMs)           |
+| `infra/backup/`, `infra/observability/` | backup helper image, Prometheus/Loki config                        |
+| `scripts/lab/`, `scripts/chaos/`        | phase lab E2Es, certification run, chaos scenarios                 |
+| `tests/security/`, `tests/load/`        | security suite (authz matrix, leakage, …), load ramp               |
+| `docs/`                                 | contracts per phase, runbooks, reports, ADRs                       |
 
 ## 4. Key flows
 

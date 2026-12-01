@@ -77,6 +77,43 @@ describe('ServerCard stale/offline rendering', () => {
   });
 });
 
+describe('P14 private-only nodes never get a Public badge', () => {
+  const privateOnly = (activePath: 'public' | 'private' | null) =>
+    makeServer({
+      connectionPolicy: 'private_only',
+      publicIpv4: '203.0.113.10',
+      connection: {
+        policy: 'private_only',
+        activePath,
+        endpoints: [
+          { path: 'private', ok: true, latencyMs: 2, checkedAt: ago(10) },
+          { path: 'public', ok: true, latencyMs: 20, checkedAt: ago(10) },
+        ],
+        reportedAt: ago(10),
+      },
+    });
+
+  it('a stale public session report on a private_only node is "not allowed", not "Public path"', () => {
+    renderWith(<ServerCard server={privateOnly('public')} now={Date.now()} />);
+    const card = screen.getByTestId('server-card');
+    expect(within(card).queryByText('Public path')).not.toBeInTheDocument();
+    expect(within(card).getByText('Private-only · public path not allowed')).toBeInTheDocument();
+    expect(within(card).getByTestId('active-path')).toHaveAttribute('data-path', 'none');
+  });
+
+  it('marks the public address as not allowed by policy', () => {
+    renderWith(<ServerCard server={privateOnly('private')} now={Date.now()} />);
+    expect(screen.getByTestId('public-not-allowed')).toHaveTextContent('not allowed by policy');
+    expect(screen.getByText('Private path')).toBeInTheDocument();
+  });
+
+  it('a public_preferred node has no "not allowed" marker', () => {
+    const s = makeServer({ connectionPolicy: 'public_preferred', publicIpv4: '203.0.113.10' });
+    renderWith(<ServerCard server={s} now={Date.now()} />);
+    expect(screen.queryByTestId('public-not-allowed')).not.toBeInTheDocument();
+  });
+});
+
 describe('connectionPath', () => {
   it('never reports a private path that is not verified', () => {
     const s = makeServer();

@@ -286,12 +286,49 @@ export interface DryListing {
   files: number | null;
   bytes: number | null;
   entries: Array<{ path: string; action: 'overwrite' | 'create' | 'skip' }>;
-  tables: Array<{ name: string; rows: number }>;
+  /** rows: null when the agent lists table names only (never a fake 0) */
+  tables: Array<{ name: string; rows: number | null }>;
   warnings: string[];
 }
-/** `plan.dryRun.listing` is agent-defined (`unknown` in the contract): accept an array of entries or an object. */
+/** restic `--dry-run` verbose actions (agent `DryRunItem.action`) → display action. */
+const RESTIC_DRY_ACTION: Record<string, DryListing['entries'][number]['action']> = {
+  restored: 'create',
+  updated: 'overwrite',
+  deleted: 'overwrite',
+  unchanged: 'skip',
+};
+
+/**
+ * Dry-run listing. The real agent stores its restore.run output (`{ dryRun, plan: { items:
+ * [{action, item, size}], itemCount, totalFiles, totalBytes, tables: string[] } }`, P14 parity fix);
+ * older/mock shapes (`entries` / `files` / plain string arrays) are still accepted.
+ */
 export function parseDryListing(listing: unknown, inPlace: boolean): DryListing {
-  const o = obj(listing);
+  // `plan.dryRun.listing` is agent-defined (`unknown` in the contract)
+  const top = obj(listing);
+  const plan = obj(top.plan);
+  if (Array.isArray(plan.items) || num(plan.itemCount) !== null) {
+    const entries = arr(plan.items)
+      .map((e) => {
+        const x = obj(e);
+        const path = String(x.item ?? x.path ?? '');
+        const action =
+          RESTIC_DRY_ACTION[String(x.action)] ?? (inPlace ? ('overwrite' as const) : 'create');
+        return path ? { path, action } : null;
+      })
+      .filter((x): x is DryListing['entries'][number] => !!x);
+    return {
+      files: num(plan.totalFiles) ?? num(plan.itemCount) ?? (entries.length || null),
+      bytes: num(plan.totalBytes) ?? num(plan.dumpBytes),
+      entries,
+      tables: arr(plan.tables)
+        .map((t) => (typeof t === 'string' ? { name: t } : obj(t)))
+        .filter((t) => typeof t.name === 'string')
+        .map((t) => ({ name: String(t.name), rows: num((t as { rows?: unknown }).rows) })),
+      warnings: arr(top.constraints ?? plan.warnings).map(String),
+    };
+  }
+  const o = top;
   const raw = Array.isArray(listing) ? listing : arr(o.entries ?? o.restored ?? o.files);
   const entries = raw
     .map((e) => {

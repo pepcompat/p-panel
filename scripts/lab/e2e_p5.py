@@ -24,6 +24,9 @@ import urllib.parse
 import urllib.request
 import uuid
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _labauth  # noqa: E402 - SEC-P14-01: lab owner login with TOTP + step-up for user creation
+
 ROOT = os.path.abspath(os.path.dirname(os.path.abspath(__file__)) + "/../..")
 API = "http://localhost:4000/api/v1"
 AGENT = "/opt/ppanel-agent/ppanel-agent-linux-arm64"
@@ -155,7 +158,7 @@ def logs(token, **params):
 def main():
     stop_api()
     start_api()
-    admin = login("superadmin@ppanel.local", "password")
+    admin = _labauth.owner_login()
     sa = enroll(admin, "ppanel-lab-node-a", f"p5-node-a-{TAG}")
     sb = enroll(admin, "ppanel-lab-node-b", f"p5-node-b-{TAG}")
     for sid in (sa, sb):
@@ -201,7 +204,7 @@ def main():
     vemail = f"p5-viewer-{TAG}@ppanel.local"
     call("POST", "/users", admin, {"email": vemail, "password": pw, "displayName": "P5 scoped viewer",
                                    "bindings": [{"roleKey": "viewer", "scopeType": "server", "scopeId": sb}]},
-         expect=201)
+         headers=_labauth.owner_step_up(admin), expect=201)
     viewer = login(vemail, pw)
     st_logs_a, _ = logs(viewer, serverId=sa, q=marker)
     st_met_a, _ = call("GET", f"/metrics/series?scope=server&id={sa}&metric=cpu&range=1h", viewer)
@@ -276,7 +279,7 @@ def main():
     buf = node("ppanel-lab-node-a", "du -sb /var/lib/ppanel-agent/logs/buffer | cut -f1")
     nginx_ok = node("ppanel-lab-node-a", "curl -s -o /dev/null -w '%{http_code}' -H 'Host: static.example.lab' http://127.0.0.1/")
     start_api()
-    admin = login("superadmin@ppanel.local", "password")
+    admin = _labauth.owner_login()
 
     def delivered():
         st, r = logs(admin, serverId=sa, source="nginx_access", q=outage_marker, limit=1000)

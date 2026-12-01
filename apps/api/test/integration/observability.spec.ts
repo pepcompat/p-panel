@@ -22,6 +22,7 @@ import {
   login,
   resetDb,
   type TestApp,
+  cachedStepUp,
 } from './helpers';
 import {
   createManagedApp,
@@ -123,6 +124,7 @@ async function scopedUser(role: string, serverId: string, name: string): Promise
   const r = await t.http
     .post('/api/v1/users')
     .set(bearer(owner))
+    .set('X-Step-Up', await cachedStepUp(t, owner))
     .send({
       email,
       password: 'scoped-password-123',

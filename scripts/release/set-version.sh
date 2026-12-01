@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Set the single product version (docs/RELEASE_CONTRACT.md §1).
-#   scripts/release/set-version.sh 0.8.0-rc.1
-# Updates: root VERSION (source of truth), every workspace package.json "version", apps/agent/VERSION.
+#   scripts/release/set-version.sh 0.9.0-rc.1
+# Updates: root VERSION (source of truth), every workspace package.json "version", apps/agent/VERSION,
+# the web CLIENT_VERSION (apps/web/src/lib/config.ts) and the MCP server version (apps/mcp/src/config.ts).
 # Image tags and the agent -ldflags read VERSION at build time (scripts/release/build.sh).
 set -euo pipefail
 
@@ -37,4 +38,13 @@ if [ -f "$cfg" ]; then
   rm -f "$tmp"
   echo "  apps/web/src/lib/config.ts -> $ver"
 fi
-echo "VERSION=$ver (VERSION, apps/agent/VERSION, web CLIENT_VERSION)"
+# MCP server version reported in initialize.serverInfo
+mcfg="$ROOT/apps/mcp/src/config.ts"
+if [ -f "$mcfg" ]; then
+  tmp="$(mktemp "${mcfg}.XXXXXX")"
+  sed -E "s/^export const MCP_VERSION = '[^']*';/export const MCP_VERSION = '${ver}';/" "$mcfg" >"$tmp"
+  cat "$tmp" >"$mcfg"
+  rm -f "$tmp"
+  echo "  apps/mcp/src/config.ts -> $ver"
+fi
+echo "VERSION=$ver (VERSION, apps/agent/VERSION, package.json files, web CLIENT_VERSION, MCP_VERSION)"

@@ -1,4 +1,4 @@
-# pPanel — Upgrade and rollback runbook (P8.04)
+# pPanel — Upgrade and rollback runbook (P8.04, updated for 0.9.0-rc.1 / P14-06)
 
 How to move an installed Center (`/opt/ppanel`, `docs/INSTALL.md`) and its agents to a new release, and
 how to go back. Policies: `docs/RELEASE_CONTRACT.md` §2 (mixed versions) and §4 (scripts). Version
@@ -11,6 +11,31 @@ support matrix: `docs/COMPATIBILITY.md`. How migrations are written and what to 
 > **BLOCKED** until a VM is provided. The `0.7.0` used there is commit `aa92403` plus a minimal packaging
 > patch (`docs/evidence/2026-11-24/p8-t02-v070-packaging.patch`), because no release before 0.8.0 had an
 > installer (§9).
+>
+> **0.8.0-rc.1 → 0.9.0-rc.1** (P9–P13 migrations, MCP server enabled during the upgrade) **→ rollback to
+> 0.8.0-rc.1** was tested the same way (`scripts/lab/e2e_p14_upgrade.py`, evidence
+> `docs/evidence/2026-12-01/certification/p8-upgrade.json`): **PASS (lab substitute)**; real VM **BLOCKED**.
+> Read §0 before upgrading a 0.8.0-rc.1 Center.
+
+## 0. Upgrading 0.8.0-rc.1 → 0.9.0-rc.1 (what is different)
+
+- **Five migrations** (P9 network, P10 SSH, P11 firewall, P12 plugins, P13 MCP), all expand-only —
+  `docs/MIGRATION_RUNBOOK.md` §8 lists each one with its rollback notes. Nothing else changes in the
+  procedure below; the pre-upgrade dump still covers every migration at once.
+- **New `.env` keys** are appended from `env.template` with safe defaults (`PPANEL_ENABLE_MCP=0`,
+  `PPANEL_MCP_*`, `PPANEL_PRIVATE_GATEWAY_URL`, `PPANEL_CENTER_SOURCE_CIDRS`/`_DEST_CIDRS`,
+  `PPANEL_CATALOG_DIR`/`_TRUSTED_KEYS`). Fill the P11 Center CIDRs before rolling out firewall policies
+  (lockout prevention, `docs/FIREWALL_POLICY.md`).
+- **MCP server (optional):** add `--with-mcp` to enable it with the upgrade — `upgrade.sh` then also needs the
+  `ppanel-mcp:<new>` image (checked before anything changes), generates `PPANEL_MCP_SERVICE_SECRET` after the
+  dump (never printed — **escrow it with the master key**, `RECOVERY_RUNBOOK.md` §2), adds `mcp` to
+  `COMPOSE_PROFILES` and pins `PPANEL_MCP_IMAGE`. It can also be enabled later with `sudo ./install.sh
+--with-mcp` from the same bundle. MCP URL: `https://<domain>/mcp` (`docs/MCP_CLIENT_SETUP.md`).
+- **Agents:** 0.8.0-rc.1 agents keep working with a 0.9.0-rc.1 Center (N-1; `minAgentVersion` = `0.8.0-0`).
+  Upgrade them afterwards; no re-enrollment. (An earlier 0.9.0-rc.1 build flagged them outdated — P14-B-01,
+  fixed; `docs/COMPATIBILITY.md` §2.)
+- **Lab timings** (small database, Ubuntu systemd containers): `upgrade.sh 0.9.0-rc.1 --with-mcp` 53 s,
+  `rollback.sh` 19 s (P8-T02 for 0.8.0-rc.1: 13 s / 8 s); plan for minutes on a real database.
 
 ## 1. Rules
 
@@ -25,7 +50,8 @@ support matrix: `docs/COMPATIBILITY.md`. How migrations are written and what to 
   pre-upgrade dump, which restores the database **exactly** as it was at that moment.
 - The master key (`PPANEL_MASTER_KEY`) **never changes** in an upgrade or a rollback. A dump restored
   with a different key leaves every encrypted value (TOTP secrets, CA key, app secrets, backup repo
-  passwords) unreadable; `rollback.sh` refuses when the key differs from the one in the dump's snapshot.
+  passwords, SSH credentials, cloud provider tokens, managed-DB credential refs, MCP/OAuth signing keys)
+  unreadable; `rollback.sh` refuses when the key differs from the one in the dump's snapshot.
 
 ## 2. Before the maintenance window
 
@@ -55,6 +81,7 @@ lab); heartbeats during the window are simply missing.
 tar xzf ppanel-center-<new>.tar.gz && cd ppanel-center-<new>
 sudo ./upgrade.sh <new>                               # images from the registry (PPANEL_IMAGE_PREFIX)
 sudo ./upgrade.sh <new> --images-dir /path/to/images  # offline: docker load the *.tar first
+sudo ./upgrade.sh <new> --with-mcp                    # also enable the MCP server (0.9.0+), see §0
 ```
 
 Run it **from the unpacked bundle of the target version** (its `VERSION` must equal `<new>`): that is
@@ -67,21 +94,24 @@ where the new `compose.yml`, `Caddyfile`, `env.template` and scripts come from. 
    migration), master key present (fingerprint printed), disk space for the dump.
 2. **New images:** `docker load` from `--images-dir`, else `docker pull`; each image's
    `org.opencontainers.image.version` label must equal the target. A missing tag or an image of another
-   release stops here — **nothing has changed, the old version is still serving**.
-3. **Maintenance:** `docker compose stop api web` (the proxy keeps answering 502), then the pre-upgrade
+   release stops here — **nothing has changed, the old version is still serving**. With MCP enabled (in
+   `.env` or by `--with-mcp`) the same applies to `ppanel-mcp:<new>`.
+3. **Maintenance:** `docker compose stop api web` (and `mcp` when it runs; the proxy keeps answering 502),
+   then the pre-upgrade
    dump `backups/pre-upgrade-<from>-<to>-<ts>.sql.gz` (`backup-center.sh dump`, plain SQL, gzip, 0600) and
    `…-<ts>.release.tar.gz` (0600: previous `compose.yml`, `Caddyfile`, `env.template`, `observability/`,
    `VERSION` and `.env` with the previous image pins). If the dump fails the old stack is restarted.
 4. **New bundle files** are installed into `/opt/ppanel`; keys new in `env.template` are appended with
    their defaults (existing values are never changed).
 5. **Pins:** `PPANEL_VERSION`, `PPANEL_API_IMAGE` / `PPANEL_WEB_IMAGE` (tag **and** digest) and the
-   `*_IMAGE_ID`s in `.env`.
+   `*_IMAGE_ID`s in `.env`; with MCP also `PPANEL_ENABLE_MCP=1`, `PPANEL_MCP_IMAGE`/`_ID`, `mcp` in
+   `COMPOSE_PROFILES` and (once) `PPANEL_MCP_SERVICE_SECRET`.
 6. **Migrate:** `docker compose run --rm --no-deps api migrate` (= `prisma migrate deploy` with the new
    image).
 7. **Start + verify:** `docker compose up -d --wait`; running image IDs = pins; `GET /api/v1/version`
    reports the target; `GET /api/v1/health` = 200.
 
-Output on success: one JSON line (`{"upgraded":true,"from":…,"to":…,"schemaVersion":…,"dump":…}`) and the
+Output on success: one JSON line (`{"upgraded":true,"from":…,"to":…,"schemaVersion":…,"dump":…,"mcp":…}`) and the
 exact rollback command for this upgrade. **Copy that command into the change ticket.**
 
 On failure after step 3 the script prints, for example:
@@ -99,7 +129,8 @@ images; when it is not (an interrupted upgrade), it resumes at migrate + start w
 
 ```bash
 curl -fsS https://<domain>/api/v1/version   # version, commit, agentProtocol "1", minAgentVersion, schemaVersion
-cd /opt/ppanel && docker compose ps         # all healthy
+cd /opt/ppanel && docker compose ps         # all healthy (mcp too when enabled)
+curl -fsS https://<domain>/.well-known/oauth-protected-resource/mcp   # MCP enabled: resource = https://<domain>/mcp
 docker compose logs --since 10m api | grep -E '"level":"(error|fatal)"' || echo "no errors"
 ```
 
@@ -122,7 +153,9 @@ The script verifies the checksum (always) and the signature (when a key is given
 the binary and restarts `ppanel-agent.service`; it prints `already enrolled …; not re-enrolling`. Do a
 canary host first (one `uat` server), check it is `online` with the new `agentVersion`, then the rest in
 batches. Agents still on N-1 keep working, including mutating jobs (`docs/COMPATIBILITY.md` §2); finish
-the fleet before the **next** Center upgrade, which will mark them `outdated`.
+the fleet before the **next** Center upgrade, which will mark them `outdated`. For a 0.8.0-rc.1 fleet under
+a 0.9.0-rc.1 Center this needs the `PPANEL_MIN_AGENT_VERSION=0.8.0-rc.1` override of §0 (P14-B-01); clear it
+when the last agent is upgraded.
 
 ## 6. Rollback window
 
@@ -135,6 +168,7 @@ The rollback restores the pre-upgrade dump, so its cost grows with time:
 | jobs, deployments, builds, nginx revisions and approvals, audit events after the dump | workloads on the hosts (containers, nginx config) — not touched |
 | backup runs / restores recorded after the dump (snapshots stay in restic, unindexed)  | restic repositories and their snapshots                         |
 | alert rules, channels, incidents, settings changed after the dump                     | metrics/logs in Prometheus/Loki (outside the DB)                |
+| 0.9: SSH credentials/grants, firewall policies, plugin and DB records, MCP clients    | rules/packages already applied on hosts (not touched)           |
 
 Recommended window: **until the end of the maintenance window**, before users resume normal work. After
 that, prefer a forward fix (patch release) over a rollback. `rollback.sh` always takes a safety dump of
@@ -159,7 +193,10 @@ sudo /opt/ppanel/rollback.sh /opt/ppanel/backups/pre-upgrade-<from>-<to>-<ts>.sq
    drops objects that exist in the dump, so tables added by the newer release's migrations would survive
    and break the next upgrade. A failing restore rolls back completely (database unchanged).
 5. **Previous release files and pins:** `compose.yml`, `Caddyfile`, `env.template`, `observability/` from
-   the snapshot; `PPANEL_VERSION`, image pins and IDs in `.env`. Other `.env` values are kept.
+   the snapshot; `PPANEL_VERSION`, image pins and IDs in `.env`; the MCP state (`PPANEL_ENABLE_MCP`,
+   `COMPOSE_PROFILES`, `PPANEL_MCP_IMAGE`/`_ID`) of the snapshot. Rolling back to a release that did not run
+   the MCP server (e.g. 0.8.0-rc.1) stops and removes the `mcp` container first; the start uses
+   `--remove-orphans`. Other `.env` values (including `PPANEL_MCP_SERVICE_SECRET`) are kept.
 6. **Start + verify:** `docker compose up -d --wait`; running image IDs = pins; the Center reports
    `<from>` (`/version`, or `/health` for pre-0.8 Centers, or the image label); schema = the dump's.
 
@@ -180,6 +217,9 @@ enrolled after the dump must be re-enrolled (their server rows are gone).
 | `stack did not become healthy`                                  | `docker compose logs api` (config error? new required env key?) — fix and re-run `upgrade.sh <new>` (resumes), or roll back        |
 | agents `outdated` after the upgrade                             | they are older than N-1 (`docs/COMPATIBILITY.md`); upgrade them (§5). Workloads keep running; only mutating jobs are refused (409) |
 | `PPANEL_MASTER_KEY differs …` in rollback                       | `.env` was edited or replaced; put back the escrowed key used when the dump was taken                                              |
+| 0.8.0-rc.1 agents `outdated` on 0.9.0-rc.1                      | known issue P14-B-01: set `PPANEL_MIN_AGENT_VERSION=0.8.0-rc.1` (§0), then upgrade the agents                                      |
+| `cannot get image …ppanel-mcp…` with `--with-mcp`               | the MCP image was not loaded/pushed; copy `images/ppanel-mcp-<v>.tar` to `--images-dir`. Nothing changed                           |
+| `mcp` unhealthy / `/mcp` answers 502                            | `docker compose logs mcp`: missing `PPANEL_MCP_SERVICE_SECRET` (re-run `install.sh --with-mcp`) or the API is not healthy          |
 
 ## 9. Lab substitute (P8-T02)
 
@@ -196,3 +236,18 @@ API listings unchanged; 2FA login; 0.7.0 agents reconnecting and not outdated; a
 agent; re-run no-op; downgrade refusal; an agent upgrade without re-enrollment; the mixed fleet (and
 `PPANEL_MIN_AGENT_VERSION` forcing `AGENT_OUTDATED`); and the rollback restoring the pre-upgrade snapshot
 exactly while discarding post-upgrade writes. Differences from a real host: `docs/INSTALL.md` §11.
+
+## 10. Lab substitute (P14-06, 0.8.0-rc.1 → 0.9.0-rc.1)
+
+`python3 -I scripts/lab/e2e_p14_upgrade.py --worktree <dir outside the repo> --out docs/evidence/<date>/certification/p8-upgrade.json`
+(or `--old-dist <dir>` with an existing 0.8.0-rc.1 build). It builds `v0.8.0-rc.1` with **that tag's own**
+`scripts/release/build.sh` in a temporary git worktree (removed afterwards), installs it with its own bundle,
+seeds the same data as P8-T02 (2FA users, imported nginx application, alert rule + channel, backup repository +
+policies + run), forces two failures that must change nothing (missing api/web tag; `--with-mcp` without the
+MCP image), upgrades with `upgrade.sh 0.9.0-rc.1 --with-mcp`, checks the five P9–P13 migrations and their
+tables, the 16 key-table checksums and 8 API listings, 2FA login, agent reconnection, the agent-version policy
+(records P14-B-01 and applies the §0 override), a mutating job on a 0.8.0-rc.1 agent, the MCP smoke on the
+upgraded Center (metadata, client_credentials, initialize, tools/list, tools/call), re-run no-op, downgrade
+refusal, an agent upgrade without re-enrollment, and finally `rollback.sh` back to 0.8.0-rc.1: database equal to
+the pre-upgrade snapshot (P9–P13 tables gone), MCP container removed and route gone, 2FA login, both agents
+online.

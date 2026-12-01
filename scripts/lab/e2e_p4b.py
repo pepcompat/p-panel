@@ -24,6 +24,9 @@ import urllib.error
 import urllib.request
 import uuid
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _labauth  # noqa: E402 - SEC-P14-01: lab owner login with TOTP
+
 API = "http://localhost:4000/api/v1"
 NODE = "ppanel-lab-node-b"
 AGENT = "/opt/ppanel-agent/ppanel-agent-linux-arm64"
@@ -140,8 +143,7 @@ def build(token, app_id, sha, **extra):
 def main():
     git = env_file(".lab/git.env")
     lab_reset()
-    creator = call("POST", "/auth/login", body={"email": "superadmin@ppanel.local", "password": "password"},
-                   expect=200)[1]["data"]["accessToken"]
+    creator = _labauth.owner_login()
 
     # --- enroll node-b, designate as build node
     _, e = call("POST", "/enrollments", creator, {"name": f"p4b-node-b-{TAG}", "environment": "uat", "ttlMinutes": 10},

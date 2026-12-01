@@ -1,4 +1,4 @@
-# pPanel — Production install (P8.01 / P8.02)
+# pPanel — Production install (P8.01 / P8.02, updated for 0.9.0-rc.1 / P14-06)
 
 This guide installs one pPanel **Center** (web UI, API, agent gateway, PostgreSQL) with Docker Compose and
 the **agent** on each managed Linux host with systemd. Release layout and policies: `docs/RELEASE_CONTRACT.md`.
@@ -6,19 +6,21 @@ Upgrades and rollbacks: `docs/UPGRADE_RUNBOOK.md`. Center disaster recovery: `do
 
 > **Validation status.** The installer was tested end to end on Ubuntu 24.04 **systemd containers**
 > (`infra/lab/ubuntu`, evidence `docs/evidence/2026-11-24/p8-t01-install.json`): **PASS (lab substitute)**.
-> P8-T01 on a real VM is **BLOCKED** until one is available. See §11.
+> P8-T01 on a real VM is **BLOCKED** until one is available. See §11. The **0.9.0-rc.1** install with the MCP
+> server (`--with-mcp`) passed the same way on 2026-12-01 (`docs/evidence/2026-12-01/certification/p8-install.json`).
 
 ## 1. What gets installed
 
-| Where             | What                                                                                                                                                                                         |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Center host       | `/opt/ppanel/` (compose.yml, Caddyfile, `.env`, scripts, `secrets/`, `backups/`), Docker volumes `ppanel_pgdata`, `ppanel_caddy_data`, `ppanel_caddy_config` (+ `promdata`, `lokidata`)      |
-| Center containers | `postgres` (16), `api` (`ppanel-api:<v>`, runs `prisma migrate deploy` then the API, mTLS gateway :4443), `web` (`ppanel-web:<v>`), `proxy` (Caddy, TLS :443); optional `prometheus`, `loki` |
-| Each managed host | `/usr/local/bin/ppanel-agent`, `/etc/ppanel-agent/` (config, Center CA), `/var/lib/ppanel-agent/` (0700: key, certificate, job cache, log buffer), `ppanel-agent.service`                    |
+| Where             | What                                                                                                                                                                                                                                        |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Center host       | `/opt/ppanel/` (compose.yml, Caddyfile, `.env`, scripts, `secrets/`, `backups/`), Docker volumes `ppanel_pgdata`, `ppanel_caddy_data`, `ppanel_caddy_config` (+ `promdata`, `lokidata`)                                                     |
+| Center containers | `postgres` (16), `api` (`ppanel-api:<v>`, runs `prisma migrate deploy` then the API, mTLS gateway :4443), `web` (`ppanel-web:<v>`), `proxy` (Caddy, TLS :443); optional `mcp` (`ppanel-mcp:<v>`, profile `mcp`, 0.9+), `prometheus`, `loki` |
+| Each managed host | `/usr/local/bin/ppanel-agent`, `/etc/ppanel-agent/` (config, Center CA), `/var/lib/ppanel-agent/` (0700: key, certificate, job cache, log buffer), `ppanel-agent.service`                                                                   |
 
 Release artifacts (GitHub release `v<version>`): `ppanel-center-<version>.tar.gz`, `install-agent.sh`,
 `ppanel-agent-linux-{amd64,arm64}`, `SHA256SUMS`, and when signed `SHA256SUMS.sig` + `ppanel-release.pub`.
-Images: `ghcr.io/pepcompat/ppanel-api:<version>`, `ghcr.io/pepcompat/ppanel-web:<version>` (amd64 + arm64).
+Images: `ghcr.io/pepcompat/ppanel-api:<version>`, `ghcr.io/pepcompat/ppanel-web:<version>` and (0.9+, optional)
+`ghcr.io/pepcompat/ppanel-mcp:<version>` (amd64 + arm64).
 
 ## 2. Prerequisites
 
@@ -41,13 +43,13 @@ Images: `ghcr.io/pepcompat/ppanel-api:<version>`, `ghcr.io/pepcompat/ppanel-web:
 
 ## 3. Network and firewall
 
-| Port         | Direction                  | Who                                                        | Notes                                                                                                                       |
-| ------------ | -------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| 443/tcp+udp  | inbound to Center          | operators' browsers, API clients, agents (enrollment only) | Caddy terminates TLS; `/api/*` → API, everything else → web. `/internal/*` is never proxied.                                |
-| 80/tcp       | inbound to Center          | ACME HTTP-01, redirect to 443                              | close it with `--tls internal` if not needed                                                                                |
-| **4443/tcp** | inbound to Center          | **managed hosts only**                                     | agent gateway, **mutual TLS end to end** (never through a proxy or load balancer that terminates TLS; TCP passthrough only) |
-| 55432/tcp    | Center loopback only       | `backup-center.sh`, `upgrade.sh`                           | PostgreSQL is published on `127.0.0.1` only                                                                                 |
-| outbound     | agents → Center 443 + 4443 | —                                                          | agents open **no** listening port                                                                                           |
+| Port         | Direction                  | Who                                                                          | Notes                                                                                                                                                                                                                         |
+| ------------ | -------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 443/tcp+udp  | inbound to Center          | operators' browsers, API clients, agents (enrollment only), AI clients (MCP) | Caddy terminates TLS; `/api/*` and `/.well-known/oauth-authorization-server*` → API; `/mcp*` and `/.well-known/oauth-protected-resource*` → MCP server (when enabled); everything else → web. `/internal/*` is never proxied. |
+| 80/tcp       | inbound to Center          | ACME HTTP-01, redirect to 443                                                | close it with `--tls internal` if not needed                                                                                                                                                                                  |
+| **4443/tcp** | inbound to Center          | **managed hosts only**                                                       | agent gateway, **mutual TLS end to end** (never through a proxy or load balancer that terminates TLS; TCP passthrough only)                                                                                                   |
+| 55432/tcp    | Center loopback only       | `backup-center.sh`, `upgrade.sh`                                             | PostgreSQL is published on `127.0.0.1` only                                                                                                                                                                                   |
+| outbound     | agents → Center 443 + 4443 | —                                                                            | agents open **no** listening port                                                                                                                                                                                             |
 
 - Prefer a **private network** for 4443 (VPC / WireGuard): install with `--gateway-host <private name>` and
   `--gateway-bind <private IP>` so the gateway is not published on the public interface at all.
@@ -62,19 +64,22 @@ iptables -I DOCKER-USER -p tcp --dport 4443 ! -s 10.20.0.0/16 -j DROP
 
 - The API trusts `X-Forwarded-For` from the bundled proxy only (`TRUST_PROXY=1`; the API port 4000 is not
   published). Do not publish 4000 or put another proxy in front without adjusting this.
+- The MCP server (port 4200 inside Docker) is **never published**: it sits on the internal `mcp` network with
+  the proxy and the API only, and has no egress. AI clients reach it as `https://<domain>/mcp`.
 
 ## 4. Secrets bootstrap and master-key escrow
 
 `install.sh` generates every secret with `openssl rand` on first install and writes them to
 `/opt/ppanel/.env` (mode **0600**, root). They are never printed, except the one-time setup token.
 
-| Secret                        | Purpose                                                                                                         | If lost                                                                            |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `PPANEL_MASTER_KEY`           | AES-256-GCM key for the agent CA private key, TOTP secrets, app secrets, backup repo passwords, channel secrets | **every encrypted value in the DB and in DB backups is unrecoverable** — escrow it |
-| `JWT_ACCESS_SECRET`           | signs access tokens                                                                                             | regenerate; everyone is logged out                                                 |
-| `POSTGRES_PASSWORD`           | DB password (URL-safe hex)                                                                                      | reset in PostgreSQL + `.env`                                                       |
-| `PPANEL_SETUP_TOKEN`          | first-boot owner creation (ignored once an owner exists)                                                        | irrelevant after first boot                                                        |
-| `PPANEL_METRICS_SCRAPE_TOKEN` | Prometheus → `/internal/metrics` (also `secrets/scrape-token`, uid 65534, 0400)                                 | regenerate both                                                                    |
+| Secret                        | Purpose                                                                                                                                                                                                             | If lost                                                                            |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `PPANEL_MASTER_KEY`           | AES-256-GCM key for the agent CA private key, TOTP secrets, app/channel secrets, backup repo passwords, SSH credentials, provider tokens, managed-DB credentials, MCP/OAuth signing keys (`RECOVERY_RUNBOOK.md` §1) | **every encrypted value in the DB and in DB backups is unrecoverable** — escrow it |
+| `JWT_ACCESS_SECRET`           | signs access tokens                                                                                                                                                                                                 | regenerate; everyone is logged out                                                 |
+| `POSTGRES_PASSWORD`           | DB password (URL-safe hex)                                                                                                                                                                                          | reset in PostgreSQL + `.env`                                                       |
+| `PPANEL_SETUP_TOKEN`          | first-boot owner creation (ignored once an owner exists)                                                                                                                                                            | irrelevant after first boot                                                        |
+| `PPANEL_METRICS_SCRAPE_TOKEN` | Prometheus → `/internal/metrics` (also `secrets/scrape-token`, uid 65534, 0400)                                                                                                                                     | regenerate both                                                                    |
+| `PPANEL_MCP_SERVICE_SECRET`   | only with `--with-mcp`: the MCP server's own credential for the token exchange (the API stores an argon2 hash)                                                                                                      | regenerate in `.env`, `docker compose up -d --wait api mcp`; escrow with the key   |
 
 **Escrow the master key right after installing** (and `PPANEL_CENTER_BACKUP_PASSWORD` once you configure
 Center backups), **separately from database backups** — a DB dump plus the key is a full compromise, a DB dump
@@ -92,7 +97,7 @@ secret; changing the master key is a manual re-encryption task (out of scope for
 ## 5. Install the Center
 
 ```bash
-VERSION=0.8.0-rc.1
+VERSION=0.9.0-rc.1
 BASE=https://github.com/pepcompat/ppanel/releases/download/v$VERSION
 curl -fsSLO $BASE/ppanel-center-$VERSION.tar.gz -O $BASE/SHA256SUMS -O $BASE/SHA256SUMS.sig -O $BASE/ppanel-release.pub
 sha256sum -c --ignore-missing SHA256SUMS                       # mandatory
@@ -101,7 +106,7 @@ openssl pkeyutl -verify -pubin -inkey ppanel-release.pub -rawin -in SHA256SUMS -
 tar xzf ppanel-center-$VERSION.tar.gz && cd ppanel-center-$VERSION
 
 sudo ./install.sh --domain panel.example.com --tls ops@example.com \
-     --gateway-host panel-gw.internal.example.com --gateway-bind 10.20.0.5
+     --gateway-host panel-gw.internal.example.com --gateway-bind 10.20.0.5 [--with-mcp]
 ```
 
 What it does (idempotent, `set -euo pipefail`, no `curl | bash`):
@@ -109,14 +114,17 @@ What it does (idempotent, `set -euo pipefail`, no `curl | bash`):
 1. checks root, Docker ≥ 24, Compose ≥ 2.20, RAM ≥ 2 GB, ports 443/4443 free (ignores ports held by an
    already running pPanel stack);
 2. copies the bundle to `/opt/ppanel`, writes `.env` from `env.template`, generates missing secrets;
-3. pulls `ghcr.io/pepcompat/ppanel-{api,web}:<version>` and **pins them by tag and digest** in `.env`
-   (`PPANEL_API_IMAGE=…:<v>@sha256:…`), records the image IDs and verifies the running containers use them;
+3. pulls `ghcr.io/pepcompat/ppanel-{api,web}:<version>` (and `ppanel-mcp` with `--with-mcp`) and **pins them
+   by tag and digest** in `.env` (`PPANEL_API_IMAGE=…:<v>@sha256:…`), records the image IDs and verifies the
+   running containers use them;
 4. `docker compose up -d --wait` (the API runs `prisma migrate deploy` first), then checks
    `https://<domain>/api/v1/health` and `/api/v1/version` through the proxy;
-5. prints the escrow reminder, the first-boot URL and the **one-time setup token** (first install only;
+5. with `--with-mcp`: checks `https://<domain>/.well-known/oauth-protected-resource/mcp` through the proxy
+   (resource = `https://<domain>/mcp`);
+6. prints the escrow reminder, the first-boot URL and the **one-time setup token** (first install only;
    afterwards it stays in `.env` as `PPANEL_SETUP_TOKEN` until the owner exists).
 
-Options: `--tls internal` (Caddy's own CA, for private networks/labs; the root CA is exported to
+Options: `--with-mcp` (or `PPANEL_ENABLE_MCP=1`; see below), `--tls internal` (Caddy's own CA, for private networks/labs; the root CA is exported to
 `/opt/ppanel/secrets/caddy-root.crt`), `--images-dir DIR` (offline: `docker load` image tarballs first),
 `--image-prefix ''` (locally built images `ppanel-api:<v>`), `--no-start`, `--dir`. Re-running `install.sh`
 converges the stack and never changes the installed version (`upgrade.sh <version>` does that).
@@ -129,6 +137,23 @@ Day-2: `cd /opt/ppanel && sudo docker compose ps | logs -f api`. Observability (
 set `COMPOSE_PROFILES=observability` in `.env` and `sudo docker compose up -d`. Without it, metric series and
 log search answer 503 `METRICS_BACKEND_UNAVAILABLE` / `LOGS_BACKEND_UNAVAILABLE`; fleet metrics from
 heartbeats still work.
+
+**MCP server for AI clients (optional, 0.9+).** `--with-mcp` (first install, or a later re-run of `install.sh`
+from the same bundle) sets `PPANEL_ENABLE_MCP=1`, adds `mcp` to `COMPOSE_PROFILES`, generates
+`PPANEL_MCP_SERVICE_SECRET` (never printed — escrow it with the master key) and starts the `mcp` container:
+non-root, read-only, `cap_drop: ALL`, healthcheck `/healthz`, no published port, internal network only. The
+API's OAuth authorization server accepts exactly one resource, `PPANEL_MCP_RESOURCE_URL=https://<domain>/mcp`.
+MCP is an adapter over the same API, permissions, approvals and audit as the UI (no shell, no root). Register AI
+clients in the UI (owner with step-up) and connect them as described in `docs/MCP_CLIENT_SETUP.md`. Turning it
+off: `PPANEL_ENABLE_MCP=0`, remove `mcp` from `COMPOSE_PROFILES`, `docker compose up -d --remove-orphans`
+(existing clients stay in the database, unusable until it is back).
+
+**Other 0.9 settings** (all optional, in `.env`): `PPANEL_PRIVATE_GATEWAY_URL` (P9 private management path),
+`PPANEL_CENTER_SOURCE_CIDRS` / `PPANEL_CENTER_DEST_CIDRS` (P11: the Center's addresses as servers see them —
+fill them before rolling out firewall policies), `PPANEL_CATALOG_DIR=/catalog` + `PPANEL_CATALOG_TRUSTED_KEYS`
+(P12 signed plugin catalog: copy the signed `<id>.json` + `<id>.json.sig` into `/opt/ppanel/catalog`, mounted
+read-only into the API; empty = no catalog; the signing private key never goes on the Center). Then
+`docker compose up -d --wait`.
 
 ## 6. Certificates and the enrollment flow
 
@@ -182,6 +207,8 @@ Optional features are operator decisions in `/etc/ppanel-agent/config.yaml` (see
 | Config + secrets                 | `/opt/ppanel/.env`                                 | secrets → offline escrow (§4); non-secret config is copied sanitized by the restic backup                          |
 | Caddy certificates / internal CA | volumes `ppanel_caddy_data`, `ppanel_caddy_config` | re-issued automatically; back up `caddy_data` if you use `--tls internal` and agents pin its CA                    |
 | Metrics / logs (optional)        | volumes `ppanel_promdata`, `ppanel_lokidata`       | not backed up (retention-bounded telemetry)                                                                        |
+| MCP server (optional, 0.9+)      | none (stateless; sessions in memory)               | nothing to back up; its credential `PPANEL_MCP_SERVICE_SECRET` → escrow (§4)                                       |
+| Plugin catalog (optional, 0.9+)  | `/opt/ppanel/catalog` (signed manifests)           | re-sign from the source catalog; trusted public keys are in `.env`                                                 |
 | Agent identity                   | `/var/lib/ppanel-agent` on each host               | not needed: re-enroll a lost host with a new token                                                                 |
 
 Schedule `backup-center.sh` (systemd timer or cron, hourly). Never run `docker compose down -v` in
@@ -234,5 +261,9 @@ locally (`scripts/release/build.sh --save-images --sign-key <throw-away key>`), 
 signature, copies the bundle and `docker save` images into the center, runs `install.sh --tls internal`,
 completes first boot with 2FA, installs both agents with `install-agent.sh --from-dir --pubkey --ca-file`,
 runs a smoke suite, checks the systemd hardening and a `systemctl restart`, re-runs both installers
-(idempotency) and uninstalls one agent. Differences from a VM: shared kernel, no public DNS/ACME, no real
+(idempotency) and uninstalls one agent. For 0.9.0-rc.1 (P14-06) it installs with `--with-mcp` and adds an MCP
+smoke through the proxy (protected-resource + authorization-server metadata, 401 without a token, a client
+registered with step-up, a client_credentials token for `https://<domain>/mcp`, `initialize`, `tools/list`,
+`tools/call`, foreign Origin refused, container hardening) and re-installs the uninstalled agent from its kept
+identity; `scripts/perf/slo.py` then measures `docs/SLO.md` on that Center. Differences from a VM: shared kernel, no public DNS/ACME, no real
 firewall (see `infra/lab/ubuntu/README.md`). **Run P8-T01 again on a real VM before any production use.**

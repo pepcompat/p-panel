@@ -31,6 +31,9 @@ import urllib.parse
 import urllib.request
 import uuid
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _labauth  # noqa: E402 - SEC-P14-01: lab owner login with TOTP + step-up for user creation
+
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 CENTER = "http://localhost:4000"
 API = CENTER + "/api/v1"
@@ -200,7 +203,8 @@ class Human:
         SENSITIVE.append(self.pw)
         self.email = f"e2e-p13-{label}-{TAG}@ppanel.local"
         _, u = call("POST", "/users", admin, {"email": self.email, "password": self.pw, "displayName": f"P13 {label}",
-                                               "bindings": [{"roleKey": role, "scopeType": "global"}]}, expect=201)
+                                               "bindings": [{"roleKey": role, "scopeType": "global"}]},
+                    _labauth.owner_step_up(admin), expect=201)
         self.id = u["data"].get("id") or u["data"].get("user", {}).get("id")
         self.token = login(self.email, self.pw)
         _, s = call("POST", "/auth/mfa/totp/setup", self.token, expect=200)
@@ -420,7 +424,7 @@ def main():
     start_center()
     start_mcp()
 
-    root = login("superadmin@ppanel.local", "password")
+    root = _labauth.owner_login()
     admin = Human(root, "owner", "platform_owner")       # owns every AI client (ai.admin)
     approver = Human(root, "approver", "ops_admin")      # the second human
     adm = admin.token

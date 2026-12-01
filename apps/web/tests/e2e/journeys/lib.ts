@@ -1,6 +1,7 @@
-import { createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { expect, type APIRequestContext, type Page, type TestInfo } from '@playwright/test';
 
@@ -118,8 +119,67 @@ export async function expectCall<T = Record<string, unknown>>(
   return r.body.data as T;
 }
 
+// ------------------------------------------------------------------ owner second factor
+// P14 (SEC-P14-01): creating users / role bindings needs step-up, so the seeded owner gets a TOTP
+// factor the first time a journey creates a user. Its secret is kept outside the artifacts (tmpdir,
+// 0600, keyed by the API base) so later journeys can still sign the owner in.
+export const OWNER_EMAIL = 'superadmin@ppanel.local';
+const ownerTotpFile = path.join(
+  os.tmpdir(),
+  `ppanel-journeys-owner-${createHash('sha256').update(API).digest('hex').slice(0, 12)}.totp`,
+);
+let ownerTotp: Totp | undefined;
+/** the owner's TOTP once a journey enrolled it (undefined for every other user / before) */
+export function knownTotp(email: string): Totp | undefined {
+  if (email !== OWNER_EMAIL) return undefined;
+  if (ownerTotp) return ownerTotp;
+  try {
+    ownerTotp = new Totp(readFileSync(ownerTotpFile, 'utf8').trim());
+  } catch {
+    return undefined;
+  }
+  return ownerTotp;
+}
+
+/** fresh journeys DB: the owner has no factor yet (called by the seed step) */
+export function resetOwnerTotp(): void {
+  ownerTotp = undefined;
+  rmSync(ownerTotpFile, { force: true });
+}
+
+const stepUpCache = new Map<string, { token: string; at: number }>();
+/** X-Step-Up for the owner session `token` (enrolls the owner's TOTP on first use). */
+export async function ownerStepUp(request: APIRequestContext, token: string): Promise<string> {
+  const hit = stepUpCache.get(token);
+  if (hit && Date.now() - hit.at < 240_000) return hit.token;
+  const setup = await call<{ otpauthUrl: string }>(request, 'POST', '/auth/mfa/totp/setup', {
+    token,
+  });
+  let totp = knownTotp(OWNER_EMAIL);
+  if (setup.status === 200) {
+    totp = Totp.fromOtpauth(setup.body.data!.otpauthUrl);
+    await expectCall(request, 'POST', '/auth/mfa/totp/confirm', 200, {
+      token,
+      body: { code: await totp.next() },
+    });
+    writeFileSync(ownerTotpFile, totp.secret, { mode: 0o600 });
+    ownerTotp = totp;
+  } else if (!totp) {
+    throw new Error(`owner TOTP setup -> ${setup.status}: ${JSON.stringify(setup.body)}`);
+  }
+  const su = await expectCall<{ stepUpToken: string }>(request, 'POST', '/auth/step-up', 200, {
+    token,
+    body: { code: await totp.next() },
+  });
+  stepUpCache.set(token, { token: su.stepUpToken, at: Date.now() });
+  return su.stepUpToken;
+}
+
 const tokenCache = new Map<string, string>();
-/** Password-only API login (seeded users have no MFA). Cached: the Center allows 5 logins/min/user. */
+/**
+ * API login (seeded users have no MFA; the owner may have one after a journey created users).
+ * Cached: the Center allows 5 logins/min/user.
+ */
 export async function apiLogin(
   request: APIRequestContext,
   email: string,
@@ -127,9 +187,19 @@ export async function apiLogin(
 ) {
   const hit = tokenCache.get(email);
   if (hit) return hit;
-  const d = await expectCall<{ accessToken: string }>(request, 'POST', '/auth/login', 200, {
-    body: { email, password },
-  });
+  let d = await expectCall<{ accessToken?: string; mfaToken?: string }>(
+    request,
+    'POST',
+    '/auth/login',
+    200,
+    { body: { email, password } },
+  );
+  const totp = knownTotp(email);
+  if (!d.accessToken && d.mfaToken && totp)
+    d = await expectCall<{ accessToken: string }>(request, 'POST', '/auth/mfa/verify', 200, {
+      body: { mfaToken: d.mfaToken, code: await totp.next() },
+    });
+  if (!d.accessToken) throw new Error(`login ${email}: no access token`);
   tokenCache.set(email, d.accessToken);
   return d.accessToken;
 }
@@ -160,6 +230,7 @@ export async function createMfaUser(
   const password = randomPassword();
   await expectCall(request, 'POST', '/users', 201, {
     token: adminToken,
+    headers: { 'X-Step-Up': await ownerStepUp(request, adminToken) },
     body: { email, password, displayName: name, bindings: [{ roleKey, scopeType: 'global' }] },
   });
   const token = (
@@ -191,9 +262,10 @@ export async function signIn(
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Continue' }).click();
-  if (opts.totp) {
+  const totp = opts.totp ?? knownTotp(email);
+  if (totp) {
     await expect(page.getByRole('heading', { name: 'Two-factor authentication' })).toBeVisible();
-    await page.getByLabel('Digit 1 of 6').fill(await opts.totp.next());
+    await page.getByLabel('Digit 1 of 6').fill(await totp.next());
     await page.getByRole('button', { name: 'Confirm' }).click();
   }
   await expect(page).toHaveURL((u) => u.pathname === next.split('?')[0], { timeout: 30_000 });

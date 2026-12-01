@@ -27,6 +27,7 @@ import { EmptyState, ErrorState, ForbiddenState, Notice } from '@/components/ui/
 import { ActionDialog, wrap } from '@/components/p3/action-dialog';
 import { StepUpField } from '@/components/p3/bits';
 import { RestoresTable } from '@/components/p6/tables';
+import { RevisionApprovals } from '@/components/p14/revision-approvals';
 import { Table, Td, Th } from '@/components/preview/shared';
 import {
   ApprovalStatusBadge,
@@ -174,10 +175,7 @@ export function ApprovalInbox() {
           ) : (
             <RestoresTable restores={restores.data ?? []} />
           )}
-          <h2 className="m-0 text-[15px] font-semibold">{t('appr.revisions')}</h2>
-          <Notice tone="info" glyph="◆" role="note">
-            {t('appr.revisionsNote')} <Link href="/applications">{t('nav.applications')} →</Link>
-          </Notice>
+          <RevisionApprovals now={now} />
         </>
       )}
     </div>

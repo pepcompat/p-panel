@@ -1,5 +1,13 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { bearer, bootApp, enrollAgent, login, resetDb, type TestApp } from './helpers';
+import {
+  bearer,
+  bootApp,
+  enrollAgent,
+  login,
+  resetDb,
+  type TestApp,
+  cachedStepUp,
+} from './helpers';
 
 let t: TestApp;
 let owner: string;
@@ -20,6 +28,7 @@ async function createUser(email: string, bindings: Array<Record<string, string>>
   const r = await t.http
     .post('/api/v1/users')
     .set(bearer(owner))
+    .set('X-Step-Up', await cachedStepUp(t, owner))
     .send({ email, password: 'long-enough-password', displayName: email.split('@')[0], bindings });
   expect(r.status).toBe(201);
   return r.body.data.user as { id: string };
@@ -291,6 +300,7 @@ describe('users & role bindings', () => {
     const add = await t.http
       .post(`/api/v1/users/${u.id}/role-bindings`)
       .set(bearer(owner))
+      .set('X-Step-Up', await cachedStepUp(t, owner))
       .send({ roleKey: 'deployer', scopeType: 'environment', scopeId: 'uat' });
     expect(add.status).toBe(201);
     expect(add.body.data).toMatchObject({
@@ -302,36 +312,47 @@ describe('users & role bindings', () => {
     const dup = await t.http
       .post(`/api/v1/users/${u.id}/role-bindings`)
       .set(bearer(owner))
+      .set('X-Step-Up', await cachedStepUp(t, owner))
       .send({ roleKey: 'deployer', scopeType: 'environment', scopeId: 'uat' });
     expect(dup.status).toBe(409);
     const badScope = await t.http
       .post(`/api/v1/users/${u.id}/role-bindings`)
       .set(bearer(owner))
+      .set('X-Step-Up', await cachedStepUp(t, owner))
       .send({ roleKey: 'viewer', scopeType: 'environment', scopeId: 'mars' });
     expect(badScope.status).toBe(422);
     const globalWithId = await t.http
       .post(`/api/v1/users/${u.id}/role-bindings`)
       .set(bearer(owner))
+      .set('X-Step-Up', await cachedStepUp(t, owner))
       .send({ roleKey: 'viewer', scopeType: 'global', scopeId: 'x' });
     expect(globalWithId.status).toBe(422);
-    const del = await t.http.delete(`/api/v1/role-bindings/${add.body.data.id}`).set(bearer(owner));
+    const del = await t.http
+      .delete(`/api/v1/role-bindings/${add.body.data.id}`)
+      .set(bearer(owner))
+      .set('X-Step-Up', await cachedStepUp(t, owner));
     expect(del.status).toBe(204);
 
     const ownerBinding = await t.prisma.roleBinding.findFirstOrThrow({
       where: { roleKey: 'platform_owner' },
     });
-    const last = await t.http.delete(`/api/v1/role-bindings/${ownerBinding.id}`).set(bearer(owner));
+    const last = await t.http
+      .delete(`/api/v1/role-bindings/${ownerBinding.id}`)
+      .set(bearer(owner))
+      .set('X-Step-Up', await cachedStepUp(t, owner));
     expect(last.status).toBe(409);
     expect(last.body.error.code).toBe('LAST_OWNER');
 
     const dupUser = await t.http
       .post('/api/v1/users')
       .set(bearer(owner))
+      .set('X-Step-Up', await cachedStepUp(t, owner))
       .send({ email: 'ops2@ppanel.local', password: 'long-enough-password', displayName: 'x' });
     expect(dupUser.status).toBe(409);
     const weak = await t.http
       .post('/api/v1/users')
       .set(bearer(owner))
+      .set('X-Step-Up', await cachedStepUp(t, owner))
       .send({ email: 'weak@ppanel.local', password: 'short', displayName: 'x' });
     expect(weak.status).toBe(422);
 
@@ -352,6 +373,67 @@ describe('users & role bindings', () => {
     expect(actions).toEqual(
       expect.arrayContaining(['users.create', 'role_bindings.create', 'role_bindings.delete']),
     );
+  });
+});
+
+describe('P14 (SEC-P14-01) user / role administration needs step-up', () => {
+  it('create user, add binding, remove binding: 403 STEP_UP_REQUIRED without X-Step-Up, audited as denied, nothing changed', async () => {
+    const u = await t.prisma.user.findFirstOrThrow({ where: { email: 'user1@ppanel.local' } });
+    const b = await t.prisma.roleBinding.findFirstOrThrow({ where: { userId: u.id } });
+    const users0 = await t.prisma.user.count();
+    const bindings0 = await t.prisma.roleBinding.count();
+    const calls = [
+      t.http
+        .post('/api/v1/users')
+        .set(bearer(owner))
+        .send({
+          email: 'owner2@ppanel.local',
+          password: 'long-enough-password',
+          displayName: 'x',
+          bindings: [{ roleKey: 'platform_owner', scopeType: 'global' }],
+        }),
+      t.http
+        .post(`/api/v1/users/${u.id}/role-bindings`)
+        .set(bearer(owner))
+        .send({ roleKey: 'platform_owner', scopeType: 'global' }),
+      t.http.delete(`/api/v1/role-bindings/${b.id}`).set(bearer(owner)),
+      // a step-up token of another session is not accepted either
+      t.http
+        .post(`/api/v1/users/${u.id}/role-bindings`)
+        .set(bearer(owner))
+        .set('X-Step-Up', 'not-a-step-up-token')
+        .send({ roleKey: 'platform_owner', scopeType: 'global' }),
+    ];
+    for (const r of await Promise.all(calls)) {
+      expect(r.status, JSON.stringify(r.body)).toBe(403);
+      expect(r.body.error.code).toBe('STEP_UP_REQUIRED');
+    }
+    expect(await t.prisma.user.count()).toBe(users0);
+    expect(await t.prisma.roleBinding.count()).toBe(bindings0);
+    const denied = await t.prisma.auditEvent.findMany({
+      where: {
+        result: 'denied',
+        action: { in: ['users.create', 'role_bindings.create', 'role_bindings.delete'] },
+      },
+      select: { action: true, metadata: true },
+    });
+    expect(denied.map((d) => d.action).sort()).toEqual([
+      'role_bindings.create',
+      'role_bindings.create',
+      'role_bindings.delete',
+      'users.create',
+    ]);
+    expect(
+      denied.every((d) => (d.metadata as { reason?: string }).reason === 'step_up_required'),
+    ).toBe(true);
+    // with step-up the same calls go through
+    const su = await cachedStepUp(t, owner);
+    const ok = await t.http
+      .post(`/api/v1/users/${u.id}/role-bindings`)
+      .set(bearer(owner))
+      .set('X-Step-Up', su)
+      .send({ roleKey: 'deployer', scopeType: 'global' });
+    expect(ok.status).toBe(201);
   });
 });
 

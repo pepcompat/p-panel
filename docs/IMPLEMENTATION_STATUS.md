@@ -3,7 +3,7 @@
 > Tracking skeleton created in P0 (2026-11-17). **Maintained by the lead.** States: `TODO | IN_PROGRESS | PASS | FAIL | BLOCKED | NOT_APPLICABLE` (brief §17). PASS requires executed evidence.
 
 Current phase: P13 complete (lab); next P14
-Last verified revision: (no commits yet)
+Last verified revision: see `docs/CERTIFICATION.md` (certification run commit)
 
 ## P0
 
@@ -15,32 +15,32 @@ Last verified revision: (no commits yet)
 | P0.04   | PASS   |           | scripts/lab/up.sh, smoke.sh, down.sh x3 | smoke 17/17; containers ≠ VMs (infra/lab/README.md) | Start lab Center + 2 disposable nodes or documented local VM/container approximations; label limitations of containers vs actual VMs. |
 | P0.05   | PASS   |           |                                         | docs/SECURITY_THREAT_MODEL.md, docs/adr/0001-0007   | Record threat model, trust boundaries, operation classifications and ADRs.                                                            |
 
-Phase tests: P0-T01, P0-T02 (see `TEST_REPORT.md`) · Gate: TODO
+Phase tests: P0-T01, P0-T02 (see `TEST_REPORT.md`) · Gate: PASS
 
 ## P1
 
-| Task ID | Status      | Change/PR | Test command                                | Evidence                                                           | Notes                                                                                                      |
-| ------- | ----------- | --------- | ------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| P1.01   | PASS        |           | pnpm --filter @ppanel/api test:integration  | apps/api/prisma/migrations/20261117102042_init                     | PostgreSQL schema/migrations; seed least-privilege first admin via secure setup.                           |
-| P1.02   | PASS        |           | pnpm --filter @ppanel/api test:integration  | auth.spec 69/69 integration total                                  | Login, session, password hashing, MFA/TOTP + recovery codes, API auth, scoped RBAC, CSRF where applicable. |
-| P1.03   | PASS        |           | cd apps/agent && go test ./... -race -cover | 15 pkgs PASS, 67.8% cov; systemd unit not verified on real systemd | Agent Go binary, systemd packaging, config validation, lifecycle.                                          |
-| P1.04   | PASS        |           | integration P1-T01/T02 + lab E2E            | docs/evidence/2026-11-17                                           | One-use short TTL enrollment, peer identity, mTLS, rotation/revocation.                                    |
-| P1.05   | PASS        |           | lab E2E heartbeat over mTLS :4443           | docs/evidence/2026-11-17 e2e-servers.json                          | Outbound stream/poll, heartbeat, capabilities, no inbound public management listener.                      |
-| P1.06   | IN_PROGRESS |           |                                             | backend PASS (servers/users/audit); UI by apps/web                 | Server registry UI and audit events.                                                                       |
+| Task ID | Status | Change/PR | Test command                                | Evidence                                                                                                                                 | Notes                                                                                                      |
+| ------- | ------ | --------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| P1.01   | PASS   |           | pnpm --filter @ppanel/api test:integration  | apps/api/prisma/migrations/20261117102042_init                                                                                           | PostgreSQL schema/migrations; seed least-privilege first admin via secure setup.                           |
+| P1.02   | PASS   |           | pnpm --filter @ppanel/api test:integration  | auth.spec 69/69 integration total                                                                                                        | Login, session, password hashing, MFA/TOTP + recovery codes, API auth, scoped RBAC, CSRF where applicable. |
+| P1.03   | PASS   |           | cd apps/agent && go test ./... -race -cover | 15 pkgs PASS, 67.8% cov; systemd unit not verified on real systemd                                                                       | Agent Go binary, systemd packaging, config validation, lifecycle.                                          |
+| P1.04   | PASS   |           | integration P1-T01/T02 + lab E2E            | docs/evidence/2026-11-17                                                                                                                 | One-use short TTL enrollment, peer identity, mTLS, rotation/revocation.                                    |
+| P1.05   | PASS   |           | lab E2E heartbeat over mTLS :4443           | docs/evidence/2026-11-17 e2e-servers.json                                                                                                | Outbound stream/poll, heartbeat, capabilities, no inbound public management listener.                      |
+| P1.06   | PASS   |           |                                             | servers registry + audit UI shipped (/servers, /settings/audit); journeys J02/J11 (docs/evidence/2026-12-01/certification) + smoke specs | Server registry UI and audit events.                                                                       |
 
-Phase tests: P1-T01, P1-T02, P1-T03, P1-T04 (see `TEST_REPORT.md`) · Gate: TODO
+Phase tests: P1-T01, P1-T02, P1-T03, P1-T04 (see `TEST_REPORT.md`) · Gate: PASS
 
 ## P2
 
-| Task ID | Status      | Change/PR | Test command                                | Evidence                                                     | Notes                                                                                         |
-| ------- | ----------- | --------- | ------------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| P2.01   | PASS        |           | pnpm --filter @ppanel/api test:integration  | jobs.spec                                                    | Typed job schema, idempotency keys, task lease/TTL, timeout, cancellation, audit correlation. |
-| P2.02   | PASS        |           | go test ./internal/jobs ./internal/handlers | typed allowlist, no shell                                    | Agent allowlisted handlers, input schema validation and local authority boundaries.           |
-| P2.03   | IN_PROGRESS |           |                                             | agent inventory.collect done; Center inventory views pending | Host CPU/RAM/Disk/Network, Docker/container, systemd, Nginx/PHP inventory.                    |
-| P2.04   | TODO        |           |                                             |                                                              | UI fleet list/detail, stale/offline states, job progress/events.                              |
-| P2.05   | IN_PROGRESS |           |                                             | locks + lease durability PASS; reboot reconciliation pending | Resource ownership + concurrency locks; auto-reconciliation after reboot/disconnect.          |
+| Task ID | Status | Change/PR | Test command                                | Evidence                                                                                                                                                                               | Notes                                                                                         |
+| ------- | ------ | --------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| P2.01   | PASS   |           | pnpm --filter @ppanel/api test:integration  | jobs.spec                                                                                                                                                                              | Typed job schema, idempotency keys, task lease/TTL, timeout, cancellation, audit correlation. |
+| P2.02   | PASS   |           | go test ./internal/jobs ./internal/handlers | typed allowlist, no shell                                                                                                                                                              | Agent allowlisted handlers, input schema validation and local authority boundaries.           |
+| P2.03   | PASS   |           |                                             | agent inventory.collect + Center server detail (CPU/RAM/disk, docker, nginx, runtimes P12); smoke + p9/p12 specs                                                                       | Host CPU/RAM/Disk/Network, Docker/container, systemd, Nginx/PHP inventory.                    |
+| P2.04   | PASS   |           |                                             | fleet cards/table, detail tabs, stale/offline states, job progress; smoke spec + journey J02                                                                                           | UI fleet list/detail, stale/offline states, job progress/events.                              |
+| P2.05   | PASS   |           |                                             | locks + lease durability; reconciliation after agent restart/crash (P7 RESILIENCE_REPORT F-fixes, AGENT_INTERRUPTED); host reboot approximated by container restart (infra/lab/README) | Resource ownership + concurrency locks; auto-reconciliation after reboot/disconnect.          |
 
-Phase tests: P2-T01, P2-T02, P2-T03, P2-T04 (see `TEST_REPORT.md`) · Gate: TODO
+Phase tests: P2-T01, P2-T02, P2-T03, P2-T04 (see `TEST_REPORT.md`) · Gate: PASS (P2-T03 lite)
 
 ## P3
 
@@ -52,7 +52,7 @@ Phase tests: P2-T01, P2-T02, P2-T03, P2-T04 (see `TEST_REPORT.md`) · Gate: TODO
 | P3.04   | PASS   |           |                                                 | UI real (imports/applications/nginx tab); checked against real API                 | Import UI: Preview, mappings, Observe default, Adopt/Managed with explicit permissions.                                       |
 | P3.05   | PASS   |           | go test ./internal/nginxops; e2e_p3.py          | docs/evidence/2026-11-23/p3-e2e.json; docs/evidence/2026-11-23/agent-nginx-lab     | Safe supported Nginx operations: file snapshot, diff, syntax validation, apply/reload, postcheck and revert; drift detection. |
 
-Phase tests: P3-T01, P3-T02, P3-T03, P3-T04, P3-T05 (see `TEST_REPORT.md`) · Gate: TODO
+Phase tests: P3-T01, P3-T02, P3-T03, P3-T04, P3-T05 (see `TEST_REPORT.md`) · Gate: PASS
 
 ## P4
 
@@ -67,7 +67,7 @@ Phase tests: P3-T01, P3-T02, P3-T03, P3-T04, P3-T05 (see `TEST_REPORT.md`) · Ga
 | P4.07   | PASS    |           | e2e_p4.py                       | docs/evidence/2026-11-23/p4-e2e.json (stateless containers; compose/native limits documented)                           | Rollback for supported stateless deployments; Compose/native limitations prominently documented.                |
 | P4.08   | PASS    |           | e2e_p4.py + deployments.spec    | docs/evidence/2026-11-23/p4-e2e.json                                                                                    | Branch rules, auto-deploy, prod approval and per-app deploy locks.                                              |
 
-Phase tests: P4-T01, P4-T02, P4-T03, P4-T04, P4-T05, P4-T06, P4-T07 (see `TEST_REPORT.md`) · Gate: TODO
+Phase tests: P4-T01, P4-T02, P4-T03, P4-T04, P4-T05, P4-T06, P4-T07 (see `TEST_REPORT.md`) · Gate: PASS with exception: P4-T01 BLOCKED (GitHub App credentials); lab pipeline PASS
 
 ## P5
 
@@ -79,7 +79,7 @@ Phase tests: P4-T01, P4-T02, P4-T03, P4-T04, P4-T05, P4-T06, P4-T07 (see `TEST_R
 | P5.04   | PASS   |           | go test ./internal/logship ./internal/redact; e2e_p5.py | docs/evidence/2026-11-23/p5-e2e.json; shared golden redaction vectors (TS + Go)                                                                | Secret redaction, query rate limits, retention, stream backpressure and limited buffering.    |
 | P5.05   | PASS   |           | e2e_p5.py                                               | docs/evidence/2026-11-23/p5-e2e.json; webhook (HMAC, SSRF guard), email via Mailpit; Telegram tested against fake API (real bot token BLOCKED) | Alert rule CRUD, incidents, Telegram/email/webhook channel validation and test notifications. |
 
-Phase tests: P5-T01, P5-T02, P5-T03, P5-T04 (see `TEST_REPORT.md`) · Gate: TODO
+Phase tests: P5-T01, P5-T02, P5-T03, P5-T04 (see `TEST_REPORT.md`) · Gate: PASS
 
 ## P6
 
@@ -92,7 +92,7 @@ Phase tests: P5-T01, P5-T02, P5-T03, P5-T04 (see `TEST_REPORT.md`) · Gate: TODO
 | P6.05   | PASS   |           | e2e_p6.py + backups.spec                          | docs/evidence/2026-11-23/p6-e2e.json; impact + dry-run + approval; in_place needs confirmImpact (server-enforced) + safety backup     | Restore wizard: target, impact, dry-run, approval, staged restore, integrity and application postcheck. |
 | P6.06   | PASS   |           | center-recovery.spec + scripts/backup/center-*.sh | docs/RECOVERY_RUNBOOK.md; recovered Center accepts existing agent certs, TOTP + CA decrypt                                            | Center DB + config + encryption-key recovery runbook and separate recovery storage.                     |
 
-Phase tests: P6-T01, P6-T02, P6-T03, P6-T04, P6-T05 (see `TEST_REPORT.md`) · Gate: TODO
+Phase tests: P6-T01, P6-T02, P6-T03, P6-T04, P6-T05 (see `TEST_REPORT.md`) · Gate: PASS (P6-T05 integration, not a separate host)
 
 ## P7
 
@@ -197,8 +197,15 @@ Phase tests: P14-T1, P14-T2, P14-T3, P14-T4 (see `TEST_REPORT.md`) · Gate: TODO
 
 ## Blockers
 
-- None recorded
+External prerequisites (no code change can resolve them; each needs the user):
+
+- Disposable real Ubuntu VMs — real-VM runs of P1-T04, P7, P8-T01/T02, P10–P12 (lab substitutes PASS).
+- A read-only (and, for P11 cloud writes, a write-scoped lab) DigitalOcean token — P9-T1 real VPCs, P11 cloud firewall.
+- Release and plugin-catalog signing keys — signed releases and a trusted production catalog.
+- Public DNS + ACME — HTTPS with real certificates (lab uses Caddy internal CA).
+- GitHub App credentials — P4-T01 / P4.01 App install.
+- Real Claude Code / Codex clients — P13-T6 beyond the spec-compatible SDK client.
 
 ## Next atomic task
 
-- P0.01
+- Sign-off on the explicit exceptions in `docs/CERTIFICATION.md` (real VMs, real DigitalOcean, signing keys, ACME/DNS, GitHub App, real Claude Code / Codex, HA), then the `v0.9.0-rc.1` tag.

@@ -123,7 +123,7 @@ function CloudCard({ c }: { c: CloudFirewall }) {
             {c.dropletIds
               .filter((d) => !mapped.has(d))
               .map((d) => (
-                <OutlineTag key={d}>droplet {d}</OutlineTag>
+                <OutlineTag key={d}>{t('p14.droplet', { id: d })}</OutlineTag>
               ))}
             {c.servers.length + c.dropletIds.length === 0 && t('common.dash')}
           </dd>

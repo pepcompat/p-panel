@@ -29,6 +29,19 @@ docker compose -p ppanel-lab -f infra/compose/lab.yml --profile ubuntu up -d --b
 python3 -I scripts/lab/e2e_p8_install.py --out docs/evidence/<date>/p8-t01-install.json   # recreates them fresh
 ```
 
+P14-06 (0.9.0-rc.1) uses the same hosts:
+
+```bash
+python3 -I scripts/lab/e2e_p8_install.py --keep-creds --out docs/evidence/<date>/certification/p8-install.json
+python3 -I scripts/perf/slo.py --out docs/evidence/<date>/certification/slo.json      # SLOs on that Center
+python3 -I scripts/lab/e2e_p14_upgrade.py --worktree <dir outside the repo> \
+  --out docs/evidence/<date>/certification/p8-upgrade.json                          # 0.8.0-rc.1 -> 0.9.0-rc.1
+```
+
+The MCP server runs inside the center's own Docker Engine (internal `ppanel_mcp` network); the tests reach it
+only through the Center's TLS proxy from a node (`https://center.ppanel.lab/mcp`), so nothing is published on
+the Mac.
+
 Remove them (and the center's engine data):
 
 ```bash

@@ -1,0 +1,126 @@
+{
+  "scenario": "disaster-disk-full",
+  "startedAt": "2026-12-01T05:15:07.783Z",
+  "meta": {
+    "tmpfsSize": "6m",
+    "bufferCapBytes": 16777216,
+    "center": {
+      "sourceCommit": "60db030f43123565f4756df5effa9b22c3ada198",
+      "sourceDirty": true,
+      "distMtime": "2026-12-01T05:11:36.249Z",
+      "snapshotAt": "2026-12-01T05:11:52.910Z",
+      "sha256": "f068201ae482f72db6536f9f7f8a5e40fa5442e3eeb3248a4c238c818dfcdf70"
+    },
+    "agentSha256": "efa00cf4eb3f1e3cc63da8556e8096b99d0bcab7fc19064d1cb123c387e1066a"
+  },
+  "steps": [
+    {
+      "step": "chaos node-c up, enrolled, online; state dir is a 6 MiB tmpfs",
+      "result": "PASS",
+      "at": "2026-12-01T05:15:15.429Z",
+      "serverId": "01a23007-47d0-76e5-a089-c9025790293d",
+      "dfKb": "6144 36 6108",
+      "mount": "/run/host_mark/Volumes /opt/ppanel-agent fakeowner ro,nosuid,nodev,relatime,fakeowner 0 0\n/run/host_mark/Volumes /etc/ppanel-agent/config.yaml fakeowner ro,nosuid,nodev,relatime,fakeowner 0 0\ntmpfs /var/lib/ppanel-agent tmpfs rw,nosuid,nodev,noexec,relatime,size=6144k,mode=700 0 0"
+    },
+    {
+      "step": "baseline backup on node-c (disk has space) \u2192 uploaded",
+      "result": "PASS",
+      "at": "2026-12-01T05:15:18.526Z",
+      "status": "uploaded",
+      "error": null,
+      "dfKb": "6144 172 5972"
+    },
+    {
+      "step": "disk full: agent process alive and still heartbeating (status online)",
+      "result": "PASS",
+      "at": "2026-12-01T05:16:18.797Z",
+      "dfKb": "6144 6144 0",
+      "heartbeatAgeSec": 5.3,
+      "logShipping": {
+        "bufferedBytes": 0,
+        "bufferCapBytes": 16777216,
+        "droppedEntries": 1,
+        "lastShippedAt": "2026-12-01T05:15:17.353284922Z"
+      },
+      "agentLog": "wall.inspect\",\"firewall.restore\",\"firewall.rollback\",\"http.probe\",\"image.build\",\"inventory.collect\",\"network.diagnose\",\"nginx.apply\",\"nginx.read_files\",\"nginx.revert\",\"nginx.validate\",\"plugin.install\",\"plugin.preflight\",\"plugin.restart\",\"plugin.uninstall\",\"plugin.update\",\"plugin.verify\",\"restore.run\",\"service.restart\",\"source.inspect\",\"ssh.keys.sync\"],\"endpoints\":1,\"policy\":\"\"}\n{\"timestamp\":\"2026-12-01T05:15:19.330429422Z\",\"level\":\"warn\",\"message\":\"log buffer append failed; lines kept in the source and re-read next poll\",\"component\":\"logship\",\"file\":\"/var/log/nginx/access.log\",\"lines\":7,\"error\":\"write /var/lib/ppanel-agent/logs/buffer/seg-00000000000000000001.jsonl: no space left on device\"}"
+    },
+    {
+      "step": "disk full: read-only job \u2192 bounded outcome with a clear error (not a hang)",
+      "result": "PASS",
+      "at": "2026-12-01T05:16:20.883Z",
+      "status": "failed",
+      "error": {
+        "code": "AGENT_STATE_WRITE_FAILED",
+        "details": {
+          "diskFull": true,
+          "stateDir": "/var/lib/ppanel-agent"
+        },
+        "message": "agent could not record the job start in its state dir (write /var/lib/ppanel-agent/.jobcache-3088876827: no space left on device); the job was not executed"
+      },
+      "agentLog": "{\"timestamp\":\"2026-12-01T05:16:18.815842506Z\",\"level\":\"error\",\"message\":\"cannot persist job start to the state dir; job not executed, reporting failure\",\"jobId\":\"01a23008-47f7-765c-9958-0e001e4d778e\",\"type\":\"inventory.collect\",\"error\":\"write /var/lib/ppanel-agent/.jobcache-3088876827: no space left on device\",\"diskFull\":true}"
+    },
+    {
+      "step": "disk full: backup run fails with a clear error (no partial success)",
+      "result": "PASS",
+      "at": "2026-12-01T05:16:23.928Z",
+      "status": "failed",
+      "error": {
+        "code": "AGENT_STATE_WRITE_FAILED",
+        "details": {
+          "diskFull": true,
+          "stateDir": "/var/lib/ppanel-agent"
+        },
+        "message": "agent could not record the job start in its state dir (write /var/lib/ppanel-agent/.jobcache-3365975911: no space left on device); the job was not executed"
+      }
+    },
+    {
+      "step": "space freed",
+      "result": "PASS",
+      "at": "2026-12-01T05:16:24.151Z",
+      "dfKb": "6144 172 5972",
+      "fullForSec": 65
+    },
+    {
+      "step": "log lines produced while the disk was full: delivered vs dropped (bounded, reported)",
+      "result": "INFO",
+      "at": "2026-12-01T05:17:04.228Z",
+      "produced": 597,
+      "delivery": {
+        "inFile": 579,
+        "inLoki": 579,
+        "deliveredPct": 100.0
+      },
+      "logShipping": {
+        "bufferedBytes": 0,
+        "bufferCapBytes": 16777216,
+        "droppedEntries": 4,
+        "lastShippedAt": "2026-12-01T05:16:25.3767253Z"
+      },
+      "logDroppedTotal": 4
+    },
+    {
+      "step": "after freeing space: logs ship again, jobs run, backup uploads (no restart needed)",
+      "result": "PASS",
+      "at": "2026-12-01T05:18:14.609Z",
+      "produced": 345,
+      "delivery": {
+        "inFile": 327,
+        "inLoki": 327,
+        "deliveredPct": 100.0
+      },
+      "job": "succeeded",
+      "backup": "uploaded",
+      "agentRestarted": false
+    },
+    {
+      "step": "cleanup: p7-node-c revoked, chaos container removed",
+      "result": "PASS",
+      "at": "2026-12-01T05:18:14.836Z"
+    }
+  ],
+  "updatedAt": "2026-12-01T05:18:14.837Z",
+  "summary": {
+    "PASS": 8,
+    "INFO": 1
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "scenario": "t01-outage-api",
+  "startedAt": "2026-12-01T05:15:06.929Z",
+  "meta": {
+    "variant": "api",
+    "outageSec": 120,
+    "ratePerSite": 5,
+    "center": {
+      "sourceCommit": "60db030f43123565f4756df5effa9b22c3ada198",
+      "sourceDirty": true,
+      "distMtime": "2026-12-01T05:11:36.249Z",
+      "snapshotAt": "2026-12-01T05:11:52.910Z",
+      "sha256": "f068201ae482f72db6536f9f7f8a5e40fa5442e3eeb3248a4c238c818dfcdf70"
+    },
+    "agentSha256": "efa00cf4eb3f1e3cc63da8556e8096b99d0bcab7fc19064d1cb123c387e1066a"
+  },
+  "steps": [
+    {
+      "step": "precondition: both agents online",
+      "result": "PASS",
+      "at": "2026-12-01T05:15:07.010Z",
+      "status": {
+        "node-a": "online",
+        "node-b": "online"
+      }
+    }
+  ],
+  "updatedAt": "2026-12-01T05:15:07.010Z"
+}

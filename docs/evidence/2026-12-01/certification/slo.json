@@ -1,0 +1,213 @@
+{
+  "lab": true,
+  "labOnly": "LAB ONLY \u2014 P8 Ubuntu substitute (containers on one Docker Desktop VM), not production hardware; numbers are indicative, see docs/SLO.md",
+  "targets": {
+    "api_read_p95_ms": 300,
+    "heartbeat_age_p95_sec": 30,
+    "job_dispatch_p95_ms": 2000,
+    "job_complete_p95_ms": 10000,
+    "uat_deploy_p95_sec": 180,
+    "center_backup_sec": 120,
+    "center_restore_test_rto_sec": 900,
+    "mcp_tools_call_p95_ms": 1000,
+    "center_restart_fleet_reconnected_sec": 120
+  },
+  "slos": {
+    "api_read_p95": {
+      "target": "p95 \u2264 300 ms per key read (authenticated, through the proxy)",
+      "measured": {
+        "n": 544,
+        "unit": "ms",
+        "p50": 6.8,
+        "p95": 24.4,
+        "p99": 52.4,
+        "max": 96.1,
+        "mean": 9.3
+      },
+      "perRoute": {
+        "GET /servers?limit=20": {
+          "n": 99,
+          "unit": "ms",
+          "p50": 8.4,
+          "p95": 14.8,
+          "p99": 20.1,
+          "max": 20.1,
+          "mean": 9.2
+        },
+        "GET /servers/:id": {
+          "n": 99,
+          "unit": "ms",
+          "p50": 8.2,
+          "p95": 29.1,
+          "p99": 45.4,
+          "max": 45.4,
+          "mean": 10.5
+        },
+        "GET /metrics/fleet": {
+          "n": 49,
+          "unit": "ms",
+          "p50": 4.5,
+          "p95": 9.2,
+          "p99": 10.6,
+          "max": 10.6,
+          "mean": 5.3
+        },
+        "GET /applications?limit=20": {
+          "n": 99,
+          "unit": "ms",
+          "p50": 4.6,
+          "p95": 7.9,
+          "p99": 9.5,
+          "max": 9.5,
+          "mean": 5.0
+        },
+        "GET /audit-events?limit=20": {
+          "n": 99,
+          "unit": "ms",
+          "p50": 5.3,
+          "p95": 13.0,
+          "p99": 21.1,
+          "max": 21.1,
+          "mean": 6.0
+        },
+        "GET /servers/:id/jobs?limit=20": {
+          "n": 99,
+          "unit": "ms",
+          "p50": 10.3,
+          "p95": 55.4,
+          "p99": 96.1,
+          "max": 96.1,
+          "mean": 17.7
+        }
+      },
+      "non200": {
+        "GET /servers?limit=20": 0,
+        "GET /servers/:id": 0,
+        "GET /metrics/fleet": 0,
+        "GET /applications?limit=20": 0,
+        "GET /audit-events?limit=20": 0,
+        "GET /servers/:id/jobs?limit=20": 0
+      },
+      "worstRouteP95": 55.4,
+      "verdict": "MET",
+      "method": "100 sequential requests per route (50 for the rate-limited /metrics/fleet) over one keep-alive TLS connection from a lab node (curl time_total; the handshake request is excluded)"
+    },
+    "heartbeat_freshness": {
+      "target": "p95 heartbeat age \u2264 30 s (interval 15 s; stale at 45 s, offline at 120 s)",
+      "measured": {
+        "n": 60,
+        "unit": "s",
+        "p50": 7.8,
+        "p95": 15.0,
+        "p99": 15.7,
+        "max": 15.7,
+        "mean": 7.8
+      },
+      "verdict": "MET",
+      "method": "now() \u2212 servers.last_heartbeat_at for every agent, every 2 s for 60 s (Center DB clock)"
+    },
+    "job_dispatch": {
+      "target": "p95 created \u2192 leased by the agent \u2264 2000 ms; created \u2192 finished (inventory.collect) \u2264 10000 ms",
+      "dispatch": {
+        "n": 20,
+        "unit": "ms",
+        "p50": 5.0,
+        "p95": 34.0,
+        "p99": 34.0,
+        "max": 34.0,
+        "mean": 9.1
+      },
+      "complete": {
+        "n": 20,
+        "unit": "ms",
+        "p50": 80.0,
+        "p95": 333.0,
+        "p99": 333.0,
+        "max": 333.0,
+        "mean": 107.7
+      },
+      "jobs": 20,
+      "succeeded": 20,
+      "verdict": "MET",
+      "method": "20 sequential inventory.collect jobs over both agents; jobs.leased_at/finished_at \u2212 created_at"
+    },
+    "uat_deploy": {
+      "target": "p95 UAT container deploy (pull cached image \u2192 healthy \u2192 switched) \u2264 180 s",
+      "verdict": "BLOCKED",
+      "reason": "the P8 Ubuntu substitute nodes run no Docker Engine (infra/lab/ubuntu/README.md), so no container deploy can run against this Center",
+      "nextAction": "measure on the P4 lab (lab-node-b + lab-dind): the deploy timing of scripts/lab/e2e_p14_fleet.py step 3 (workstream A) or scripts/lab/e2e_p4.py; then on a real VM"
+    },
+    "backup": {
+      "target": "Center DB backup \u2264 120 s; restore_test RTO (restore + verify) \u2264 900 s",
+      "centerDump": {
+        "sec": 1.11,
+        "bytes": 55643
+      },
+      "centerRestoreTest": {
+        "sec": 5.28,
+        "verified": true,
+        "liveCounts": "2,1,1,20261203100000_p13_mcp",
+        "restoredCounts": "2,1,1,20261203100000_p13_mcp"
+      },
+      "rollbackRestore": {
+        "file": "docs/evidence/2026-12-01/certification/p8-upgrade.json",
+        "result": "PASS (lab substitute)",
+        "ranAt": "2026-12-01T04:51:32Z",
+        "rollbackSec": 19,
+        "upgradeSec": 53,
+        "note": "rollback.sh = safety dump + stop + restore of the pre-upgrade dump + previous images + healthy: the Center's full database-restore RTO on the substitute"
+      },
+      "managedHostBackup": {
+        "verdict": "BLOCKED",
+        "reason": "the substitute nodes have no restic / rest-server",
+        "nextAction": "P6 lab (lab-backup + lab-node-a/b) timing from scripts/lab/e2e_p14_fleet.py step 5 (backup policy \u2192 run \u2192 restore_test) or scripts/lab/e2e_p6.py"
+      },
+      "verdict": "MET (Center DB); managed-host backup BLOCKED",
+      "method": "backup-center.sh dump (pg_dump | gzip) then restore of that file into a scratch database ppanel_restore_test (single transaction) and row-count/schema comparison; dropped afterwards"
+    },
+    "mcp_tools_call_p95": {
+      "target": "p95 tools/call (read tool) \u2264 1000 ms end to end (MCP server \u2192 token exchange \u2192 Center API)",
+      "measured": {
+        "n": 39,
+        "unit": "ms",
+        "p50": 104.1,
+        "p95": 215.4,
+        "p99": 253.6,
+        "max": 253.6,
+        "mean": 109.2
+      },
+      "non200": 0,
+      "verdict": "MET",
+      "method": "40 sequential tools/call w3_servers_list in one MCP session over one keep-alive connection; each call performs its own RFC 8693 exchange (contract \u00a710)"
+    },
+    "center_restart": {
+      "target": "Center (api) restart \u2192 every agent heartbeating again \u2264 120 s",
+      "measured": {
+        "restartCommandSec": 3.7,
+        "apiHealthySec": 15.6,
+        "fleetReconnectedSec": 25.0,
+        "agents": 2
+      },
+      "verdict": "MET",
+      "method": "`docker compose restart api`; health polled through the proxy; reconnection = every server has a heartbeat newer than the restart (DB clock)"
+    }
+  },
+  "center": {
+    "version": "0.9.0-rc.1",
+    "url": "https://center.ppanel.lab",
+    "agents": 2,
+    "mcp": true
+  },
+  "commit": "60db030",
+  "dirtyTree": true,
+  "ranAt": "2026-12-01T04:43:31Z",
+  "durationSec": 166.8,
+  "summary": {
+    "met": 6,
+    "missed": 0,
+    "blocked": 1,
+    "partial": [
+      "backup"
+    ]
+  }
+}

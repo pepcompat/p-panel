@@ -35,9 +35,14 @@ describe('P8 version policy', () => {
   });
 
   it('minAgentVersion = N-1 minor', () => {
-    expect(deriveMinAgentVersion('0.8.0-rc.1')).toBe('0.7.0');
-    expect(deriveMinAgentVersion('1.4.2')).toBe('1.3.0');
-    expect(deriveMinAgentVersion('2.0.1')).toBe('2.0.0');
+    expect(deriveMinAgentVersion('0.8.0-rc.1')).toBe('0.7.0-0');
+    expect(deriveMinAgentVersion('1.4.2')).toBe('1.3.0-0');
+    expect(deriveMinAgentVersion('2.0.1')).toBe('2.0.0-0');
+    // P14-B-01: N-1 pre-releases are supported (0.9.x Center, 0.8.0-rc.1 agent), N-2 is not
+    const min = deriveMinAgentVersion('0.9.0-rc.1');
+    expect(isAgentOutdated('0.8.0-rc.1', min)).toBe(false);
+    expect(isAgentOutdated('0.8.0', min)).toBe(false);
+    expect(isAgentOutdated('0.7.9', min)).toBe(true);
     expect(deriveMinAgentVersion('garbage')).toBe('0.0.0');
   });
 
@@ -52,7 +57,7 @@ describe('P8 version policy', () => {
   it('config: production derives the minimum, dev/test default to 0.0.0, env overrides', () => {
     expect(
       loadConfig({ ...base, NODE_ENV: 'production', PPANEL_VERSION: '0.8.0-rc.1' }).minAgentVersion,
-    ).toBe('0.7.0');
+    ).toBe('0.7.0-0');
     expect(loadConfig({ ...base, NODE_ENV: 'test', PPANEL_VERSION: '0.8.0' }).minAgentVersion).toBe(
       '0.0.0',
     );
@@ -73,7 +78,7 @@ describe('P8 version policy', () => {
       PPANEL_MIN_AGENT_VERSION: '',
       PPANEL_AGENT_DOWNLOAD_BASE: '',
     });
-    expect(c.minAgentVersion).toBe('0.7.0');
+    expect(c.minAgentVersion).toBe('0.7.0-0');
     expect(c.PPANEL_AGENT_DOWNLOAD_BASE).toBeUndefined();
   });
 

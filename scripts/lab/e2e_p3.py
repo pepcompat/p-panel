@@ -25,6 +25,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+import os
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _labauth  # noqa: E402 - SEC-P14-01: lab owner login with TOTP + step-up for user creation
 
 API = "http://localhost:4000/api/v1"
 NODE = "ppanel-lab-node-a"
@@ -119,13 +123,13 @@ TERMINAL = {"valid", "invalid", "applied", "apply_failed", "reverted", "drift_bl
 
 
 def main():
-    creator = login("superadmin@ppanel.local", "password")
+    creator = _labauth.owner_login()
 
     # --- approver: dedicated ops_admin with TOTP (approver != creator, step-up required)
     pw = secrets.token_urlsafe(18)
     email = f"e2e-approver-{int(time.time())}@ppanel.local"
     call("POST", "/users", creator, {"email": email, "password": pw, "displayName": "E2E approver",
-                                     "bindings": [{"roleKey": "ops_admin", "scopeType": "global"}]}, expect=201)
+                                     "bindings": [{"roleKey": "ops_admin", "scopeType": "global"}]}, headers=_labauth.owner_step_up(creator), expect=201)
     approver = login(email, pw)
     _, s = call("POST", "/auth/mfa/totp/setup", approver, expect=200)
     secret = urllib.parse.parse_qs(urllib.parse.urlparse(s["data"]["otpauthUrl"]).query)["secret"][0]

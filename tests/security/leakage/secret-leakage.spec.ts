@@ -77,6 +77,39 @@ describe('P7-T03 canary secret scan', () => {
     const { t, p, ids } = w;
     const owner = p.owner;
 
+    // ---- TOTP secret + recovery codes + step-up token (owner)
+    const setup = await rec(
+      'totp.setup',
+      t.http.post('/api/v1/auth/mfa/totp/setup').set(bearer(owner)),
+    );
+    const url = setup.body.data.otpauthUrl as string;
+    canaries.totpSecret = new URL(url).searchParams.get('secret')!;
+    allow('totpSecret', 'totp.setup');
+    const conf = await rec(
+      'totp.confirm',
+      t.http
+        .post('/api/v1/auth/mfa/totp/confirm')
+        .set(bearer(owner))
+        .send({ code: totpNow(url) }),
+    );
+    expect(conf.status).toBe(200);
+    (conf.body.data.recoveryCodes as string[]).forEach((c, i) => {
+      canaries[`recovery${i}`] = c;
+      allow(`recovery${i}`, 'totp.confirm');
+    });
+    await t.prisma.mfaFactor.updateMany({ data: { lastUsedStep: 0 } });
+    const su = await rec(
+      'step-up',
+      t.http
+        .post('/api/v1/auth/step-up')
+        .set(bearer(owner))
+        .send({ code: totpNow(url) }),
+    );
+    expect(su.status).toBe(200);
+    canaries.stepUp = su.body.data.stepUpToken;
+    allow('stepUp', 'step-up');
+    const SU = { 'X-Step-Up': canaries.stepUp };
+
     // ---- user password (create + failed login with a canary password)
     canaries.password = C('pw');
     const u = await rec(
@@ -84,6 +117,7 @@ describe('P7-T03 canary secret scan', () => {
       t.http
         .post('/api/v1/users')
         .set(bearer(owner))
+        .set(SU)
         .send({
           email: 'canary@ppanel.local',
           password: canaries.password,
@@ -124,39 +158,6 @@ describe('P7-T03 canary secret scan', () => {
     allow('refresh2', 'refresh');
     canaries.access2 = rf.body.data.accessToken;
     allow('access2', 'refresh');
-
-    // ---- TOTP secret + recovery codes + step-up token (owner)
-    const setup = await rec(
-      'totp.setup',
-      t.http.post('/api/v1/auth/mfa/totp/setup').set(bearer(owner)),
-    );
-    const url = setup.body.data.otpauthUrl as string;
-    canaries.totpSecret = new URL(url).searchParams.get('secret')!;
-    allow('totpSecret', 'totp.setup');
-    const conf = await rec(
-      'totp.confirm',
-      t.http
-        .post('/api/v1/auth/mfa/totp/confirm')
-        .set(bearer(owner))
-        .send({ code: totpNow(url) }),
-    );
-    expect(conf.status).toBe(200);
-    (conf.body.data.recoveryCodes as string[]).forEach((c, i) => {
-      canaries[`recovery${i}`] = c;
-      allow(`recovery${i}`, 'totp.confirm');
-    });
-    await t.prisma.mfaFactor.updateMany({ data: { lastUsedStep: 0 } });
-    const su = await rec(
-      'step-up',
-      t.http
-        .post('/api/v1/auth/step-up')
-        .set(bearer(owner))
-        .send({ code: totpNow(url) }),
-    );
-    expect(su.status).toBe(200);
-    canaries.stepUp = su.body.data.stepUpToken;
-    allow('stepUp', 'step-up');
-    const SU = { 'X-Step-Up': canaries.stepUp };
 
     // ---- enrollment token (+ a real enrollment through it)
     const en = await rec(

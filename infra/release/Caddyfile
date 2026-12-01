@@ -1,6 +1,9 @@
 # pPanel Center reverse proxy (infra/release/compose.yml service `proxy`).
 # - TLS for the web UI and the API on :443 (ACME with an e-mail in PPANEL_TLS, or `internal` CA for lab).
 # - /api/* → api:4000 (same origin as the UI; the web bundle uses the relative base /api/v1).
+# - /.well-known/oauth-authorization-server* → api:4000 (RFC 8414 metadata of the OAuth AS for AI clients, P13).
+# - /mcp* and /.well-known/oauth-protected-resource* → mcp:4200 (MCP server, compose profile `mcp`; answers 502
+#   while the profile is off). Streamable HTTP: no buffering, so SSE responses flush immediately.
 # - everything else → web:3100.
 # - /internal/* (Prometheus scrape) is NEVER proxied.
 # - The agent gateway :4443 is NOT here: it is published directly by the api service (mTLS end to end).
@@ -21,6 +24,18 @@
 	handle /api/* {
 		# SSE (log tail) needs immediate flushing
 		reverse_proxy api:4000 {
+			flush_interval -1
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+	handle /.well-known/oauth-authorization-server* {
+		reverse_proxy api:4000 {
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+	@mcp path /mcp /mcp/* /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/*
+	handle @mcp {
+		reverse_proxy mcp:4200 {
 			flush_interval -1
 			header_up X-Forwarded-Proto {scheme}
 		}

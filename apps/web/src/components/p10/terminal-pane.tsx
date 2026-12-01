@@ -65,6 +65,12 @@ export function TerminalPane({
   const [now, setNow] = useState(() => Date.now());
   const conn = useRef<SshConnection | null>(null);
   const term = useRef<XtermHandle | null>(null);
+  // P14: output that arrives before xterm.js has loaded (dynamic import) is queued, never dropped
+  const pending = useRef<Array<Uint8Array | string>>([]);
+  const writeOut = (b: Uint8Array | string) => {
+    if (term.current) term.current.write(b);
+    else pending.current.push(b);
+  };
   const toolbar = useRef<HTMLDivElement>(null);
   const started = useRef(false);
   const onPhaseRef = useRef(onPhase);
@@ -101,6 +107,7 @@ export function TerminalPane({
           startedAt: Date.now(),
         });
         term.current?.clear();
+        pending.current = [];
         const c = new SshConnection({
           wsUrl: res.wsUrl,
           sessionId: res.sessionId,
@@ -114,7 +121,7 @@ export function TerminalPane({
             setReady(info);
             if (activeRef.current) term.current?.focus();
           },
-          onData: (b) => term.current?.write(b),
+          onData: writeOut,
           onExit: (code, signal) => setExit({ code, signal }),
           onClose: (info) => {
             setCloseInfo(info);
@@ -338,7 +345,13 @@ export function TerminalPane({
       >
         <XtermHost
           label={label}
-          onHandle={(h) => (term.current = h)}
+          onHandle={(h) => {
+            term.current = h;
+            if (h && pending.current.length) {
+              for (const b of pending.current) h.write(b);
+              pending.current = [];
+            }
+          }}
           onInput={(d) => conn.current?.write(d)}
           onResize={(c, r) => conn.current?.resize(c, r)}
           onEscapeFocus={focusToolbar}

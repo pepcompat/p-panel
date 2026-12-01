@@ -119,6 +119,10 @@ export function pathState(s: ServerView): PathState | null {
     return s.status === 'stale'
       ? st('stale', 'path.privateStale', 'private')
       : st('ok', 'p9.path.activePrivate', 'private');
+  // private_only never uses the public path: a reported public session is stale data from before the
+  // policy change (the Center refuses it with CONNECTION_PATH_NOT_ALLOWED), never a "Public" badge.
+  if (policy === 'private_only' && c.activePath === 'public')
+    return st('crit', 'p14.path.publicNotAllowed', null, true);
   if (c.activePath === 'public') {
     const fellBack = policy !== 'public_only' && policy !== 'public_preferred' && priv === 'down';
     return st('warn', fellBack ? 'p9.path.activePublicFallback' : 'p9.path.activePublic', 'public');

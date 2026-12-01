@@ -27,6 +27,8 @@ import urllib.request
 import uuid
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+sys.path.insert(0, os.path.join(ROOT, "scripts", "lab"))
+import _labauth  # noqa: E402 - SEC-P14-01: lab owner login with TOTP + step-up for user creation
 API = "http://localhost:4000/api/v1"
 AGENT = "/opt/ppanel-agent/ppanel-agent-linux-arm64"
 NODE_A, NODE_B = "ppanel-lab-node-a", "ppanel-lab-node-b"
@@ -37,7 +39,8 @@ SNAP = os.path.join(CHAOS, "api")
 PIDFILE = os.path.join(CHAOS, "center.pid")
 FLEET = os.path.join(CHAOS, "fleet.json")
 DATE = time.strftime("%Y-%m-%d", time.gmtime())
-EVID = os.path.join(ROOT, "docs", "evidence", DATE)
+# PPANEL_CHAOS_EVIDENCE_DIR: certification runs (scripts/lab/certify.sh) collect the chaos evidence in their own dir
+EVID = os.environ.get("PPANEL_CHAOS_EVIDENCE_DIR") or os.path.join(ROOT, "docs", "evidence", DATE)
 os.makedirs(CHAOS, exist_ok=True)
 os.makedirs(EVID, exist_ok=True)
 
@@ -137,6 +140,8 @@ def data(method, path, token=None, body=None, headers=None, expect=(200, 201, 20
 
 
 def login(email="superadmin@ppanel.local", pw="password"):
+    if email == _labauth.OWNER_EMAIL:  # SEC-P14-01: the lab owner has a TOTP factor (scripts/lab/_labauth.py)
+        return _labauth.owner_login()
     return call("POST", "/auth/login", body={"email": email, "password": pw}, expect=200)[1]["data"]["accessToken"]
 
 
@@ -175,7 +180,8 @@ class Approver:
         pw = base64.urlsafe_b64encode(os.urandom(15)).decode()
         self.email = f"p7-approver-{tag}-{os.urandom(3).hex()}@ppanel.local"
         call("POST", "/users", admin, {"email": self.email, "password": pw, "displayName": "P7 approver",
-                                       "bindings": [{"roleKey": "ops_admin", "scopeType": "global"}]}, expect=201)
+                                       "bindings": [{"roleKey": "ops_admin", "scopeType": "global"}]},
+             _labauth.owner_step_up(admin), expect=201)
         self.token = login(self.email, pw)
         _, s = call("POST", "/auth/mfa/totp/setup", self.token, expect=200)
         self.secret = urllib.parse.parse_qs(urllib.parse.urlparse(s["data"]["otpauthUrl"]).query)["secret"][0]

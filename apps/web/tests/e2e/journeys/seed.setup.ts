@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-import { apiLogin } from './lib';
+import { apiLogin, resetOwnerTotp } from './lib';
 
 // Runs after J01 (which needs an empty DB): adds the dev seeder users superadmin/admin/dev/user1
 // (password `password`, apps/api/prisma/seed.ts) to the journeys DB for the remaining journeys.
@@ -15,5 +15,6 @@ test('seed dev users into the journeys DB', async ({ request }) => {
     stdio: 'inherit',
     timeout: 120_000,
   });
+  resetOwnerTotp();
   expect(await apiLogin(request, 'user1@ppanel.local')).toBeTruthy();
 });

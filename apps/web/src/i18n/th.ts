@@ -7,6 +7,7 @@ import { p10Th } from './p10';
 import { p11Th } from './p11';
 import { p12Th } from './p12';
 import { p13Th } from './p13';
+import { p14Th } from './p14';
 
 /**
  * Thai messages. Partial by type so a missing key falls back to English at runtime;
@@ -22,6 +23,7 @@ export const th: Partial<Record<MessageKey, string>> = {
   ...p11Th,
   ...p12Th,
   ...p13Th,
+  ...p14Th,
   'app.name': 'pPanel',
   'app.tagline': 'center v0.1',
   'app.skipToContent': 'ข้ามไปยังเนื้อหา',
@@ -40,7 +42,7 @@ export const th: Partial<Record<MessageKey, string>> = {
   'common.next': 'ถัดไป',
   'common.unknown': 'ไม่ทราบ',
   'common.noData': 'ไม่มีข้อมูล',
-  'common.requestId': 'Request ID',
+  'common.requestId': 'รหัสคำขอ (Request ID)',
   'common.lastUpdated': 'อัปเดตล่าสุด {time}',
   'common.refresh': 'รีเฟรช',
   'common.all': 'ทั้งหมด',
@@ -396,8 +398,8 @@ export const th: Partial<Record<MessageKey, string>> = {
   'settings.agentCert': 'ใบรับรอง agent',
   'settings.rotate': 'หมุนเวียนใบรับรอง…',
   'settings.revoke': 'เพิกถอน agent…',
-  'settings.privileged': 'privileged',
-  'settings.destructive': 'destructive',
+  'settings.privileged': 'สิทธิ์สูง',
+  'settings.destructive': 'อันตราย',
   'revoke.title': 'เพิกถอน agent บน {name}?',
   'revoke.body':
     'ใบรับรอง agent จะถูกเพิกถอนทันที และ agent จะถูกปฏิเสธในการเรียกครั้งถัดไป workload บน host ยังทำงานต่อ ต้องลงทะเบียน server ใหม่เพื่อจัดการอีกครั้ง',
@@ -460,7 +462,7 @@ export const th: Partial<Record<MessageKey, string>> = {
   'settingsNav.label': 'ส่วนการตั้งค่า',
   'settingsNav.users': 'ผู้ใช้และบทบาท',
   'settingsNav.security': 'ความปลอดภัย',
-  'settingsNav.audit': 'Audit log',
+  'settingsNav.audit': 'บันทึก Audit',
   'security.title': 'ความปลอดภัย',
   'security.mfa': 'การยืนยันตัวตนสองขั้นตอนของคุณ',
   'security.mfaOn': 'เปิดใช้งานแล้ว การกระทำบน production จะขอรหัสใหม่ (step-up)',
@@ -468,7 +470,7 @@ export const th: Partial<Record<MessageKey, string>> = {
   'security.setup': 'ตั้งค่า 2FA',
   'security.sessions': 'Session และนโยบาย',
 
-  'audit.title': 'Audit log',
+  'audit.title': 'บันทึก Audit',
   'audit.subtitle':
     'ทุกคำขอที่เปลี่ยนแปลงข้อมูลจะบันทึก audit event พร้อมผู้กระทำ การกระทำ เป้าหมาย ผลลัพธ์ และ request ID',
   'audit.filter.action': 'การกระทำขึ้นต้นด้วย',
@@ -1062,7 +1064,7 @@ export const th: Partial<Record<MessageKey, string>> = {
   'dep.approval.notRequired': 'ไม่ต้องอนุมัติ (ไม่ใช่ production)',
   'dep.approval.rule': 'ผู้ใช้อื่นที่มี approvals.decide ยืนยัน plan hash นี้ด้วย 2FA ใช้ได้ครั้งเดียว ภายใน 60 นาที',
   'dep.approval.waiting': 'รอผู้อนุมัติคนอื่น — ผู้สร้างอนุมัติ deployment ของตัวเองไม่ได้',
-  'deps.title': 'Deployments',
+  'deps.title': 'การ Deploy',
   'deps.subtitle': '{n} deployment',
   'deps.new': 'Deployment ใหม่',
   'deps.filters': 'ตัวกรอง deployment',
@@ -1411,9 +1413,6 @@ export const th: Partial<Record<MessageKey, string>> = {
   'appr.empty': 'ไม่มีรายการรออนุมัติ',
   'appr.emptyBody': 'deployment, rollback และ redeploy ใน production จะแสดงที่นี่',
   'appr.yours': 'คำขอของคุณ',
-  'appr.revisions': 'Revision ของ Nginx',
-  'appr.revisionsNote':
-    'การอนุมัติ revision ของ Nginx ทำจากแท็บ Nginx ของแต่ละแอป (API ยังไม่มีรายการ revision รวม)',
   'dep.out.stopPreviousFailed':
     'เวอร์ชันใหม่ใช้งานแล้ว แต่หยุด container เดิมไม่สำเร็จ อาจยังทำงานอยู่ ให้หยุดจากเครื่องหรือ redeploy',
   'env.invalidatesApproval':

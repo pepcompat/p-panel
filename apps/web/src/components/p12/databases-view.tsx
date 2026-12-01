@@ -226,7 +226,10 @@ function BackupPolicyDialog({
           <Select {...p} value={sched} onChange={(e) => setSched(e.target.value as typeof sched)}>
             {SCHEDULES.map((x) => (
               <option key={x.key} value={x.key}>
-                {t(`p12.db.schedule.${x.key}` as MessageKey)} ({x.cron} UTC)
+                {t('p14.cronUtc', {
+                  label: t(`p12.db.schedule.${x.key}` as MessageKey),
+                  cron: x.cron,
+                })}
               </option>
             ))}
           </Select>

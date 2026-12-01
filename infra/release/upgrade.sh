@@ -12,12 +12,16 @@
 # Any failure after api/web were stopped prints the exact rollback.sh command.
 # Re-running with the installed version is a no-op (or resumes migrate + start if the stack is unhealthy).
 # Downgrades are refused: use rollback.sh <pre-upgrade dump> <previous version>.
+# MCP server (compose profile `mcp`, 0.9.0+): when PPANEL_ENABLE_MCP=1 in .env (or --with-mcp) its image is
+# resolved, label-checked, pinned and verified exactly like api/web; --with-mcp also generates
+# PPANEL_MCP_SERVICE_SECRET after the pre-upgrade dump (rollback.sh restores the previous MCP state).
 #
 # Options:
 #   --images-dir DIR      `docker load` every *.tar / *.tar.gz in DIR first (offline / lab upgrades)
 #   --image-prefix P      registry prefix for the new images (default: PPANEL_IMAGE_PREFIX in .env)
 #   --dir DIR             install root (default /opt/ppanel)
 #   --wait-timeout SEC    how long to wait for a healthy stack (default 420)
+#   --with-mcp            enable the MCP server with this upgrade (same as PPANEL_ENABLE_MCP=1)
 #   -h | --help
 set -euo pipefail
 umask 022
@@ -28,6 +32,7 @@ TARGET=""
 IMAGES_DIR=""
 IMAGE_PREFIX="__unset__"
 WAIT_TIMEOUT=420
+WITH_MCP="${PPANEL_ENABLE_MCP:-0}"
 
 log() { printf '[upgrade] %s\n' "$*" >&2; }
 warn() { printf '[upgrade] WARNING: %s\n' "$*" >&2; }
@@ -46,6 +51,7 @@ while [ $# -gt 0 ]; do
     --image-prefix) IMAGE_PREFIX="${2-}"; shift 2 ;;
     --dir) DIR="${2:?}"; shift 2 ;;
     --wait-timeout) WAIT_TIMEOUT="${2:?}"; shift 2 ;;
+    --with-mcp) WITH_MCP=1; shift ;;
     -h | --help) usage 0 ;;
     -*) warn "unknown option: $1"; usage 2 ;;
     *)
@@ -119,6 +125,17 @@ api_healthy() {
     .then((r) => console.log(r.status), () => console.log(0))' 2>/dev/null || echo 0)"
   [ "$st" = 200 ]
 }
+profile_add() { # COMPOSE_PROFILES in .env gains <profile> (comma list, other entries kept)
+  local cur
+  cur="$(env_get COMPOSE_PROFILES "$ENV_FILE")"
+  case ",$cur," in *",$1,"*) return 0 ;; esac
+  env_set COMPOSE_PROFILES "${cur:+$cur,}$1" "$ENV_FILE"
+}
+mcp_enabled() { [ "$(env_get PPANEL_ENABLE_MCP "$ENV_FILE")" = 1 ]; }
+pinned_services() { # api web [mcp]
+  printf '%s\n' api web
+  if mcp_enabled; then printf '%s\n' mcp; fi
+}
 running_image() { # running_image <service> → image ID of its running container (empty if none)
   local id
   id="$(compose ps -q "$1" 2>/dev/null | head -n1)"
@@ -126,7 +143,7 @@ running_image() { # running_image <service> → image ID of its running containe
 }
 pins_running() { # every pinned image ID is the one actually running
   local svc key
-  for svc in api web; do
+  for svc in $(pinned_services); do
     key="PPANEL_$(printf '%s' "$svc" | tr '[:lower:]' '[:upper:]')_IMAGE_ID"
     [ "$(running_image "$svc")" = "$(env_get "$key" "$ENV_FILE")" ] || return 1
   done
@@ -154,6 +171,11 @@ for c in docker awk sed gzip tar; do command -v "$c" >/dev/null 2>&1 || die "mis
 docker compose version >/dev/null 2>&1 || die "Docker Compose v2 plugin required"
 
 FROM="$(env_get PPANEL_VERSION "$ENV_FILE")"
+MCP_FROM=0
+if mcp_enabled; then MCP_FROM=1; fi
+MCP_TO="$MCP_FROM"
+[ "$WITH_MCP" = 1 ] && MCP_TO=1
+if [ "$MCP_TO" -eq 1 ]; then command -v openssl >/dev/null 2>&1 || die "missing prerequisite: openssl (MCP secret)"; fi
 [[ "$FROM" =~ $SEMVER_RE ]] || die "PPANEL_VERSION in $ENV_FILE is '$FROM' (not a release version)"
 
 # the bundle we run from must be the target release (it carries the new compose.yml / scripts)
@@ -178,7 +200,7 @@ esac
 
 # ---- same version: no-op when healthy, otherwise resume migrate + start (an interrupted upgrade)
 if [ "$TARGET" = "$FROM" ]; then
-  if [ "$reported" = "$TARGET" ] && pins_running && api_healthy; then
+  if [ "$reported" = "$TARGET" ] && [ "$MCP_TO" -eq "$MCP_FROM" ] && pins_running && api_healthy; then
     log "pPanel $TARGET is already installed, pinned and healthy — nothing to do"
     exit 0
   fi
@@ -216,10 +238,13 @@ if [ -n "$IMAGES_DIR" ]; then
   done
 fi
 declare -A NEW_REF NEW_ID
-for svc in api web; do
+NEW_SVCS=(api web)
+if [ "$MCP_TO" -eq 1 ]; then NEW_SVCS+=(mcp); fi
+for svc in "${NEW_SVCS[@]}"; do
   ref="${IMAGE_PREFIX}ppanel-${svc}:${TARGET}"
   if [ "$RESUME" -eq 1 ]; then
-    ref="$(env_get "PPANEL_$(printf '%s' "$svc" | tr '[:lower:]' '[:upper:]')_IMAGE" "$ENV_FILE")"
+    pinned="$(env_get "PPANEL_$(printf '%s' "$svc" | tr '[:lower:]' '[:upper:]')_IMAGE" "$ENV_FILE")"
+    ref="${pinned:-$ref}"
   fi
   if ! docker image inspect "$ref" >/dev/null 2>&1; then
     log "pulling $ref"
@@ -251,6 +276,7 @@ trap on_exit EXIT
 
 if [ "$RESUME" -eq 0 ]; then
   log "stopping api + web (maintenance window; agents reconnect afterwards)"
+  if [ "$MCP_FROM" -eq 1 ]; then compose stop mcp >/dev/null 2>&1 || die "cannot stop mcp"; fi
   compose stop api web >/dev/null 2>&1 || die "cannot stop api/web"
   DUMP="$DIR/backups/pre-upgrade-${FROM}-${TARGET}-${TS}.sql.gz"
   bc="$DIR/backup-center.sh"
@@ -280,7 +306,7 @@ fi
 # ---------------------------------------------------------------- 4. new bundle files + pins
 if [ "$BUNDLE" != "$DIR" ] && [ "$RESUME" -eq 0 ]; then
   log "installing the $TARGET bundle files into $DIR"
-  install -d -m 0755 "$DIR/observability" "$DIR/lib" "$DIR/systemd"
+  install -d -m 0755 "$DIR/observability" "$DIR/lib" "$DIR/systemd" "$DIR/catalog"
   install -m 0644 "$BUNDLE/compose.yml" "$BUNDLE/Caddyfile" "$BUNDLE/env.template" "$DIR/"
   install -m 0644 "$BUNDLE"/observability/*.yml "$DIR/observability/"
   install -m 0644 "$BUNDLE"/systemd/*.service "$DIR/systemd/"
@@ -304,6 +330,16 @@ env_set PPANEL_API_IMAGE "${NEW_REF[api]}" "$ENV_FILE"
 env_set PPANEL_WEB_IMAGE "${NEW_REF[web]}" "$ENV_FILE"
 env_set PPANEL_API_IMAGE_ID "${NEW_ID[api]}" "$ENV_FILE"
 env_set PPANEL_WEB_IMAGE_ID "${NEW_ID[web]}" "$ENV_FILE"
+if [ "$MCP_TO" -eq 1 ]; then
+  env_set PPANEL_ENABLE_MCP 1 "$ENV_FILE"
+  if [ -z "$(env_get PPANEL_MCP_SERVICE_SECRET "$ENV_FILE")" ]; then
+    env_set PPANEL_MCP_SERVICE_SECRET "ppmss_$(openssl rand -hex 32 | tr -d '\n')" "$ENV_FILE"
+    log "generated PPANEL_MCP_SERVICE_SECRET (stored only in $ENV_FILE; escrow it with the master key)"
+  fi
+  profile_add mcp
+  env_set PPANEL_MCP_IMAGE "${NEW_REF[mcp]}" "$ENV_FILE"
+  env_set PPANEL_MCP_IMAGE_ID "${NEW_ID[mcp]}" "$ENV_FILE"
+fi
 printf '%s\n' "$TARGET" >"$DIR/VERSION"
 compose config --quiet || die "compose configuration is invalid after the upgrade (see above)"
 
@@ -324,12 +360,12 @@ fi
 api_healthy || die "GET /api/v1/health is not 200"
 trap - EXIT
 
-printf '{"upgraded":true,"from":"%s","to":"%s","schemaVersion":"%s","dump":"%s"}\n' \
-  "$FROM" "$TARGET" "$schema" "$DUMP"
+printf '{"upgraded":true,"from":"%s","to":"%s","schemaVersion":"%s","dump":"%s","mcp":%s}\n' \
+  "$FROM" "$TARGET" "$schema" "$DUMP" "$([ "$MCP_TO" -eq 1 ] && echo true || echo false)"
 cat >&2 <<EOF
 
 ================================================================================
- pPanel $FROM → $TARGET: healthy (schema $schema)
+ pPanel $FROM → $TARGET: healthy (schema $schema)$([ "$MCP_TO" -eq 1 ] && printf '; MCP server enabled')
  pre-upgrade dump: ${DUMP:-n/a}
  rollback (loses every change written after the dump):
    sudo ${ROLLBACK_HINT:-$DIR/rollback.sh <pre-upgrade dump> <previous version>}

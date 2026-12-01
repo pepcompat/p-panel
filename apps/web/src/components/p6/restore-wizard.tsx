@@ -758,7 +758,7 @@ function DryRunCard({ r }: { r: Restore }) {
         <p className="m-0 text-[12.5px] text-fg-2">
           {t('rs.dry.tables')}:{' '}
           <span className="font-mono">
-            {d.tables.map((x) => `${x.name} (${x.rows})`).join(', ')}
+            {d.tables.map((x) => (x.rows === null ? x.name : `${x.name} (${x.rows})`)).join(', ')}
           </span>
         </p>
       )}

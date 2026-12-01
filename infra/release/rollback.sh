@@ -13,6 +13,9 @@
 # api + web → restore (schema reset + dump, one transaction) → restore the previous compose files and
 # image pins (from <dump>.release.tar.gz when present) → start → verify version + health + schema.
 # The master key (PPANEL_MASTER_KEY) must be the one the dump was taken with; it is never changed here.
+# MCP server (profile `mcp`): its state comes back from the release snapshot too — enabled with the previous
+# pinned ppanel-mcp image when the previous release ran it, otherwise stopped and removed (a 0.8.x Center has
+# no MCP server). PPANEL_MCP_SERVICE_SECRET stays in .env (unused while MCP is off).
 #
 # Options:
 #   --images-dir DIR   `docker load` every *.tar / *.tar.gz in DIR first (previous images, offline)
@@ -116,6 +119,12 @@ SNAP="${DUMP%.sql.gz}.release.tar.gz"
 prefix="$(env_get PPANEL_IMAGE_PREFIX "$ENV_FILE")"
 api_ref="${prefix}ppanel-api:${PREV}"
 web_ref="${prefix}ppanel-web:${PREV}"
+# MCP state of the previous release (default without a snapshot: unchanged)
+mcp_prev="$(env_get PPANEL_ENABLE_MCP "$ENV_FILE")"
+mcp_ref="${prefix}ppanel-mcp:${PREV}"
+profiles_prev="$(env_get COMPOSE_PROFILES "$ENV_FILE")"
+mcp_now=0
+[ "$(env_get PPANEL_ENABLE_MCP "$ENV_FILE")" = 1 ] && mcp_now=1
 SNAPDIR=""
 cleanup() { [ -z "$SNAPDIR" ] || rm -rf "$SNAPDIR"; }
 trap cleanup EXIT
@@ -127,6 +136,9 @@ if [ -f "$SNAP" ]; then
   [ "$snap_ver" = "$PREV" ] || die "$SNAP belongs to version '$snap_ver', not $PREV — wrong dump or version?"
   api_ref="$(env_get PPANEL_API_IMAGE "$SNAPDIR/.env")"
   web_ref="$(env_get PPANEL_WEB_IMAGE "$SNAPDIR/.env")"
+  mcp_prev="$(env_get PPANEL_ENABLE_MCP "$SNAPDIR/.env")"
+  mcp_ref="$(env_get PPANEL_MCP_IMAGE "$SNAPDIR/.env")"
+  profiles_prev="$(env_get COMPOSE_PROFILES "$SNAPDIR/.env")"
   [ "$(env_get PPANEL_MASTER_KEY "$SNAPDIR/.env")" = "$(env_get PPANEL_MASTER_KEY "$ENV_FILE")" ] ||
     die "PPANEL_MASTER_KEY differs from the one in use when the dump was taken — the restored secrets would be unreadable"
   log "release snapshot $SNAP: version $snap_ver"
@@ -142,7 +154,11 @@ if [ -n "$IMAGES_DIR" ]; then
     docker load -q -i "$f" >/dev/null || die "docker load $f failed"
   done
 fi
-for ref in "$api_ref" "$web_ref"; do
+[ "$mcp_prev" = 1 ] || mcp_prev=0
+if [ "$mcp_prev" -eq 1 ] && [ -z "$mcp_ref" ]; then mcp_ref="${prefix}ppanel-mcp:${PREV}"; fi
+refs=("$api_ref" "$web_ref")
+if [ "$mcp_prev" -eq 1 ]; then refs+=("$mcp_ref"); fi
+for ref in "${refs[@]}"; do
   if ! docker image inspect "$ref" >/dev/null 2>&1; then
     log "pulling $ref"
     docker pull -q "$ref" >/dev/null 2>&1 || die "previous image $ref is not available (use --images-dir) — nothing changed"
@@ -152,6 +168,8 @@ for ref in "$api_ref" "$web_ref"; do
 done
 api_id="$(docker image inspect --format '{{.Id}}' "$api_ref")"
 web_id="$(docker image inspect --format '{{.Id}}' "$web_ref")"
+mcp_id=""
+if [ "$mcp_prev" -eq 1 ]; then mcp_id="$(docker image inspect --format '{{.Id}}' "$mcp_ref")"; fi
 
 log "rollback ${CUR:-?} → $PREV, database from $(basename "$DUMP") (schema ${dump_schema:-unknown})"
 log "every change written after that dump will be LOST (a safety dump of the current database is taken first)"
@@ -174,6 +192,15 @@ PPANEL_DIR="$DIR" "$bc" dump "$SAFETY" >&2 || die "safety dump of the current da
 log "safety dump of the current database: $SAFETY"
 
 log "stopping api + web"
+if [ "$mcp_now" -eq 1 ]; then
+  # with the CURRENT compose file (it still defines the mcp service)
+  if [ "$mcp_prev" -eq 1 ]; then
+    compose stop mcp >/dev/null 2>&1 || die "cannot stop mcp"
+  else
+    compose rm -sf mcp >/dev/null 2>&1 || die "cannot stop/remove mcp"
+    log "MCP server stopped and removed ($PREV did not run it)"
+  fi
+fi
 compose stop api web >/dev/null 2>&1 || die "cannot stop api/web"
 psql_q "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE datname = 'ppanel' AND pid <> pg_backend_pid()" >/dev/null
 
@@ -199,18 +226,30 @@ env_set PPANEL_API_IMAGE "$api_ref" "$ENV_FILE"
 env_set PPANEL_WEB_IMAGE "$web_ref" "$ENV_FILE"
 env_set PPANEL_API_IMAGE_ID "$api_id" "$ENV_FILE"
 env_set PPANEL_WEB_IMAGE_ID "$web_id" "$ENV_FILE"
+env_set PPANEL_ENABLE_MCP "$mcp_prev" "$ENV_FILE"
+env_set COMPOSE_PROFILES "$profiles_prev" "$ENV_FILE"
+if [ "$mcp_prev" -eq 1 ]; then
+  env_set PPANEL_MCP_IMAGE "$mcp_ref" "$ENV_FILE"
+  env_set PPANEL_MCP_IMAGE_ID "$mcp_id" "$ENV_FILE"
+else
+  env_set PPANEL_MCP_IMAGE "" "$ENV_FILE"
+  env_set PPANEL_MCP_IMAGE_ID "" "$ENV_FILE"
+fi
 printf '%s\n' "$PREV" >"$DIR/VERSION"
 compose config --quiet || die "compose configuration is invalid (see above)"
 
 log "starting $PREV"
-compose up -d --quiet-pull --wait --wait-timeout "$WAIT_TIMEOUT" >&2 || {
+# --remove-orphans: containers of services the previous compose file does not define (e.g. mcp before 0.9)
+compose up -d --quiet-pull --remove-orphans --wait --wait-timeout "$WAIT_TIMEOUT" >&2 || {
   compose ps >&2 || true
   compose logs --tail 60 api >&2 || true
   die "stack did not become healthy on $PREV"
 }
 
 # ---------------------------------------------------------------- 4. verify
-for pair in "api:$api_id" "web:$web_id"; do
+pairs=("api:$api_id" "web:$web_id")
+if [ "$mcp_prev" -eq 1 ]; then pairs+=("mcp:$mcp_id"); fi
+for pair in "${pairs[@]}"; do
   svc="${pair%%:*}"
   got="$(docker inspect --format '{{.Image}}' "$(compose ps -q "$svc" | head -n1)")"
   [ "$got" = "${pair#*:}" ] || die "$svc runs $got, expected the pinned $PREV image ${pair#*:}"
@@ -224,8 +263,8 @@ fi
 [ "$reported" = "$PREV" ] || die "Center reports version '$reported', expected $PREV"
 schema_now="$(psql_q "$LATEST_MIGRATION_SQL")"
 
-printf '{"rolledBack":true,"from":"%s","to":"%s","schemaVersion":"%s","restoredFrom":"%s","safetyDump":"%s"}\n' \
-  "${CUR:-unknown}" "$PREV" "$schema_now" "$DUMP" "$SAFETY"
+printf '{"rolledBack":true,"from":"%s","to":"%s","schemaVersion":"%s","restoredFrom":"%s","safetyDump":"%s","mcp":%s}\n' \
+  "${CUR:-unknown}" "$PREV" "$schema_now" "$DUMP" "$SAFETY" "$([ "$mcp_prev" -eq 1 ] && echo true || echo false)"
 cat >&2 <<EOF
 
 ================================================================================

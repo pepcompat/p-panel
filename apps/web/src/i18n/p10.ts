@@ -542,7 +542,7 @@ export const p10Th: Record<P10Key, string> = {
   'p10.grant.status.revoked': 'ถูกเพิกถอน',
   'p10.grant.status.rejected': 'ถูกปฏิเสธ',
 
-  'p10.cred.title': 'SSH credentials',
+  'p10.cred.title': 'ข้อมูลรับรอง SSH',
   'p10.cred.vaultNote':
     'Private key อยู่เฉพาะใน Center โดยเข้ารหัส (AES-256-GCM) เบราว์เซอร์ไม่เคยได้รับ หน้านี้แสดงเฉพาะ public key และ fingerprint ส่วน agent ติดตั้งเฉพาะ public key และไม่เคยเห็น private key',
   'p10.cred.generate': 'สร้างคีย์',

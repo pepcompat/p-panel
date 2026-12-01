@@ -11,6 +11,7 @@ import { p10En } from './p10';
 import { p11En } from './p11';
 import { p12En } from './p12';
 import { p13En } from './p13';
+import { p14En } from './p14';
 
 export const en = {
   ...p4bEn,
@@ -21,6 +22,7 @@ export const en = {
   ...p11En,
   ...p12En,
   ...p13En,
+  ...p14En,
   'app.name': 'pPanel',
   'app.tagline': 'center v0.1',
   'app.skipToContent': 'Skip to content',
@@ -1476,9 +1478,6 @@ export const en = {
   'appr.empty': 'Nothing waiting for approval',
   'appr.emptyBody': 'Production deployments, rollbacks and redeploys appear here.',
   'appr.yours': 'your request',
-  'appr.revisions': 'Nginx revisions',
-  'appr.revisionsNote':
-    'Nginx revision approvals are made from each application’s Nginx tab (no fleet-wide revision list in the API yet).',
   'dep.out.stopPreviousFailed':
     'The new version is live, but stopping the previous container failed. It may still be running; stop it from the server or redeploy.',
   'env.invalidatesApproval':

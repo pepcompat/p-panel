@@ -22,6 +22,7 @@ PPANEL_MIN_AGENT_VERSION=0.8.0-rc.1 the 0.7.0 agent is outdated: 409 AGENT_OUTDA
 -> post-upgrade marker data -> rollback.sh <pre-upgrade dump> 0.7.0 -> data == pre-upgrade snapshot,
 marker gone, Center reports 0.7.0, both agents (0.7.0 + 0.8.0-rc.1) online, 2FA login works.
 
+From VERSION 0.9.0-rc.1 on, running this file hands over to scripts/lab/e2e_p14_upgrade.py (0.8.0-rc.1 -> current).
 Run: python3 -I scripts/lab/e2e_p8_upgrade.py --worktree <dir outside the repo>
      [--out docs/evidence/2026-11-24/p8-t02-upgrade.json] [--skip-build] [--keep-dist] [--down]
 Needs dist-release/<VERSION> from scripts/release/build.sh --save-images --sign-key .lab/p8/lab-release-signing.key
@@ -417,13 +418,19 @@ def main():
     osecret = re.search(r"secret=([A-Z2-7]+)", data(su)["otpauthUrl"]).group(1)
     st_c, _ = api("POST", "/auth/mfa/totp/confirm", tok, {"code": totp(osecret)})
     ops, ppw = "ops@ppanel.lab", "P8u-" + secrets.token_urlsafe(18)
+    # SEC-P14-01: from 0.9.0-rc.1 on, POST /users needs X-Step-Up (older releases ignore the header). The confirm
+    # above used this window's code: step up with the next window's.
+    time.sleep(31 - time.time() % 30)
+    _, sup = api("POST", "/auth/step-up", tok, {"code": totp(osecret)})
     st_u, _ = api("POST", "/users", tok, {"email": ops, "password": ppw, "displayName": "Ops admin",
-                                          "bindings": [{"roleKey": "ops_admin", "scopeType": "global"}]})
+                                          "bindings": [{"roleKey": "ops_admin", "scopeType": "global"}]},
+                  {"X-Step-Up": (data(sup) or {}).get("stepUpToken", "")})
     _, lg = api("POST", "/auth/login", body={"email": ops, "password": ppw})
     otok = data(lg)["accessToken"]
     _, su = api("POST", "/auth/mfa/totp/setup", otok)
     psecret = re.search(r"secret=([A-Z2-7]+)", data(su)["otpauthUrl"]).group(1)
     st_c2, _ = api("POST", "/auth/mfa/totp/confirm", otok, {"code": totp(psecret)})
+    time.sleep(31 - time.time() % 30)  # the owner's step-up code above is single-use: log in with the next window's
     tok, info = login_2fa(owner, opw, osecret)
     step(f"{OLD}: owner (setup token) + ops admin, both with TOTP; login requires the second factor",
          st == 201 and st_c == 200 and st_u == 201 and st_c2 == 200 and tok, login=info)
@@ -718,4 +725,11 @@ def main():
 
 
 if __name__ == "__main__":
+    if not NEW.startswith("0.8."):
+        # this journey is 0.7.0 -> 0.8.x; from 0.9.0-rc.1 the supported path is 0.8.0-rc.1 -> current
+        # (scripts/lab/e2e_p14_upgrade.py, same --worktree/--out/--down options). The helpers above stay
+        # importable for it.
+        print(f"[e2e_p8_upgrade] VERSION {NEW}: running scripts/lab/e2e_p14_upgrade.py instead", flush=True)
+        os.execv(sys.executable, [sys.executable, "-I", os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                                                     "e2e_p14_upgrade.py")] + sys.argv[1:])
     main()

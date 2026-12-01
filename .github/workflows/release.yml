@@ -160,7 +160,7 @@ jobs:
             cat dl/digest-api/api.txt dl/digest-web/web.txt
             echo '```'
             echo
-            echo "Optional MCP server image (not yet wired into install.sh; see docs/MCP_CLIENT_SETUP.md):"
+            echo "Optional MCP server image (install.sh / upgrade.sh --with-mcp pin it as PPANEL_MCP_IMAGE; docs/INSTALL.md §5):"
             echo
             echo '```'
             cat dl/digest-mcp/mcp.txt

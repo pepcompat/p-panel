@@ -200,6 +200,19 @@ export async function stepUpToken(t: TestApp, accessToken: string): Promise<stri
   return su.body.data.stepUpToken as string;
 }
 
+const stepUpCache = new Map<string, string>();
+/**
+ * `stepUpToken` once per access token (TOTP can only be enrolled once per user): P14 user / role
+ * administration needs `X-Step-Up`, so suites that create users reuse one step-up per owner session.
+ */
+export async function cachedStepUp(t: TestApp, accessToken: string): Promise<string> {
+  const hit = stepUpCache.get(accessToken);
+  if (hit) return hit;
+  const su = await stepUpToken(t, accessToken);
+  stepUpCache.set(accessToken, su);
+  return su;
+}
+
 // ---------------------------------------------------------------- agent PKI helpers
 
 const EC = { name: 'ECDSA', namedCurve: 'P-256' } as const;

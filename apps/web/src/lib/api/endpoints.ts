@@ -85,9 +85,15 @@ export const enrollmentsApi = {
 
 export const usersApi = {
   list: (query?: Query) => api.list<UserRecord>('/users', { query }),
-  addBinding: (userId: string, input: CreateRoleBindingInput) =>
-    api.post<unknown>(`/users/${encodeURIComponent(userId)}/role-bindings`, input),
-  removeBinding: (bindingId: string) => api.del(`/role-bindings/${encodeURIComponent(bindingId)}`),
+  /** P14: role changes need a fresh 2FA confirmation (X-Step-Up) in every environment */
+  addBinding: (userId: string, input: CreateRoleBindingInput, stepUpToken: string) =>
+    api.post<unknown>(`/users/${encodeURIComponent(userId)}/role-bindings`, input, {
+      headers: { 'X-Step-Up': stepUpToken },
+    }),
+  removeBinding: (bindingId: string, stepUpToken: string) =>
+    api.del(`/role-bindings/${encodeURIComponent(bindingId)}`, {
+      headers: { 'X-Step-Up': stepUpToken },
+    }),
 };
 
 export const auditApi = {

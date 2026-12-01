@@ -27,6 +27,9 @@ import urllib.parse
 import urllib.request
 import uuid
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _labauth  # noqa: E402 - SEC-P14-01: lab owner login with TOTP + step-up for user creation
+
 API = "http://localhost:4000/api/v1"
 NODE = "ppanel-lab-node-b"
 AGENT = "/opt/ppanel-agent/ppanel-agent-linux-arm64"
@@ -146,13 +149,13 @@ def lab_reset():
 def main():
     lab_reset()
     img = images()
-    creator = login("superadmin@ppanel.local", "password")
+    creator = _labauth.owner_login()
 
     # approver (used only if an approval is required in this environment)
     pw = secrets.token_urlsafe(18)
     approver_email = f"e2e-p4-approver-{int(time.time())}@ppanel.local"
     call("POST", "/users", creator, {"email": approver_email, "password": pw, "displayName": "E2E P4 approver",
-                                     "bindings": [{"roleKey": "ops_admin", "scopeType": "global"}]}, expect=201)
+                                     "bindings": [{"roleKey": "ops_admin", "scopeType": "global"}]}, headers=_labauth.owner_step_up(creator), expect=201)
     approver = login(approver_email, pw)
     _, s = call("POST", "/auth/mfa/totp/setup", approver, expect=200)
     otp_secret = urllib.parse.parse_qs(urllib.parse.urlparse(s["data"]["otpauthUrl"]).query)["secret"][0]

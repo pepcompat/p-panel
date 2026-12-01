@@ -17,6 +17,7 @@ import path from 'node:path';
 import { encryptSecret, sha256Hex } from '../../../apps/api/src/common/crypto';
 import { sealDbPassword } from '../../../apps/api/src/plugins/db-credentials';
 import { uuidv7 } from '../../../apps/api/src/common/ids';
+import { hashPassword } from '../../../apps/api/src/auth/password';
 import { credentialAad, generateEd25519 } from '../../../apps/api/src/ssh/ssh-keys';
 
 export const MARK_A = 'MARKA7x9';
@@ -120,19 +121,38 @@ export interface World {
   aSecrets: string[];
 }
 
+/**
+ * Fixture users are inserted directly (like the dev seeder): since P14 (SEC-P14-01) `POST /users`
+ * needs step-up, and enrolling the owner's TOTP here would change every suite that enrols it itself.
+ * The API path (step-up, audit) is covered by rbac-admin.spec and tests/security/high-risk.
+ */
 async function createUser(
   t: TestApp,
-  owner: string,
+  ownerId: string,
   email: string,
   bindings: Array<Record<string, string>>,
 ): Promise<string> {
-  const r = await t.http
-    .post('/api/v1/users')
-    .set(bearer(owner))
-    .send({ email, password: PASSWORD, displayName: email.split('@')[0], bindings });
-  if (r.status !== 201)
-    throw new Error(`create user ${email}: ${r.status} ${JSON.stringify(r.body)}`);
-  return r.body.data.user.id as string;
+  const id = uuidv7();
+  await t.prisma.user.create({
+    data: {
+      id,
+      email,
+      displayName: email.split('@')[0]!,
+      passwordHash: await hashPassword(PASSWORD),
+    },
+  });
+  for (const b of bindings)
+    await t.prisma.roleBinding.create({
+      data: {
+        id: uuidv7(),
+        userId: id,
+        roleKey: b.roleKey!,
+        scopeType: b.scopeType!,
+        scopeId: b.scopeId ?? null,
+        createdById: ownerId,
+      },
+    });
+  return id;
 }
 
 export async function loginEmail(t: TestApp, email: string, password = PASSWORD): Promise<string> {
@@ -992,18 +1012,18 @@ export async function buildWorld(
   if (en.status !== 201) throw new Error(`enrollment: ${en.status} ${JSON.stringify(en.body)}`);
   const enrollmentProd = en.body.data.enrollment?.id ?? en.body.data.id;
 
-  const targetUser = await createUser(t, owner, `target-${MARK_A.toLowerCase()}@ppanel.local`, [
+  const targetUser = await createUser(t, ownerId, `target-${MARK_A.toLowerCase()}@ppanel.local`, [
     { roleKey: 'viewer', scopeType: 'server', scopeId: serverA },
   ]);
   const targetBinding = (await db.roleBinding.findFirstOrThrow({ where: { userId: targetUser } }))
     .id;
-  await createUser(t, owner, 'scoped-b@ppanel.local', [
+  await createUser(t, ownerId, 'scoped-b@ppanel.local', [
     { roleKey: 'ops_admin', scopeType: 'server', scopeId: serverB },
   ]);
-  await createUser(t, owner, 'scoped-owner-b@ppanel.local', [
+  await createUser(t, ownerId, 'scoped-owner-b@ppanel.local', [
     { roleKey: 'platform_owner', scopeType: 'server', scopeId: serverB },
   ]);
-  await createUser(t, owner, 'scoped-viewer-b@ppanel.local', [
+  await createUser(t, ownerId, 'scoped-viewer-b@ppanel.local', [
     { roleKey: 'viewer', scopeType: 'server', scopeId: serverB },
   ]);
 

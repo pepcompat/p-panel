@@ -69,7 +69,7 @@ export function RevokeDialog({
       closeLabel={t('common.close')}
       badge={
         <ToneBadge tone="crit" glyph={false} className="self-start font-mono text-[11.5px]">
-          destructive
+          {t('p14.destructive')}
         </ToneBadge>
       }
       title={t('revoke.title', { name: server.name })}

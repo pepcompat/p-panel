@@ -11,7 +11,7 @@ import {
 } from '@ppanel/shared-contracts';
 import { useI18n } from '@/i18n/provider';
 import { useAuth } from '@/lib/auth/auth-provider';
-import { usersApi } from '@/lib/api/endpoints';
+import { authApi, usersApi } from '@/lib/api/endpoints';
 import { isApiError, toApiError, type ApiError } from '@/lib/api/errors';
 import type { UserRecord } from '@/lib/api/types';
 import { qk } from '@/lib/queries';
@@ -25,6 +25,7 @@ import { Field, Input, Select } from '@/components/ui/form';
 import { GatedButton } from '@/components/ui/gated-button';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { EmptyState, ErrorState, ForbiddenState, Notice } from '@/components/ui/states';
+import { StepUpField } from '@/components/p3/bits';
 
 const SCOPES: ScopeType[] = ['global', 'environment', 'project', 'server'];
 
@@ -41,17 +42,22 @@ function AddBindingDialog({ user, onClose }: { user: UserRecord; onClose: () => 
   const [roleKey, setRoleKey] = useState<RoleKey>('viewer');
   const [scopeType, setScopeType] = useState<ScopeType>('environment');
   const [scopeId, setScopeId] = useState<string>('development');
+  const [otp, setOtp] = useState('');
+  const { me } = useAuth();
+  const otpReady = !!me?.mfaEnabled && /^\d{6}$/.test(otp);
   const m = useMutation<unknown, ApiError>({
-    mutationFn: () =>
-      usersApi
-        .addBinding(user.id, {
-          roleKey,
-          scopeType,
-          scopeId: scopeType === 'global' ? undefined : scopeId.trim(),
-        })
-        .catch((e) => {
-          throw toApiError(e);
-        }),
+    mutationFn: async () => {
+      try {
+        const { stepUpToken } = await authApi.stepUp(otp);
+        return await usersApi.addBinding(
+          user.id,
+          { roleKey, scopeType, scopeId: scopeType === 'global' ? undefined : scopeId.trim() },
+          stepUpToken,
+        );
+      } catch (e) {
+        throw toApiError(e);
+      }
+    },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: qk.users });
       toast(t('binding.added'), 'ok');
@@ -70,7 +76,7 @@ function AddBindingDialog({ user, onClose }: { user: UserRecord; onClose: () => 
           <Button onClick={onClose}>{t('common.cancel')}</Button>
           <Button
             variant="primary"
-            disabled={m.isPending || (scopeType !== 'global' && !scopeId.trim())}
+            disabled={m.isPending || !otpReady || (scopeType !== 'global' && !scopeId.trim())}
             onClick={() => m.mutate()}
           >
             {m.isPending ? t('common.saving') : t('binding.add')}
@@ -133,6 +139,7 @@ function AddBindingDialog({ user, onClose }: { user: UserRecord; onClose: () => 
           )}
         </Field>
       )}
+      <StepUpField value={otp} onChange={setOtp} hint={t('p14.users.stepUpHint')} />
       {m.error && Object.keys(fe).length === 0 && <ErrorState error={m.error} />}
     </Dialog>
   );
@@ -150,11 +157,18 @@ function RemoveBindingDialog({
   const { t } = useI18n();
   const qc = useQueryClient();
   const toast = useToast();
+  const [otp, setOtp] = useState('');
+  const { me } = useAuth();
+  const otpReady = !!me?.mfaEnabled && /^\d{6}$/.test(otp);
   const m = useMutation<unknown, ApiError>({
-    mutationFn: () =>
-      usersApi.removeBinding(binding.id).catch((e) => {
+    mutationFn: async () => {
+      try {
+        const { stepUpToken } = await authApi.stepUp(otp);
+        return await usersApi.removeBinding(binding.id, stepUpToken);
+      } catch (e) {
         throw toApiError(e);
-      }),
+      }
+    },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: qk.users });
       toast(t('binding.removed'), 'ok');
@@ -175,12 +189,13 @@ function RemoveBindingDialog({
       footer={
         <>
           <Button onClick={onClose}>{t('common.cancel')}</Button>
-          <Button variant="danger" disabled={m.isPending} onClick={() => m.mutate()}>
+          <Button variant="danger" disabled={m.isPending || !otpReady} onClick={() => m.mutate()}>
             {m.isPending ? t('common.saving') : t('common.confirm')}
           </Button>
         </>
       }
     >
+      <StepUpField value={otp} onChange={setOtp} hint={t('p14.users.stepUpHint')} />
       {m.error && <ErrorState error={m.error} />}
     </Dialog>
   );

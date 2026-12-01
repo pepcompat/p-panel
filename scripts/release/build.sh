@@ -9,14 +9,14 @@
 #   --sign-key FILE    ed25519 private key (PEM): writes SHA256SUMS.sig + ppanel-release.pub and embeds the
 #                      public key in install-agent.sh. Without it the release is UNSIGNED.
 #   --platform P       image platform for the local --load build (default: linux/<host arch>)
-#   --image-prefix P   tag prefix for the images (default '' → ppanel-api:<v>, ppanel-web:<v>)
-#   --save-images      also `docker save` both images to <out>/images/*.tar (offline installs, lab E2E)
+#   --image-prefix P   tag prefix for the images (default '' → ppanel-api:<v>, ppanel-web:<v>, ppanel-mcp:<v>)
+#   --save-images      also `docker save` the images to <out>/images/*.tar (offline installs, lab E2E)
 #   --skip-images / --skip-agent   build only part of the release
 #
 # Output (<out>/):
 #   ppanel-agent-linux-amd64, ppanel-agent-linux-arm64, install-agent.sh,
 #   ppanel-center-<v>.tar.gz (infra/release + Center backup scripts + VERSION),
-#   SHA256SUMS [, SHA256SUMS.sig, ppanel-release.pub] [, images/ppanel-{api,web}-<v>.tar]
+#   SHA256SUMS [, SHA256SUMS.sig, ppanel-release.pub] [, images/ppanel-{api,web,mcp}-<v>.tar]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -65,7 +65,8 @@ log "pPanel $VERSION (commit $COMMIT, $BUILD_DATE) → $OUT"
 
 # ---------------------------------------------------------------- images
 if [ "$IMAGES" -eq 1 ]; then
-  for svc in api web; do
+  # mcp = the optional MCP server (compose profile `mcp`, P13); built for every release like api/web
+  for svc in api web mcp; do
     tag="${PREFIX}ppanel-${svc}:${VERSION}"
     log "image $tag ($PLATFORM)"
     docker buildx build --platform "$PLATFORM" --load \

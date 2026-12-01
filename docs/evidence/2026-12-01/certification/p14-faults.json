@@ -1,0 +1,516 @@
+{
+  "suite": "p14-faults",
+  "contract": "docs/P14_CERTIFICATION_CONTRACT.md \u00a72 P14-05 + P14-T1 + P14-T2",
+  "lab": "LAB ONLY (containers, not VMs)",
+  "ranAt": "2026-12-01T05:24:23Z",
+  "updatedAt": "2026-12-01T05:34:31Z",
+  "durationSec": 608,
+  "commit": "60db030f43123565f4756df5effa9b22c3ada198",
+  "dirty": [
+    "M apps/agent/VERSION",
+    " M apps/api/package.json",
+    " M apps/api/src/version/build-info.ts",
+    " M apps/api/test/unit/p8-version.spec.ts",
+    " M apps/mcp/package.json",
+    " M apps/mcp/src/config.ts",
+    " M apps/web/package.json",
+    " M apps/web/playwright.config.ts",
+    " M apps/web/src/app/not-found.tsx",
+    " M apps/web/src/components/p10/terminal-pane.tsx",
+    " M apps/web/src/components/p11/cloud-tab.tsx",
+    " M apps/web/src/components/p12/databases-view.tsx",
+    " M apps/web/src/components/p12/runtimes-view.tsx",
+    " M apps/web/src/components/p13/approval-inbox.tsx",
+    " M apps/web/src/components/p4/git-source.tsx",
+    " M apps/web/src/components/p4/wizard-steps.tsx",
+    " M apps/web/src/components/p6/restore-wizard.tsx",
+    " M apps/web/src/components/p9/diagnostics.tsx",
+    " D apps/web/src/components/preview/infrastructure.tsx",
+    " D apps/web/src/components/preview/observe.tsx",
+    " D apps/web/src/components/preview/operate.tsx",
+    " M apps/web/src/components/servers/detail/proposed-tab.tsx",
+    " M apps/web/src/components/servers/detail/revoke-dialog.tsx",
+    " M apps/web/src/components/servers/server-card.tsx",
+    " M apps/web/src/components/settings/audit-view.tsx",
+    " M apps/web/src/i18n/en.ts",
+    " M apps/web/src/i18n/p10.ts",
+    " M apps/web/src/i18n/p4b.ts",
+    " M apps/web/src/i18n/p6.ts",
+    " M apps/web/src/i18n/p9.ts",
+    " M apps/web/src/i18n/th.ts",
+    " M apps/web/src/lib/config.ts",
+    " M apps/web/src/lib/p6-gates.ts",
+    " M apps/web/src/lib/p9-gates.ts",
+    " M apps/web/tests/e2e/p13.spec.ts",
+    " M apps/web/tests/unit/server-card.test.tsx",
+    " M apps/web/tsconfig.tsbuildinfo",
+    " M packages/shared-contracts/package.json",
+    " M packages/shared-contracts/src/index.ts",
+    "?? apps/api/prisma/migrations/20261201100000_p11_firewall/ROLLBACK.md",
+    "?? apps/api/prisma/migrations/20261202100000_p12_plugins/ROLLBACK.md",
+    "?? apps/api/prisma/migrations/20261203100000_p13_mcp/ROLLBACK.md",
+    "?? apps/web/src/components/p14/",
+    "?? apps/web/src/i18n/p14.ts",
+    "?? apps/web/tests/e2e/p14-locale.spec.ts",
+    "?? apps/web/tests/e2e/warmup.setup.ts",
+    "?? apps/web/tests/i18n-curated.ts",
+    "?? apps/web/tests/unit/i18n-hardcoded.test.ts",
+    "?? apps/web/tests/unit/i18n-th-parity.test.ts",
+    "?? apps/web/tests/unit/p14.test.tsx",
+    "?? packages/shared-contracts/src/high-risk.ts"
+  ],
+  "final": true,
+  "center": {
+    "env": [
+      "PPANEL_AGENT_BIN_DIR",
+      "PPANEL_CENTER_DEST_CIDRS",
+      "PPANEL_CENTER_SOURCE_CIDRS",
+      "PPANEL_CERT_EVIDENCE_DIR",
+      "PPANEL_CHAOS_EVIDENCE_DIR",
+      "PPANEL_DO_API_BASE",
+      "PPANEL_FIREWALL_SWEEP_INTERVAL_MS",
+      "PPANEL_GATEWAY_HOSTNAMES",
+      "PPANEL_GATEWAY_LISTENERS",
+      "PPANEL_LOKI_URL",
+      "PPANEL_MCP_RESOURCE_URL",
+      "PPANEL_MCP_SERVICE_SECRET",
+      "PPANEL_METRICS_SCRAPE_TOKEN_FILE",
+      "PPANEL_PRIVATE_GATEWAY_URL",
+      "PPANEL_PROMETHEUS_URL",
+      "PPANEL_PUBLIC_API_URL",
+      "PPANEL_PUBLIC_GATEWAY_URL",
+      "PPANEL_PUBLIC_WEB_URL",
+      "PPANEL_SMTP_FROM",
+      "PPANEL_SMTP_URL",
+      "PPANEL_SSH_LAB_ENDPOINTS",
+      "PPANEL_TELEGRAM_API_BASE",
+      "PPANEL_WEBHOOK_ALLOWLIST",
+      "PPANEL_WEBHOOK_HTTP_ALLOWLIST"
+    ],
+    "bootSec": 1.28
+  },
+  "outages": [
+    {
+      "type": "outage",
+      "component": "gateway (lab-gateway, single instance)",
+      "domain": "static.example.lab",
+      "start": "2026-12-01T05:31:19Z",
+      "end": "2026-12-01T05:32:17Z",
+      "durationSec": 57.4,
+      "injectedSec": 57.3,
+      "gatewayRequests": 8,
+      "gatewayFailed": 8,
+      "directOriginAvailability": "100%",
+      "haClaimed": false,
+      "note": "P14-T2: the Gateway is a single point of failure for gateway-routed domains; no HA is claimed (docs/NETWORK_TOPOLOGY.md). Direct origins are unaffected."
+    }
+  ],
+  "steps": [
+    {
+      "step": "setup: Center (public + private listeners, observability, SSH/firewall lab env, MCP AS) + MCP server up; operator, approver, AI owner with TOTP; lab targets reset; lab-node-d (storage-full node) up",
+      "retiredServers": 1,
+      "removedGateways": 1,
+      "removedManagedContainers": 2,
+      "vmDiskPct": 83,
+      "result": "PASS",
+      "at": "2026-12-01T05:25:00Z"
+    },
+    {
+      "step": "fleet: node-a static.example.lab adopted (managed); node-b managed container app serving; lab-gateway (production) route static.example.lab -> node-a applied after a second person's approval; all three answer 200",
+      "servers": {
+        "node-a": "01a23010-4751-70d1-93e0-2985aab24a63",
+        "node-b": "01a23010-4853-7426-ba8b-1bddf44611fa",
+        "gateway": "01a23010-4937-71d3-a8d8-53bb4d89d1d4"
+      },
+      "gatewayPlan": "applied",
+      "deploy": "succeeded",
+      "sites": {
+        "t": "2026-12-01T05:25:21Z",
+        "direct-node-a": "200",
+        "gateway-route": "200",
+        "direct-node-b": "200"
+      },
+      "result": "PASS",
+      "at": "2026-12-01T05:25:22Z"
+    },
+    {
+      "step": "P14-T1 Center stopped: the managed direct site (node-a), the gateway route and the managed container (node-b) keep serving 200; every agent process stays up",
+      "outageSec": 36,
+      "samples": [
+        {
+          "t": "2026-12-01T05:25:33Z",
+          "direct-node-a": "200",
+          "gateway-route": "200",
+          "direct-node-b": "200"
+        },
+        {
+          "t": "2026-12-01T05:25:36Z",
+          "direct-node-a": "200",
+          "gateway-route": "200",
+          "direct-node-b": "200"
+        },
+        {
+          "t": "2026-12-01T05:25:39Z",
+          "direct-node-a": "200",
+          "gateway-route": "200",
+          "direct-node-b": "200"
+        },
+        {
+          "t": "2026-12-01T05:25:42Z",
+          "direct-node-a": "200",
+          "gateway-route": "200",
+          "direct-node-b": "200"
+        },
+        {
+          "t": "2026-12-01T05:25:45Z",
+          "direct-node-a": "200",
+          "gateway-route": "200",
+          "direct-node-b": "200"
+        },
+        {
+          "t": "2026-12-01T05:25:49Z",
+          "direct-node-a": "200",
+          "gateway-route": "200",
+          "direct-node-b": "200"
+        },
+        {
+          "t": "2026-12-01T05:25:52Z",
+          "direct-node-a": "200",
+          "gateway-route": "200",
+          "direct-node-b": "200"
+        },
+        {
+          "t": "2026-12-01T05:25:55Z",
+          "direct-node-a": "200",
+          "gateway-route": "200",
+          "direct-node-b": "200"
+        }
+      ],
+      "agentsAlive": {
+        "node-a": true,
+        "node-b": true,
+        "gateway": true
+      },
+      "result": "PASS",
+      "at": "2026-12-01T05:25:58Z"
+    },
+    {
+      "step": "P14-05 Center down -> agents queue and reconnect: every agent heartbeats again after the restart; the 60 access-log lines produced during the outage were buffered and delivered to Loki",
+      "bootSec": 0.77,
+      "firstHeartbeatAfterRestartSec": {
+        "node-a": 27.7,
+        "node-b": 22.8,
+        "gateway": 23.5
+      },
+      "delivered": 60,
+      "result": "PASS",
+      "at": "2026-12-01T05:26:27Z"
+    },
+    {
+      "step": "P14-05 agent offline: node-b goes stale -> offline; workloads keep running (managed container running, direct + gateway sites 200 throughout - P14-T1 with every agent stopped); a server_offline alert fires",
+      "statusTransitions": [
+        [
+          0,
+          "online"
+        ],
+        [
+          41,
+          "stale"
+        ],
+        [
+          118,
+          "offline"
+        ]
+      ],
+      "samples": 24,
+      "lastSample": {
+        "t": "2026-12-01T05:28:26Z",
+        "direct-node-a": "200",
+        "gateway-route": "200",
+        "direct-node-b": "200"
+      },
+      "containerRunning": "true",
+      "incident": {
+        "id": "01a23013-e21d-7f5a-b7bd-ad201c56817f",
+        "status": "firing"
+      },
+      "firedAfterSec": 154,
+      "result": "PASS",
+      "at": "2026-12-01T05:29:01Z"
+    },
+    {
+      "step": "P14-05 agent offline recovery: agents restarted -> online; the incident auto-resolves",
+      "timeline": [
+        "fired",
+        "resolved"
+      ],
+      "result": "PASS",
+      "at": "2026-12-01T05:29:14Z"
+    },
+    {
+      "step": "P14-05 job redelivery: a container.restart leased by a partitioned agent is never executed twice - lease expires, late ack/result 409, the real agent never receives it, the container was not restarted",
+      "jobId": "01a23014-209f-76ac-bfc2-a3a310fd43b7",
+      "expiredAfterSec": 108,
+      "lateAck": [
+        409,
+        "TASK_EXPIRED"
+      ],
+      "lateResult": [
+        409,
+        "TASK_EXPIRED"
+      ],
+      "containerBefore": "2026-12-01T05:25:09.734273626Z 0 running",
+      "containerAfter": "2026-12-01T05:25:09.734273626Z 0 running",
+      "agentLogLines": "",
+      "result": "PASS",
+      "at": "2026-12-01T05:31:03Z"
+    },
+    {
+      "step": "P14-05 idempotency: the same Idempotency-Key twice -> one deployment (the replay returns the first)",
+      "first": [
+        202,
+        "01a23015-c65a-7cbe-a466-b35bb3db8916"
+      ],
+      "replay": [
+        200,
+        "01a23015-c65a-7cbe-a466-b35bb3db8916"
+      ],
+      "created": 1,
+      "result": "PASS",
+      "at": "2026-12-01T05:31:17Z"
+    },
+    {
+      "step": "P14-T2 gateway unavailable (lab-gateway paused): the gateway-routed domain FAILS while both direct origins keep serving 200; recorded as an outage (no HA claimed); route serves again after recovery",
+      "outage": {
+        "type": "outage",
+        "component": "gateway (lab-gateway, single instance)",
+        "domain": "static.example.lab",
+        "start": "2026-12-01T05:31:19Z",
+        "end": "2026-12-01T05:32:17Z",
+        "durationSec": 57.4,
+        "injectedSec": 57.3,
+        "gatewayRequests": 8,
+        "gatewayFailed": 8,
+        "directOriginAvailability": "100%",
+        "haClaimed": false,
+        "note": "P14-T2: the Gateway is a single point of failure for gateway-routed domains; no HA is claimed (docs/NETWORK_TOPOLOGY.md). Direct origins are unaffected."
+      },
+      "samples": [
+        {
+          "t": "2026-12-01T05:31:19Z",
+          "direct-node-a": "200",
+          "gateway-route": "000",
+          "direct-node-b": "200"
+        },
+        {
+          "t": "2026-12-01T05:31:26Z",
+          "direct-node-a": "200",
+          "gateway-route": "000",
+          "direct-node-b": "200"
+        },
+        {
+          "t": "2026-12-01T05:31:34Z",
+          "direct-node-a": "200",
+          "gateway-route": "000",
+          "direct-node-b": "200"
+        },
+        {
+          "t": "2026-12-01T05:31:41Z",
+          "direct-node-a": "200",
+          "gateway-route": "000",
+          "direct-node-b": "200"
+        },
+        {
+          "t": "2026-12-01T05:31:48Z",
+          "direct-node-a": "200",
+          "gateway-route": "000",
+          "direct-node-b": "200"
+        },
+        {
+          "t": "2026-12-01T05:31:55Z",
+          "direct-node-a": "200",
+          "gateway-route": "000",
+          "direct-node-b": "200"
+        },
+        {
+          "t": "2026-12-01T05:32:02Z",
+          "direct-node-a": "200",
+          "gateway-route": "000",
+          "direct-node-b": "200"
+        },
+        {
+          "t": "2026-12-01T05:32:09Z",
+          "direct-node-a": "200",
+          "gateway-route": "000",
+          "direct-node-b": "200"
+        }
+      ],
+      "result": "PASS",
+      "at": "2026-12-01T05:32:17Z"
+    },
+    {
+      "step": "P14-05 revoked MCP client: a queued deployment + job exist; after the revoke the next tool call on the live token is 401 and no new token is issued; the deployment and its job are cancelled (CANCELLED_BY_REVOCATION) and never run when the agent is back",
+      "created": "pulling",
+      "deployment": "01a23017-000c-7c31-b7b5-4cf3fb78e482",
+      "jobsBefore": [
+        "queued"
+      ],
+      "revoke": [
+        "01a23017-000c-7c31-b7b5-4cf3fb78e482"
+      ],
+      "nextCall": 401,
+      "www": "Bearer error=\"invalid_token\", error_description=\"token rejected by the authorization server: Subject token is invalid, expired or revoked\", resource_metadata=\"http://localhost:4200/.well-known/oauth-protected-resource/mcp\"",
+      "newToken": [
+        400,
+        "invalid_grant"
+      ],
+      "deploymentAfter": [
+        "cancelled",
+        "CANCELLED_BY_REVOCATION"
+      ],
+      "jobsAfter": [
+        [
+          "cancelled",
+          "CANCELLED"
+        ]
+      ],
+      "jobsFinal": [
+        "cancelled"
+      ],
+      "containers": "",
+      "result": "PASS",
+      "at": "2026-12-01T05:32:53Z"
+    },
+    {
+      "step": "P14-05 host-key mismatch: after `p10-ssh.sh rekey` the session is refused with 4409 SSH_HOST_KEY_MISMATCH before any authentication attempt (a baseline session worked before)",
+      "baseline": 1000,
+      "ws": {
+        "upgradeStatus": 101,
+        "closeCode": 4409,
+        "closeReason": "host key mismatch",
+        "error": null,
+        "stdoutBytes": 0,
+        "messages": [
+          {
+            "type": "error",
+            "code": "SSH_HOST_KEY_MISMATCH",
+            "message": "The server presented a host key that is not trusted; no authentication was attempted"
+          },
+          {
+            "type": "closing",
+            "reason": "host_key_mismatch"
+          }
+        ]
+      },
+      "sshdAuthLines": [
+        "Accepted key ED25519 SHA256:77PaS9GPU+zgdSMhKk3nsG4uWkr+KzXyiXww53qRaIE found at /home/ops/.ssh/authorized_keys:3",
+        "Postponed publickey for ops from 172.20.0.1 port 59866 ssh2 [preauth]",
+        "Accepted key ED25519 SHA256:77PaS9GPU+zgdSMhKk3nsG4uWkr+KzXyiXww53qRaIE found at /home/ops/.ssh/authorized_keys:3"
+      ],
+      "result": "FAIL",
+      "at": "2026-12-01T05:33:03Z"
+    },
+    {
+      "step": "P14-05 firewall lockout blocked by the validator: inbound default drop without SSH from the Center -> 422 LOCKOUT_SSH (validate shows it too); no firewall job queued; `inet ppanel` unchanged",
+      "status": 422,
+      "codes": [
+        "LOCKOUT_SSH",
+        "MANAGEMENT_LOCKOUT"
+      ],
+      "result": "PASS",
+      "at": "2026-12-01T05:33:06Z"
+    },
+    {
+      "step": "P14-05 firewall: on a simulated disconnect right after apply (p11-fw.sh cut node-f1) nothing confirms; the host watchdog restores the previous `inet ppanel` at the deadline; the agent reports rolled_back",
+      "firstApply": "completed",
+      "targetAtCut": {
+        "stage": "batch",
+        "position": 0,
+        "status": "verifying",
+        "applyId": "01a23017-d8ce-7f6f-af7d-dc539709d41e",
+        "errorCode": null,
+        "verification": {
+          "sshTcp": [],
+          "probeOk": true,
+          "checkedAt": null,
+          "heartbeatAfterApply": null
+        }
+      },
+      "appliedRules": [
+        "p14-marker",
+        "ssh-center",
+        "web"
+      ],
+      "restoredAfterSec": 30.9,
+      "outcome": {
+        "applyId": "01a23017-d8ce-7f6f-af7d-dc539709d41e",
+        "status": "rolled_back",
+        "reason": "WATCHDOG_DEADLINE",
+        "at": "2026-12-01T05:33:49.013Z",
+        "restoredSha256": "493c51bdc633d7959ca280927e3c2f03345c580f935a2a17392f25c22cf40b81",
+        "verified": true
+      },
+      "rollout": "failed",
+      "target": {
+        "stage": "batch",
+        "position": 0,
+        "status": "rolled_back",
+        "applyId": "01a23017-d8ce-7f6f-af7d-dc539709d41e",
+        "errorCode": "WATCHDOG_DEADLINE",
+        "verification": {
+          "sshTcp": [],
+          "probeOk": true,
+          "checkedAt": "2026-12-01T05:33:33.390Z",
+          "heartbeatAfterApply": false
+        }
+      },
+      "result": "PASS",
+      "at": "2026-12-01T05:33:56Z"
+    },
+    {
+      "step": "P14-05 storage full (node-d root fs > 90 %): preflight refuses with DISK_LOW; the deployment fails at preflight with no job and nothing applied on the node (no managed route, no container)",
+      "df": "tmpfs              49152 47616      1536  97% /p14root",
+      "diskPct": 96.9,
+      "preflightBefore": {
+        "check": "disk",
+        "ok": true,
+        "message": "Disk 18.2% used"
+      },
+      "preflightAfter": {
+        "check": "disk",
+        "ok": false,
+        "code": "DISK_LOW",
+        "message": "Disk 96.9% used (\u2265 90%)",
+        "details": {
+          "diskPct": 96.9
+        }
+      },
+      "failingChecks": [
+        "MANAGED_ROUTING_DISABLED",
+        "DISK_LOW"
+      ],
+      "deployment": "failed",
+      "deploymentError": "MANAGED_ROUTING_DISABLED",
+      "jobsBefore": "0",
+      "jobsAfter": "0",
+      "result": "PASS",
+      "at": "2026-12-01T05:34:14Z"
+    },
+    {
+      "step": "P14-05 storage freed: the next heartbeat reports the space and the disk preflight passes again",
+      "preflight": {
+        "check": "disk",
+        "ok": true,
+        "message": "Disk 18.2% used"
+      },
+      "result": "PASS",
+      "at": "2026-12-01T05:34:29Z"
+    }
+  ],
+  "summary": {
+    "pass": 14,
+    "fail": 1,
+    "blocked": 0,
+    "total": 15
+  }
+}

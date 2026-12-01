@@ -1,0 +1,533 @@
+{
+  "certification": "P14 (docs/P14_CERTIFICATION_CONTRACT.md \u00a72)",
+  "lab": "LAB ONLY",
+  "commit": "60db030f43123565f4756df5effa9b22c3ada198",
+  "dirty": [
+    "M .github/workflows/release.yml",
+    " M VERSION",
+    " M apps/agent/VERSION",
+    " M apps/api/package.json",
+    " M apps/api/src/users/users.controller.ts",
+    " M apps/api/src/users/users.service.ts",
+    " M apps/api/src/version/build-info.ts",
+    " M apps/api/test/integration/helpers.ts",
+    " M apps/api/test/integration/observability-real.spec.ts",
+    " M apps/api/test/integration/observability.spec.ts",
+    " M apps/api/test/integration/rbac-admin.spec.ts",
+    " M apps/api/test/unit/p8-version.spec.ts",
+    " M apps/mcp/package.json",
+    " M apps/mcp/src/config.ts",
+    " M apps/web/package.json",
+    " M apps/web/playwright.config.ts",
+    " M apps/web/src/app/not-found.tsx",
+    " M apps/web/src/components/p10/terminal-pane.tsx",
+    " M apps/web/src/components/p11/cloud-tab.tsx",
+    " M apps/web/src/components/p12/databases-view.tsx",
+    " M apps/web/src/components/p12/runtimes-view.tsx",
+    " M apps/web/src/components/p13/approval-inbox.tsx",
+    " M apps/web/src/components/p4/git-source.tsx",
+    " M apps/web/src/components/p4/wizard-steps.tsx",
+    " M apps/web/src/components/p6/restore-wizard.tsx",
+    " M apps/web/src/components/p9/diagnostics.tsx",
+    " D apps/web/src/components/preview/infrastructure.tsx",
+    " D apps/web/src/components/preview/observe.tsx",
+    " D apps/web/src/components/preview/operate.tsx",
+    " M apps/web/src/components/servers/detail/proposed-tab.tsx",
+    " M apps/web/src/components/servers/detail/revoke-dialog.tsx",
+    " M apps/web/src/components/servers/server-card.tsx",
+    " M apps/web/src/components/settings/audit-view.tsx",
+    " M apps/web/src/components/settings/users-view.tsx",
+    " M apps/web/src/i18n/en.ts",
+    " M apps/web/src/i18n/p10.ts",
+    " M apps/web/src/i18n/p4b.ts",
+    " M apps/web/src/i18n/p6.ts",
+    " M apps/web/src/i18n/p9.ts",
+    " M apps/web/src/i18n/th.ts",
+    " M apps/web/src/lib/api/endpoints.ts",
+    " M apps/web/src/lib/config.ts",
+    " M apps/web/src/lib/p6-gates.ts",
+    " M apps/web/src/lib/p9-gates.ts",
+    " M apps/web/src/mocks/adapter.ts",
+    " M apps/web/tests/e2e/journeys/lib.ts",
+    " M apps/web/tests/e2e/journeys/seed.setup.ts",
+    " M apps/web/tests/e2e/p13.spec.ts",
+    " M apps/web/tests/unit/server-card.test.tsx",
+    " M apps/web/tsconfig.tsbuildinfo",
+    " M docs/API_CONTRACTS.md",
+    " M docs/ARCHITECTURE.md",
+    " M docs/COMPATIBILITY.md",
+    " M docs/DECISIONS.md",
+    " M docs/DEPLOYMENT_RUNBOOK.md",
+    " M docs/FEATURE_MATRIX.md",
+    " M docs/IMPLEMENTATION_STATUS.md",
+    " M docs/INSTALL.md",
+    " M docs/MIGRATION_RUNBOOK.md",
+    " M docs/RECOVERY_RUNBOOK.md",
+    " M docs/RELEASE_CONTRACT.md",
+    " M docs/SECURITY_TEST_REPORT.md",
+    " M docs/SECURITY_THREAT_MODEL.md",
+    " M docs/UPGRADE_RUNBOOK.md",
+    " M infra/compose/lab.yml",
+    " M infra/lab/README.md",
+    " M infra/lab/ubuntu/README.md",
+    " M infra/release/Caddyfile",
+    " M infra/release/compose.yml",
+    " M infra/release/env.template",
+    " M infra/release/install.sh",
+    " M infra/release/rollback.sh",
+    " M infra/release/upgrade.sh",
+    " M package.json",
+    " M packages/shared-contracts/package.json",
+    " M packages/shared-contracts/src/index.ts",
+    " M scripts/chaos/_lib.py",
+    " M scripts/chaos/center_outage.py",
+    " M scripts/lab/__pycache__/e2e_p5.cpython-314.pyc",
+    " M scripts/lab/__pycache__/e2e_p6.cpython-314.pyc",
+    " M scripts/lab/e2e_p10.py",
+    " M scripts/lab/e2e_p11.py",
+    " M scripts/lab/e2e_p12.py",
+    " M scripts/lab/e2e_p13.py",
+    " M scripts/lab/e2e_p3.py",
+    " M scripts/lab/e2e_p4.py",
+    " M scripts/lab/e2e_p4b.py",
+    " M scripts/lab/e2e_p5.py",
+    " M scripts/lab/e2e_p6.py",
+    " M scripts/lab/e2e_p8_install.py",
+    " M scripts/lab/e2e_p8_upgrade.py",
+    " M scripts/lab/e2e_p9.py",
+    " M scripts/release/build.sh",
+    " M scripts/release/set-version.sh",
+    " M tests/security/README.md",
+    " M tests/security/leakage/secret-leakage.spec.ts",
+    " M tests/security/lib/world.ts",
+    "?? apps/api/prisma/migrations/20261201100000_p11_firewall/ROLLBACK.md",
+    "?? apps/api/prisma/migrations/20261202100000_p12_plugins/ROLLBACK.md",
+    "?? apps/api/prisma/migrations/20261203100000_p13_mcp/ROLLBACK.md",
+    "?? apps/web/src/components/p14/",
+    "?? apps/web/src/i18n/p14.ts",
+    "?? apps/web/tests/e2e/p14-locale.spec.ts",
+    "?? apps/web/tests/e2e/p14-users.spec.ts",
+    "?? apps/web/tests/e2e/warmup.setup.ts",
+    "?? apps/web/tests/i18n-curated.ts",
+    "?? apps/web/tests/unit/i18n-hardcoded.test.ts",
+    "?? apps/web/tests/unit/i18n-th-parity.test.ts",
+    "?? apps/web/tests/unit/p14-users.test.tsx",
+    "?? apps/web/tests/unit/p14.test.tsx",
+    "?? docs/P14_CERTIFICATION_CONTRACT.md",
+    "?? docs/SLO.md",
+    "?? docs/evidence/2026-12-01/certification/",
+    "?? packages/shared-contracts/src/high-risk.ts",
+    "?? scripts/lab/_certify.py",
+    "?? scripts/lab/_labauth.py",
+    "?? scripts/lab/_p14.py",
+    "?? scripts/lab/certify.sh",
+    "?? scripts/lab/e2e_p14_faults.py",
+    "?? scripts/lab/e2e_p14_fleet.py",
+    "?? scripts/lab/e2e_p14_privileged.py",
+    "?? scripts/lab/e2e_p14_upgrade.py",
+    "?? scripts/perf/",
+    "?? scripts/security/",
+    "?? tests/security/high-risk/",
+    "?? tests/security/leakage/cross-module-leakage.spec.ts"
+  ],
+  "version": "0.9.0-rc.1",
+  "startedAt": "2026-12-01T04:58:05Z",
+  "finishedAt": "2026-12-01T06:02:40Z",
+  "durationSec": 3876,
+  "verdict": "FAIL",
+  "suiteStatus": {
+    "PASS": 17,
+    "FAIL": 3
+  },
+  "totals": {
+    "steps": 293,
+    "pass": 288,
+    "fail": 2,
+    "blocked": 0
+  },
+  "journeys": "NOT RUN in this run: the lead runs scripts/lab/journeys.sh --lab at the end (certify.sh --with-journeys)",
+  "suites": [
+    {
+      "suite": "p3",
+      "kind": "phase",
+      "status": "PASS",
+      "steps": 19,
+      "pass": 19,
+      "fail": 0,
+      "blocked": 0,
+      "exitCode": 0,
+      "durationSec": 29,
+      "startedAt": "2026-12-01T04:58:13Z",
+      "finishedAt": "2026-12-01T04:58:42Z",
+      "evidence": [
+        "docs/evidence/2026-12-01/certification/p3-e2e.json"
+      ],
+      "log": ".lab/certification/logs/p3.log"
+    },
+    {
+      "suite": "p4",
+      "kind": "phase",
+      "status": "PASS",
+      "steps": 15,
+      "pass": 15,
+      "fail": 0,
+      "blocked": 0,
+      "exitCode": 0,
+      "durationSec": 121,
+      "startedAt": "2026-12-01T04:58:49Z",
+      "finishedAt": "2026-12-01T05:00:50Z",
+      "evidence": [
+        "docs/evidence/2026-12-01/certification/p4-e2e.json"
+      ],
+      "log": ".lab/certification/logs/p4.log"
+    },
+    {
+      "suite": "p4b",
+      "kind": "phase",
+      "status": "PASS",
+      "steps": 15,
+      "pass": 14,
+      "fail": 0,
+      "blocked": 0,
+      "exitCode": 0,
+      "durationSec": 193,
+      "startedAt": "2026-12-01T05:01:08Z",
+      "finishedAt": "2026-12-01T05:04:21Z",
+      "evidence": [
+        "docs/evidence/2026-12-01/certification/p4b-e2e.json"
+      ],
+      "log": ".lab/certification/logs/p4b.log"
+    },
+    {
+      "suite": "p6",
+      "kind": "phase",
+      "status": "PASS",
+      "steps": 11,
+      "pass": 11,
+      "fail": 0,
+      "blocked": 0,
+      "exitCode": 0,
+      "durationSec": 194,
+      "startedAt": "2026-12-01T05:04:26Z",
+      "finishedAt": "2026-12-01T05:07:40Z",
+      "evidence": [
+        "docs/evidence/2026-12-01/certification/p6-e2e.json"
+      ],
+      "log": ".lab/certification/logs/p6.log"
+    },
+    {
+      "suite": "p5",
+      "kind": "phase",
+      "status": "PASS",
+      "steps": 7,
+      "pass": 7,
+      "fail": 0,
+      "blocked": 0,
+      "exitCode": 0,
+      "durationSec": 235,
+      "startedAt": "2026-12-01T05:07:51Z",
+      "finishedAt": "2026-12-01T05:11:46Z",
+      "evidence": [
+        "docs/evidence/2026-12-01/certification/p5-e2e.json"
+      ],
+      "log": ".lab/certification/logs/p5.log"
+    },
+    {
+      "suite": "chaos-setup-fleet",
+      "kind": "chaos",
+      "status": "PASS",
+      "steps": 4,
+      "pass": 4,
+      "fail": 0,
+      "blocked": 0,
+      "exitCode": 0,
+      "durationSec": 28,
+      "startedAt": "2026-12-01T05:11:51Z",
+      "finishedAt": "2026-12-01T05:12:19Z",
+      "evidence": [
+        "docs/evidence/2026-12-01/certification/chaos/p7-setup-fleet.json"
+      ],
+      "log": ".lab/certification/logs/chaos-setup-fleet.log"
+    },
+    {
+      "suite": "chaos-no-replay",
+      "kind": "chaos",
+      "status": "FAIL",
+      "steps": 0,
+      "pass": 0,
+      "fail": 0,
+      "blocked": 0,
+      "exitCode": 1,
+      "durationSec": 23,
+      "startedAt": "2026-12-01T05:12:21Z",
+      "finishedAt": "2026-12-01T05:12:44Z",
+      "log": ".lab/certification/logs/chaos-no-replay.log",
+      "evidenceErrors": [
+        "no fresh evidence file written (docs/evidence/2026-12-01/certification/chaos/p7-t02-no-replay.json)"
+      ],
+      "logHighlights": [
+        "Traceback (most recent call last):",
+        "IndexError: list index out of range"
+      ]
+    },
+    {
+      "suite": "chaos-nginx-failsafe",
+      "kind": "chaos",
+      "status": "PASS",
+      "steps": 7,
+      "pass": 6,
+      "fail": 0,
+      "blocked": 0,
+      "exitCode": 0,
+      "durationSec": 141,
+      "startedAt": "2026-12-01T05:12:45Z",
+      "finishedAt": "2026-12-01T05:15:06Z",
+      "evidence": [
+        "docs/evidence/2026-12-01/certification/chaos/p7-t04-nginx-failsafe.json"
+      ],
+      "log": ".lab/certification/logs/chaos-nginx-failsafe.log"
+    },
+    {
+      "suite": "chaos-center-outage",
+      "kind": "chaos",
+      "status": "FAIL",
+      "steps": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "exitCode": 1,
+      "durationSec": 1,
+      "startedAt": "2026-12-01T05:15:06Z",
+      "finishedAt": "2026-12-01T05:15:07Z",
+      "evidence": [
+        "docs/evidence/2026-12-01/certification/chaos/p7-t01-outage-api.json"
+      ],
+      "log": ".lab/certification/logs/chaos-center-outage.log",
+      "note": "2-minute outage (P7 ran 10 min); aborted (exit 1): alert rule forSec 60 refused (min 90) \u2014 script fixed"
+    },
+    {
+      "suite": "chaos-disk-full",
+      "kind": "chaos",
+      "status": "PASS",
+      "steps": 9,
+      "pass": 8,
+      "fail": 0,
+      "blocked": 0,
+      "exitCode": 0,
+      "durationSec": 187,
+      "startedAt": "2026-12-01T05:15:07Z",
+      "finishedAt": "2026-12-01T05:18:14Z",
+      "evidence": [
+        "docs/evidence/2026-12-01/certification/chaos/p7-disaster-disk-full.json"
+      ],
+      "log": ".lab/certification/logs/chaos-disk-full.log"
+    },
+    {
+      "suite": "p14-fleet",
+      "kind": "p14",
+      "status": "PASS",
+      "steps": 10,
+      "pass": 10,
+      "fail": 0,
+      "blocked": 0,
+      "exitCode": 0,
+      "durationSec": 65,
+      "startedAt": "2026-12-01T05:18:21Z",
+      "finishedAt": "2026-12-01T05:19:26Z",
+      "evidence": [
+        "docs/evidence/2026-12-01/certification/p14-fleet.json"
+      ],
+      "log": ".lab/certification/logs/p14-fleet.log"
+    },
+    {
+      "suite": "p9",
+      "kind": "phase",
+      "status": "PASS",
+      "steps": 18,
+      "pass": 18,
+      "fail": 0,
+      "blocked": 0,
+      "exitCode": 0,
+      "durationSec": 275,
+      "startedAt": "2026-12-01T05:19:30Z",
+      "finishedAt": "2026-12-01T05:24:05Z",
+      "evidence": [
+        "docs/evidence/2026-12-01/certification/p9-e2e.json"
+      ],
+      "log": ".lab/certification/logs/p9.log"
+    },
+    {
+      "suite": "p14-faults",
+      "kind": "p14",
+      "status": "FAIL",
+      "steps": 15,
+      "pass": 14,
+      "fail": 1,
+      "blocked": 0,
+      "exitCode": 1,
+      "durationSec": 608,
+      "startedAt": "2026-12-01T05:24:23Z",
+      "finishedAt": "2026-12-01T05:34:31Z",
+      "evidence": [
+        "docs/evidence/2026-12-01/certification/p14-faults.json"
+      ],
+      "log": ".lab/certification/logs/p14-faults.log",
+      "failedSteps": [
+        {
+          "step": "P14-05 host-key mismatch: after `p10-ssh.sh rekey` the session is refused with 4409 SSH_HOST_KEY_MISMATCH before any authentication attempt (a baseline session ",
+          "error": null
+        }
+      ],
+      "logHighlights": [
+        "PASS    P14-T2 gateway unavailable (lab-gateway paused): the gateway-routed domain FAILS while both direct origins keep serving 200; recorded as an outage (no HA claimed); route serves again after recovery  {\"outage\": {\"type\": \"outage\", \"component\": \"gateway (lab-gateway, single instance)\", \"domain\"",
+        "FAIL    P14-05 host-key mismatch: after `p10-ssh.sh rekey` the session is refused with 4409 SSH_HOST_KEY_MISMATCH before any authentication attempt (a baseline session worked before)  {\"baseline\": 1000, \"ws\": {\"upgradeStatus\": 101, \"closeCode\": 4409, \"closeReason\": \"host key mismatch\", \"error\": null"
+      ]
+    },
+    {
+      "suite": "p10",
+      "kind": "phase",
+      "status": "PASS",
+      "steps": 23,
+      "pass": 23,
+      "fail": 0,
+      "blocked": 0,
+      "exitCode": 0,
+      "durationSec": 109,
+      "startedAt": "2026-12-01T05:34:39Z",
+      "finishedAt": "2026-12-01T05:36:28Z",
+      "evidence": [
+        "docs/evidence/2026-12-01/certification/p10-e2e.json"
+      ],
+      "log": ".lab/certification/logs/p10.log"
+    },
+    {
+      "suite": "p11",
+      "kind": "phase",
+      "status": "PASS",
+      "steps": 17,
+      "pass": 17,
+      "fail": 0,
+      "blocked": 0,
+      "exitCode": 0,
+      "durationSec": 262,
+      "startedAt": "2026-12-01T05:36:33Z",
+      "finishedAt": "2026-12-01T05:40:55Z",
+      "evidence": [
+        "docs/evidence/2026-12-01/certification/p11-e2e.json"
+      ],
+      "log": ".lab/certification/logs/p11.log"
+    },
+    {
+      "suite": "p14-privileged",
+      "kind": "p14",
+      "status": "PASS",
+      "steps": 10,
+      "pass": 10,
+      "fail": 0,
+      "blocked": 0,
+      "exitCode": 0,
+      "durationSec": 132,
+      "startedAt": "2026-12-01T05:40:59Z",
+      "finishedAt": "2026-12-01T05:43:11Z",
+      "evidence": [
+        "docs/evidence/2026-12-01/certification/p14-privileged.json"
+      ],
+      "log": ".lab/certification/logs/p14-privileged.log"
+    },
+    {
+      "suite": "p12",
+      "kind": "phase",
+      "status": "PASS",
+      "steps": 32,
+      "pass": 32,
+      "fail": 0,
+      "blocked": 0,
+      "exitCode": 0,
+      "durationSec": 147,
+      "startedAt": "2026-12-01T05:43:17Z",
+      "finishedAt": "2026-12-01T05:45:44Z",
+      "evidence": [
+        "docs/evidence/2026-12-01/certification/p12-e2e.json"
+      ],
+      "log": ".lab/certification/logs/p12.log"
+    },
+    {
+      "suite": "p13",
+      "kind": "phase",
+      "status": "PASS",
+      "steps": 40,
+      "pass": 40,
+      "fail": 0,
+      "blocked": 0,
+      "exitCode": 0,
+      "durationSec": 619,
+      "startedAt": "2026-12-01T05:45:50Z",
+      "finishedAt": "2026-12-01T05:56:09Z",
+      "evidence": [
+        "docs/evidence/2026-12-01/certification/p13-e2e.json"
+      ],
+      "log": ".lab/certification/logs/p13.log"
+    },
+    {
+      "suite": "p8-install",
+      "kind": "phase",
+      "status": "PASS",
+      "steps": 32,
+      "pass": 32,
+      "fail": 0,
+      "blocked": 0,
+      "exitCode": 0,
+      "durationSec": 212,
+      "startedAt": "2026-12-01T05:56:13Z",
+      "finishedAt": "2026-12-01T05:59:45Z",
+      "evidence": [
+        "docs/evidence/2026-12-01/certification/p8-t01-install.json"
+      ],
+      "log": ".lab/certification/logs/p8-install.log"
+    },
+    {
+      "suite": "p8-upgrade",
+      "kind": "phase",
+      "status": "FAIL",
+      "steps": 8,
+      "pass": 7,
+      "fail": 1,
+      "blocked": 0,
+      "exitCode": 1,
+      "durationSec": 166,
+      "startedAt": "2026-12-01T05:59:52Z",
+      "finishedAt": "2026-12-01T06:02:38Z",
+      "evidence": [
+        "docs/evidence/2026-12-01/certification/p8-t02-upgrade.json"
+      ],
+      "log": ".lab/certification/logs/p8-upgrade.log",
+      "failedSteps": [
+        {
+          "step": "forced failures (api/web tag missing; MCP requested but its image missing) stop upgrade.sh BEFORE stopping, dumping or migrating; 0.8.0-rc.1 keeps running untou",
+          "error": null
+        }
+      ],
+      "logHighlights": [
+        "FAIL forced failures (api/web tag missing; MCP requested but its image missing) stop upgrade.sh BEFORE stopping, dumping or migrating; 0.8.0-rc.1 keeps running untouched  {\"cases\": [{\"case\": \"api/web tag missing\", \"exit\": 1, \"error\": \"[upgrade] ERROR: not enough free space in /opt/ppanel/backups for"
+      ]
+    }
+  ],
+  "environmentNotes": [
+    {
+      "id": "P6-T05 center-recovery (apps/api/test/integration/center-recovery.spec.ts)",
+      "status": "ENVIRONMENT_NOTE",
+      "note": "Known local-only issue: on Docker Desktop for macOS restic fails with EIO reading /var/folders bind mounts, so this integration test cannot pass on this Mac. It is not part of the lab E2E run; CI (Linux) is the evidence for it."
+    },
+    {
+      "id": "lab",
+      "status": "ENVIRONMENT_NOTE",
+      "note": "LAB ONLY: every node is a container on one Docker Desktop VM (not a VM / real host); see infra/lab/README.md for the limitations."
+    }
+  ],
+  "postRunNotes": [
+    "Run 1 (this summary, commit 60db030 + uncommitted P14 work, apps/api built 04:58Z BEFORE the SEC-P14-01 step-up fix): the per-suite evidence files p3-e2e.json / p4-e2e.json / p4b-e2e.json of run 1 were overwritten by an aborted run 2 and are no longer present; their run-1 counts above come from the run-1 records (.lab/certification/runs-*.jsonl).",
+    "Run 2 (06:04Z, apps/api rebuilt WITH SEC-P14-01, lab owner TOTP enrolled) was ABORTED after p4b: p3 PASS 19/19; p4 and p4b FAIL because the deployment preflight correctly refused with DISK_LOW (node disk = Docker VM disk at 90 %, filled by concurrent ubuntu-profile builds) \u2014 environmental, not a product bug. Its files: run2-aborted-p3/p4/p4b-e2e.json.",
+    "chaos-no-replay FAIL in run 1 = certify.sh ordering bug (hygiene stopped the chaos fleet's agents after setup_fleet), fixed after the run; chaos-center-outage recorded PASS but actually aborted (exit 1: server_offline forSec 60 < API minimum 90, lab drift) \u2014 script fixed (forSec 90) and _certify.py now marks any non-zero exit FAIL; p14-faults FAIL = host-key step counted sshd auth lines of the baseline session (time-window race), fixed to count only new lines. p8-upgrade FAIL = upgrade.sh refused: not enough free space for the pre-upgrade dump (VM disk pressure) \u2014 environmental.",
+    "p12 re-counted 32/32 from its evidence (2 steps carried a `result` detail that the first parser read as INFO; _certify.py fixed). p4b's 15th step was likewise uncounted (14/15 shown, 0 fail)."
+  ]
+}

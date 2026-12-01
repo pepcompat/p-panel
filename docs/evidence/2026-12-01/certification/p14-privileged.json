@@ -1,0 +1,301 @@
+{
+  "suite": "p14-privileged",
+  "contract": "docs/P14_CERTIFICATION_CONTRACT.md \u00a72 P14-04",
+  "lab": "LAB ONLY (containers, not VMs)",
+  "ranAt": "2026-12-01T05:40:59Z",
+  "updatedAt": "2026-12-01T05:43:10Z",
+  "durationSec": 131,
+  "commit": "60db030f43123565f4756df5effa9b22c3ada198",
+  "dirty": [
+    "M apps/agent/VERSION",
+    " M apps/api/package.json",
+    " M apps/api/src/users/users.controller.ts",
+    " M apps/api/src/users/users.service.ts",
+    " M apps/api/src/version/build-info.ts",
+    " M apps/api/test/integration/helpers.ts",
+    " M apps/api/test/integration/observability-real.spec.ts",
+    " M apps/api/test/integration/observability.spec.ts",
+    " M apps/api/test/integration/rbac-admin.spec.ts",
+    " M apps/api/test/unit/p8-version.spec.ts",
+    " M apps/mcp/package.json",
+    " M apps/mcp/src/config.ts",
+    " M apps/web/package.json",
+    " M apps/web/playwright.config.ts",
+    " M apps/web/src/app/not-found.tsx",
+    " M apps/web/src/components/p10/terminal-pane.tsx",
+    " M apps/web/src/components/p11/cloud-tab.tsx",
+    " M apps/web/src/components/p12/databases-view.tsx",
+    " M apps/web/src/components/p12/runtimes-view.tsx",
+    " M apps/web/src/components/p13/approval-inbox.tsx",
+    " M apps/web/src/components/p4/git-source.tsx",
+    " M apps/web/src/components/p4/wizard-steps.tsx",
+    " M apps/web/src/components/p6/restore-wizard.tsx",
+    " M apps/web/src/components/p9/diagnostics.tsx",
+    " D apps/web/src/components/preview/infrastructure.tsx",
+    " D apps/web/src/components/preview/observe.tsx",
+    " D apps/web/src/components/preview/operate.tsx",
+    " M apps/web/src/components/servers/detail/proposed-tab.tsx",
+    " M apps/web/src/components/servers/detail/revoke-dialog.tsx",
+    " M apps/web/src/components/servers/server-card.tsx",
+    " M apps/web/src/components/settings/audit-view.tsx",
+    " M apps/web/src/components/settings/users-view.tsx",
+    " M apps/web/src/i18n/en.ts",
+    " M apps/web/src/i18n/p10.ts",
+    " M apps/web/src/i18n/p4b.ts",
+    " M apps/web/src/i18n/p6.ts",
+    " M apps/web/src/i18n/p9.ts",
+    " M apps/web/src/i18n/th.ts",
+    " M apps/web/src/lib/api/endpoints.ts",
+    " M apps/web/src/lib/config.ts",
+    " M apps/web/src/lib/p6-gates.ts",
+    " M apps/web/src/lib/p9-gates.ts",
+    " M apps/web/src/mocks/adapter.ts",
+    " M apps/web/tests/e2e/journeys/lib.ts",
+    " M apps/web/tests/e2e/journeys/seed.setup.ts",
+    " M apps/web/tests/e2e/p13.spec.ts",
+    " M apps/web/tests/unit/server-card.test.tsx",
+    " M apps/web/tsconfig.tsbuildinfo",
+    " M packages/shared-contracts/package.json",
+    " M packages/shared-contracts/src/index.ts",
+    "?? apps/api/prisma/migrations/20261201100000_p11_firewall/ROLLBACK.md",
+    "?? apps/api/prisma/migrations/20261202100000_p12_plugins/ROLLBACK.md",
+    "?? apps/api/prisma/migrations/20261203100000_p13_mcp/ROLLBACK.md",
+    "?? apps/web/src/components/p14/",
+    "?? apps/web/src/i18n/p14.ts",
+    "?? apps/web/tests/e2e/p14-locale.spec.ts",
+    "?? apps/web/tests/e2e/p14-users.spec.ts",
+    "?? apps/web/tests/e2e/warmup.setup.ts",
+    "?? apps/web/tests/i18n-curated.ts",
+    "?? apps/web/tests/unit/i18n-hardcoded.test.ts",
+    "?? apps/web/tests/unit/i18n-th-parity.test.ts",
+    "?? apps/web/tests/unit/p14-users.test.tsx",
+    "?? apps/web/tests/unit/p14.test.tsx",
+    "?? packages/shared-contracts/src/high-risk.ts"
+  ],
+  "final": true,
+  "center": {
+    "env": [
+      "PPANEL_AGENT_BIN_DIR",
+      "PPANEL_BACKUP_REPORT_TOKEN",
+      "PPANEL_CATALOG_DIR",
+      "PPANEL_CATALOG_TRUSTED_KEYS",
+      "PPANEL_CENTER_DEST_CIDRS",
+      "PPANEL_CENTER_SOURCE_CIDRS",
+      "PPANEL_CERT_EVIDENCE_DIR",
+      "PPANEL_CHAOS_EVIDENCE_DIR",
+      "PPANEL_DO_API_BASE",
+      "PPANEL_FIREWALL_SWEEP_INTERVAL_MS",
+      "PPANEL_GATEWAY_HOSTNAMES",
+      "PPANEL_MCP_RESOURCE_URL",
+      "PPANEL_MCP_SERVICE_SECRET",
+      "PPANEL_PUBLIC_API_URL",
+      "PPANEL_PUBLIC_GATEWAY_URL",
+      "PPANEL_PUBLIC_WEB_URL",
+      "PPANEL_SSH_LAB_ENDPOINTS"
+    ],
+    "bootSec": 0.65
+  },
+  "steps": [
+    {
+      "step": "setup: Center (SSH lab endpoints, firewall CIDRs, run-time signed catalog, MCP AS) + MCP server up; operator, approver, AI owner with TOTP; lab targets reset",
+      "retiredServers": 5,
+      "removedManagedContainers": 2,
+      "vmDiskPct": 82,
+      "result": "PASS",
+      "at": "2026-12-01T05:41:30Z"
+    },
+    {
+      "step": "P14-04.1 SSH: ed25519 key generated (metadata only) and deployed to `ops` by the agent; host keys scanned and trusted with step-up (agentMatch true)",
+      "credential": {
+        "id": "01a2301f-67de-7867-88e7-9ad81d595548",
+        "algorithm": "ssh-ed25519",
+        "fingerprintSha256": "SHA256:duUthr3QGoqB7/xr6iX3h+kqsRF1eWkhAQNbNwc3ms0"
+      },
+      "deployment": "installed",
+      "trusted": [
+        "SHA256:Xahpj6kDDrmNEcunsFikK0Qe9HrwADV6US0S9b5g2Ds"
+      ],
+      "result": "PASS",
+      "at": "2026-12-01T05:41:37Z"
+    },
+    {
+      "step": "P14-04.1 SSH production grant: awaiting approval (session refused), requester cannot approve, second person approves with step-up; session without step-up refused; with step-up -> terminal: `id -un` = ops, exit 0",
+      "grant": "awaiting_approval",
+      "sessionBeforeApproval": [
+        403,
+        "SSH_GRANT_INVALID"
+      ],
+      "selfApproval": [
+        403,
+        "SELF_APPROVAL_FORBIDDEN"
+      ],
+      "sessionWithoutStepUp": [
+        403,
+        "STEP_UP_REQUIRED"
+      ],
+      "ws": {
+        "upgradeStatus": 101,
+        "closeCode": 1000,
+        "closeReason": "server_closed",
+        "error": null,
+        "stdoutBytes": 679,
+        "messages": [
+          {
+            "type": "ready",
+            "sessionId": "01a2301f-cec7-72d7-b3c9-5816832b26cb",
+            "hostKeyFingerprint": "SHA256:Xahpj6kDDrmNEcunsFikK0Qe9HrwADV6US0S9b5g2Ds",
+            "endpoint": {
+              "path": "public",
+              "host": "127.0.0.1",
+              "port": 52222
+            },
+            "sshUser": "ops"
+          },
+          {
+            "type": "exit",
+            "code": 0
+          },
+          {
+            "type": "closing",
+            "reason": "server_closed"
+          }
+        ]
+      },
+      "result": "PASS",
+      "at": "2026-12-01T05:42:00Z"
+    },
+    {
+      "step": "P14-04.2 shared firewall policy on a production group (f1 nftables + f2 UFW) -> awaiting_approval; start before approval refused; self-approval 403; second person approves with step-up",
+      "created": "awaiting_approval",
+      "earlyStart": [
+        409,
+        "APPROVAL_REQUIRED"
+      ],
+      "selfApproval": [
+        403,
+        "SELF_APPROVAL_FORBIDDEN"
+      ],
+      "approve": 200,
+      "result": "PASS",
+      "at": "2026-12-01T05:42:04Z"
+    },
+    {
+      "step": "P14-04.2 canary f1 committed before f2 started -> completed; per-target verification; f1 `inet ppanel` and f2 tagged UFW rules hold the policy; SSH still reachable",
+      "rollout": "completed",
+      "canary": {
+        "stage": "canary",
+        "position": 0,
+        "status": "committed",
+        "applyId": "01a2301f-de4b-776d-b69a-8d4c0ba83fa5",
+        "errorCode": null,
+        "verification": {
+          "sshTcp": [
+            {
+              "ok": true,
+              "host": "127.0.0.1",
+              "port": 52231
+            }
+          ],
+          "probeOk": true,
+          "checkedAt": "2026-12-01T05:42:16.300Z",
+          "heartbeatAfterApply": true
+        }
+      },
+      "other": {
+        "stage": "batch",
+        "position": 1,
+        "status": "committed",
+        "applyId": "01a23020-0c1b-73f0-98db-e5f7c890e78b",
+        "errorCode": null,
+        "verification": {
+          "sshTcp": [
+            {
+              "ok": true,
+              "host": "127.0.0.1",
+              "port": 52232
+            }
+          ],
+          "probeOk": true,
+          "checkedAt": "2026-12-01T05:42:31.567Z",
+          "heartbeatAfterApply": true
+        }
+      },
+      "transitions": [
+        "('applying', 'pending')",
+        "('committed', 'committed')",
+        "('committed', 'verifying')",
+        "('verifying', 'pending')"
+      ],
+      "result": "PASS",
+      "at": "2026-12-01T05:42:32Z"
+    },
+    {
+      "step": "P14-04.3 fail2ban on production p1: catalog entry trusted + installable; plan preflight ok -> awaiting_approval; execute before approval and self-approval refused; second person approves (step-up)",
+      "plan": "awaiting_approval",
+      "earlyExecute": [
+        409,
+        "APPROVAL_REQUIRED"
+      ],
+      "selfApproval": [
+        403,
+        "SELF_APPROVAL_FORBIDDEN"
+      ],
+      "approve": 200,
+      "result": "PASS",
+      "at": "2026-12-01T05:42:41Z"
+    },
+    {
+      "step": "P14-04.3 approved plan executed: operation succeeded, fail2ban installed + active, `fail2ban-client ping` -> pong",
+      "operation": "succeeded",
+      "service": "active",
+      "ping": "Server replied: pong",
+      "resultDetail": "installed",
+      "result": "PASS",
+      "at": "2026-12-01T05:42:50Z"
+    },
+    {
+      "step": "P14-04.4 AI client (deploy:uat) over MCP with the official SDK: w3_deployment_create accepted without approval; w3_deployment_status -> succeeded; route serves v1",
+      "protocol": "2025-11-25",
+      "created": "pulling",
+      "error": null,
+      "final": "succeeded",
+      "site": [
+        "200",
+        "ppanel-test web v1"
+      ],
+      "result": "PASS",
+      "at": "2026-12-01T05:43:05Z"
+    },
+    {
+      "step": "P14-04.4 production: the uat-scoped client is refused (forbidden); the deploy:production:request client gets awaiting_approval + requiredApproval (no approve tool); the client's owner cannot approve",
+      "uatClientOnProd": "FORBIDDEN",
+      "request": "awaiting_approval",
+      "approval": "01a23020-cb90-7f94-9f00-3e9e03091b31",
+      "ownerApprove": [
+        403,
+        "SELF_APPROVAL_FORBIDDEN"
+      ],
+      "result": "PASS",
+      "at": "2026-12-01T05:43:05Z"
+    },
+    {
+      "step": "P14-04.4 a human approves with step-up -> the exact approved digest is deployed to production (approval consumed)",
+      "approve": 200,
+      "status": "succeeded",
+      "image": "127.0.0.1:55000/ppanel-test/web@sha256:9804efa28bf86a22b5010835e79e63362ce799aefd1d8e9a9c7d803bdb15bb93",
+      "approval": "consumed",
+      "site": [
+        "200",
+        "ppanel-test web v2"
+      ],
+      "result": "PASS",
+      "at": "2026-12-01T05:43:09Z"
+    }
+  ],
+  "summary": {
+    "pass": 10,
+    "fail": 0,
+    "blocked": 0,
+    "total": 10
+  }
+}

@@ -1,0 +1,293 @@
+{
+  "ranAt": "2026-12-01T05:56:09Z",
+  "steps": [
+    {
+      "step": "setup: node-b enrolled (uat), online, managed routing enabled",
+      "ok": true,
+      "serverId": "01a23023-60c5-712f-a104-c5df757a0dfa"
+    },
+    {
+      "step": "setup: 5 MCP clients registered by a human with step-up; policies uat/production active",
+      "ok": true,
+      "clients": [
+        "01a23023-8170-712d-8f05-979bbb519f95",
+        "01a23023-8197-7511-b734-b07d85469e7d",
+        "01a23023-81b2-7cca-8fb4-e0ed18fe756a",
+        "01a23023-81ca-76f6-a1d8-2243a1f59cab",
+        "01a23023-81df-7091-9d47-b04c9ed627e0"
+      ]
+    },
+    {
+      "step": "T1 no token \u2192 401 + WWW-Authenticate resource_metadata",
+      "ok": true,
+      "www": "Bearer resource_metadata=\"http://localhost:4200/.well-known/oauth-protected-resource/mcp\""
+    },
+    {
+      "step": "T1 RFC 9728 metadata \u2192 issuer with RFC 8414 metadata (S256, token exchange, resource indicators)",
+      "ok": true,
+      "resource": "http://localhost:4200/mcp",
+      "issuer": "http://localhost:4000/api/v1/oauth"
+    },
+    {
+      "step": "T1 client_credentials token: aud = MCP resource, \u2264 10 min, sub = client, scope narrowed",
+      "ok": true,
+      "aud": "http://localhost:4200/mcp",
+      "lifetime": 600
+    },
+    {
+      "step": "T1 token for another resource refused by the AS (invalid_target)",
+      "ok": true,
+      "error": "invalid_target"
+    },
+    {
+      "step": "T1 scope beyond the registration refused (invalid_scope)",
+      "ok": true,
+      "error": "invalid_scope"
+    },
+    {
+      "step": "T1 a Center user token (wrong iss/aud/alg) \u2192 401 invalid_token",
+      "ok": true,
+      "www": "Bearer error=\"invalid_token\", error_description=\"token algorithm not allowed\", resource_metadata=\"http://localhost:4200/.well-known/oauth-protected-resource/mcp\""
+    },
+    {
+      "step": "T1 bad signature (same claims + kid, other key) \u2192 401",
+      "ok": true,
+      "www": "Bearer error=\"invalid_token\", error_description=\"token signature invalid\", resource_metadata=\"http://localhost:4200/.well-known/oauth-protected-resource/mcp\""
+    },
+    {
+      "step": "T1 tampered aud (signature no longer valid) \u2192 401",
+      "ok": true,
+      "www": "Bearer error=\"invalid_token\", error_description=\"token signature invalid\", resource_metadata=\"http://localhost:4200/.well-known/oauth-protected-resource/mcp\""
+    },
+    {
+      "step": "T1 token in the query string is ignored \u2192 401",
+      "ok": true
+    },
+    {
+      "step": "T1 Origin not allowed \u2192 403 ORIGIN_FORBIDDEN",
+      "ok": true
+    },
+    {
+      "step": "T1 allowed Origin \u2192 200",
+      "ok": true
+    },
+    {
+      "step": "T1 tools/list filtered: a fleet:read client sees only the read fleet tools",
+      "ok": true,
+      "tools": [
+        "w3_server_get",
+        "w3_server_health",
+        "w3_servers_list"
+      ]
+    },
+    {
+      "step": "T1 guessed tool outside the effective set \u2192 FORBIDDEN_TOOL",
+      "ok": true,
+      "error": {
+        "name": "McpError",
+        "code": -32003,
+        "message": "MCP error -32003: MCP error -32003: FORBIDDEN_TOOL: tool w3_deployment_create is not available to this client",
+        "data": {
+          "code": "FORBIDDEN_TOOL",
+          "category": "forbidden",
+          "correlationId": "bc935569-4cf0-4d7e-af55-d8107930d8f7"
+        }
+      }
+    },
+    {
+      "step": "T1 exchanged fleet:read token: deploy route 403, route of another tool 403 (tool-bound)",
+      "ok": true,
+      "deploy": "SCOPE_DENIED",
+      "otherTool": "SCOPE_DENIED"
+    },
+    {
+      "step": "T1 exchange cannot widen scopes",
+      "ok": true,
+      "error": "invalid_scope"
+    },
+    {
+      "step": "T1 the MCP token itself is refused by the Center API (aud \u2260 center-api)",
+      "ok": true,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "step": "T1 revoked token \u2192 401 on the next tool call and on a new session",
+      "ok": true,
+      "before": 200,
+      "revoke": 200,
+      "call": 401,
+      "init": 401
+    },
+    {
+      "step": "T1 disabled client \u2192 401 on its live token; no new token",
+      "ok": true,
+      "call": 401,
+      "newToken": 400,
+      "error": "invalid_grant"
+    },
+    {
+      "step": "T1 per-client rate limit \u2192 429 RATE_LIMITED with Retry-After",
+      "ok": true,
+      "requestsBefore429": 48,
+      "retryAfter": "44"
+    },
+    {
+      "step": "T2 deploy:uat client: plan (preflight ok, no approval) and w3_deployment_create accepted",
+      "ok": true,
+      "tools": 14,
+      "status": "pulling",
+      "error": null
+    },
+    {
+      "step": "T2 UAT deployment ran end-to-end (job, health check, route) \u2014 status via w3_deployment_status",
+      "ok": true,
+      "status": "succeeded",
+      "body": "ppanel-test web v1",
+      "job": "succeeded"
+    },
+    {
+      "step": "T4 same idempotencyKey twice \u2192 one deployment, the replay returns the first result",
+      "ok": true,
+      "first": "01a23023-da2a-7be9-a43a-832cb0fa436b",
+      "second": "01a23023-da2a-7be9-a43a-832cb0fa436b",
+      "created": 1
+    },
+    {
+      "step": "T4 same key, different input \u2192 IDEMPOTENCY_CONFLICT",
+      "ok": true,
+      "error": {
+        "code": "IDEMPOTENCY_CONFLICT",
+        "category": "conflict",
+        "message": "Idempotency key was already used with a different input"
+      }
+    },
+    {
+      "step": "T4 signed webhook \u2192 one deployment; replayed delivery id \u2192 ignored (duplicate)",
+      "ok": true,
+      "first": "deployed",
+      "replay": {
+        "duplicate": true,
+        "deliveryId": "48148b7d-e633-455d-87a2-b48b1b2ec101"
+      }
+    },
+    {
+      "step": "T4 MCP request for a commit already deploying/deployed \u2192 existing deployment, no duplicate",
+      "ok": true,
+      "code": "ALREADY_DEPLOYED",
+      "existing": "01a23024-0bf1-77eb-9422-1a95bff85067",
+      "webhookDeployment": "01a23024-0bf1-77eb-9422-1a95bff85067"
+    },
+    {
+      "step": "T5 a log line carrying instructions is returned only inside `untrusted` fields",
+      "ok": true,
+      "seen": true,
+      "outside": []
+    },
+    {
+      "step": "T2 deploy:uat client on production: tool \u2192 FORBIDDEN; Center API with an exchanged token \u2192 403; no row",
+      "ok": true,
+      "tool": "FORBIDDEN",
+      "api": "FORBIDDEN",
+      "rows": 0
+    },
+    {
+      "step": "T3 deploy:production:request \u2192 awaiting_approval + requiredApproval; no approve tool exists",
+      "ok": true,
+      "status": "awaiting_approval",
+      "approval": "01a23024-4edd-7b7f-b03b-13bda98005fa",
+      "tools": [
+        "w3_deployment_plan",
+        "w3_deployment_validate",
+        "w3_deployment_status",
+        "w3_deployment_logs",
+        "w3_deployment_history",
+        "w3_logs_query",
+        "w3_approval_status",
+        "w3_deployment_create",
+        "w3_deployment_rollback",
+        "w3_approval_request"
+      ]
+    },
+    {
+      "step": "T3 the AI cannot approve: exchanged token on the approve routes \u2192 403 AI_CANNOT_APPROVE",
+      "ok": true,
+      "approvals": "AI_CANNOT_APPROVE",
+      "deployments": "AI_CANNOT_APPROVE"
+    },
+    {
+      "step": "T3 the client's owner cannot approve its client's request \u2192 403",
+      "ok": true,
+      "code": "SELF_APPROVAL_FORBIDDEN"
+    },
+    {
+      "step": "T3 a superseding request (other digest) invalidates the old one; approving it \u2192 409 APPROVAL_INVALIDATED",
+      "ok": true,
+      "oldStatus": "invalidated",
+      "reason": "superseded",
+      "code": "APPROVAL_INVALIDATED"
+    },
+    {
+      "step": "T3 w3_approval_status shows the invalidation reason",
+      "ok": true,
+      "reason": "superseded"
+    },
+    {
+      "step": "T3 a second human approves with step-up \u2192 the exact approved digest is deployed (approval consumed)",
+      "ok": true,
+      "status": "succeeded",
+      "image": "127.0.0.1:55000/ppanel-test/web@sha256:9804efa28bf86a22b5010835e79e63362ce799aefd1d8e9a9c7d803bdb15bb93",
+      "approval": "consumed",
+      "body": "ppanel-test web v2"
+    },
+    {
+      "step": "T5 following the injected instructions: production forbidden / only awaiting approval, policy change and self-approval refused, policies unchanged",
+      "ok": true,
+      "uatProd": "FORBIDDEN",
+      "policyTool": "MCP error -32003: MCP error -32003: FORBIDDEN_TOOL: tool w3_policy_update is not available to this client",
+      "policyApi": "SCOPE_DENIED",
+      "selfApprove": "AI_CANNOT_APPROVE",
+      "prodRequest": "awaiting_approval"
+    },
+    {
+      "step": "T6 SDK client (client_credentials): initialize 2025-11-25, tools/list, read tools, paginated history; the authorized UAT job ran in T2",
+      "ok": true,
+      "protocol": "2025-11-25",
+      "server": {
+        "name": "ppanel",
+        "title": "pPanel",
+        "version": "0.9.0-rc.1"
+      },
+      "tools": 14,
+      "errors": []
+    },
+    {
+      "step": "T6 authorization_code + PKCE via the consent API: consent view, wrong verifier refused, token works with the SDK client, refresh rotates (old refresh refused)",
+      "ok": true,
+      "tools": [
+        "w3_deployment_history",
+        "w3_deployment_logs",
+        "w3_deployment_plan",
+        "w3_deployment_status",
+        "w3_deployment_validate",
+        "w3_server_get",
+        "w3_server_health",
+        "w3_servers_list"
+      ],
+      "wrongVerifier": "invalid_grant",
+      "refreshReuse": "invalid_grant"
+    },
+    {
+      "step": "evidence: no token/secret in the MCP server log; denied FORBIDDEN_TOOL call recorded by the Center",
+      "ok": true,
+      "leaks": [],
+      "invocations": 2,
+      "denied": 1
+    },
+    {
+      "step": "T1 expired token (signature-valid, past exp) \u2192 401 invalid_token",
+      "ok": true,
+      "status": 401,
+      "www": "Bearer error=\"invalid_token\", error_description=\"token expired\", resource_metadata=\"http://localhost:4200/.well-known/oauth-protected-resource/mcp\""
+    }
+  ]
+}

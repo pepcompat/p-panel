@@ -55,13 +55,15 @@ export function compareSemver(a: SemVer, b: SemVer): number {
 }
 
 /**
- * Mixed-version policy (§2): Center N supports agents N and N-1 minor → `<major>.<minor-1>.0`
- * (`<major>.0.0` for a `.0` minor). Unparseable Center versions enforce nothing (`0.0.0`).
+ * Mixed-version policy (§2): Center N supports agents N and N-1 minor → `<major>.<minor-1>.0-0`
+ * (`<major>.0.0-0` for a `.0` minor; `-0` admits that minor's pre-releases). Unparseable Center versions enforce nothing (`0.0.0`).
  */
 export function deriveMinAgentVersion(centerVersion: string): string {
   const v = parseSemver(centerVersion);
   if (!v) return '0.0.0';
-  return `${v.major}.${Math.max(0, v.minor - 1)}.0`;
+  // `-0` = the lowest version of that minor, so its pre-releases count as N-1 too
+  // (0.8.0-rc.1 agents are supported by a 0.9.x Center; plain 0.8.0 would rank them below the minimum).
+  return `${v.major}.${Math.max(0, v.minor - 1)}.0-0`;
 }
 
 /**

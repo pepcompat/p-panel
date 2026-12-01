@@ -1,0 +1,226 @@
+{
+  "suite": "p14-fleet",
+  "contract": "docs/P14_CERTIFICATION_CONTRACT.md \u00a72 P14-03",
+  "lab": "LAB ONLY (containers, not VMs)",
+  "ranAt": "2026-12-01T05:18:21Z",
+  "updatedAt": "2026-12-01T05:19:26Z",
+  "durationSec": 65,
+  "commit": "60db030f43123565f4756df5effa9b22c3ada198",
+  "dirty": [
+    "M apps/agent/VERSION",
+    " M apps/api/package.json",
+    " M apps/api/src/version/build-info.ts",
+    " M apps/api/test/unit/p8-version.spec.ts",
+    " M apps/mcp/package.json",
+    " M apps/mcp/src/config.ts",
+    " M apps/web/package.json",
+    " M apps/web/playwright.config.ts",
+    " M apps/web/src/app/not-found.tsx",
+    " M apps/web/src/components/p10/terminal-pane.tsx",
+    " M apps/web/src/components/p11/cloud-tab.tsx",
+    " M apps/web/src/components/p12/databases-view.tsx",
+    " M apps/web/src/components/p12/runtimes-view.tsx",
+    " M apps/web/src/components/p13/approval-inbox.tsx",
+    " M apps/web/src/components/p4/git-source.tsx",
+    " M apps/web/src/components/p4/wizard-steps.tsx",
+    " M apps/web/src/components/p6/restore-wizard.tsx",
+    " M apps/web/src/components/p9/diagnostics.tsx",
+    " D apps/web/src/components/preview/infrastructure.tsx",
+    " D apps/web/src/components/preview/observe.tsx",
+    " D apps/web/src/components/preview/operate.tsx",
+    " M apps/web/src/components/servers/detail/proposed-tab.tsx",
+    " M apps/web/src/components/servers/detail/revoke-dialog.tsx",
+    " M apps/web/src/components/servers/server-card.tsx",
+    " M apps/web/src/components/settings/audit-view.tsx",
+    " M apps/web/src/i18n/en.ts",
+    " M apps/web/src/i18n/p10.ts",
+    " M apps/web/src/i18n/p4b.ts",
+    " M apps/web/src/i18n/p6.ts",
+    " M apps/web/src/i18n/p9.ts",
+    " M apps/web/src/i18n/th.ts",
+    " M apps/web/src/lib/config.ts",
+    " M apps/web/src/lib/p6-gates.ts",
+    " M apps/web/src/lib/p9-gates.ts",
+    " M apps/web/tests/e2e/p13.spec.ts",
+    " M apps/web/tests/unit/server-card.test.tsx",
+    " M apps/web/tsconfig.tsbuildinfo",
+    " M packages/shared-contracts/package.json",
+    " M packages/shared-contracts/src/index.ts",
+    "?? apps/api/prisma/migrations/20261201100000_p11_firewall/ROLLBACK.md",
+    "?? apps/api/prisma/migrations/20261202100000_p12_plugins/ROLLBACK.md",
+    "?? apps/api/prisma/migrations/20261203100000_p13_mcp/ROLLBACK.md",
+    "?? apps/web/src/components/p14/",
+    "?? apps/web/src/i18n/p14.ts",
+    "?? apps/web/tests/e2e/p14-locale.spec.ts",
+    "?? apps/web/tests/e2e/warmup.setup.ts",
+    "?? apps/web/tests/i18n-curated.ts",
+    "?? apps/web/tests/unit/i18n-hardcoded.test.ts",
+    "?? apps/web/tests/unit/i18n-th-parity.test.ts",
+    "?? apps/web/tests/unit/p14.test.tsx",
+    "?? packages/shared-contracts/src/high-risk.ts"
+  ],
+  "final": true,
+  "center": {
+    "env": [
+      "PPANEL_AGENT_BIN_DIR",
+      "PPANEL_BACKUP_REPORT_TOKEN",
+      "PPANEL_BACKUP_SCHEDULER_INTERVAL_MS",
+      "PPANEL_CERT_EVIDENCE_DIR",
+      "PPANEL_CHAOS_EVIDENCE_DIR",
+      "PPANEL_DO_API_BASE",
+      "PPANEL_GATEWAY_HOSTNAMES",
+      "PPANEL_GATEWAY_LISTENERS",
+      "PPANEL_LOKI_URL",
+      "PPANEL_METRICS_SCRAPE_TOKEN_FILE",
+      "PPANEL_PRIVATE_GATEWAY_URL",
+      "PPANEL_PROMETHEUS_URL",
+      "PPANEL_PUBLIC_API_URL",
+      "PPANEL_PUBLIC_GATEWAY_URL",
+      "PPANEL_PUBLIC_WEB_URL",
+      "PPANEL_SMTP_FROM",
+      "PPANEL_SMTP_URL",
+      "PPANEL_TELEGRAM_API_BASE",
+      "PPANEL_WEBHOOK_ALLOWLIST",
+      "PPANEL_WEBHOOK_HTTP_ALLOWLIST"
+    ],
+    "bootSec": 0.77
+  },
+  "steps": [
+    {
+      "step": "setup: Center up (listeners public :4443 + private :4444, Prometheus/Loki, backups); operator + approver with TOTP; node-b cleaned",
+      "retiredServers": 2,
+      "removedManagedContainers": 3,
+      "vmDiskPct": 83,
+      "result": "PASS",
+      "at": "2026-12-01T05:18:30Z"
+    },
+    {
+      "step": "P14-03.1 node-a + node-b enrolled; enrollment advertised public + private endpoints; policy private_preferred -> active path private; the agents' TCP sessions go to lab-center-private:4444",
+      "servers": {
+        "node-a": "01a2300a-5500-731e-9a89-d9141fd4faeb",
+        "node-b": "01a2300a-5dbc-7245-9eb5-2b33ccdb5eb9"
+      },
+      "connection": {
+        "node-a": {
+          "activePath": "private",
+          "policy": "private_preferred"
+        },
+        "node-b": {
+          "activePath": "private",
+          "policy": "private_preferred"
+        }
+      },
+      "tcpTo4444": {
+        "node-a": "10.110.0.2:4444",
+        "node-b": "10.120.0.2:4444"
+      },
+      "result": "PASS",
+      "at": "2026-12-01T05:18:53Z"
+    },
+    {
+      "step": "P14-03.2 legacy Nginx discovery over the private path: scan completed, static.example.lab found, nginx config + master PID unchanged",
+      "summary": {
+        "listeners": 3,
+        "upstreams": 1,
+        "containers": 0,
+        "duplicates": 1,
+        "phpFpmPools": 1,
+        "manualReview": 5,
+        "nginxServers": 9,
+        "sourceStatus": {
+          "nginx": "ok",
+          "ports": "ok",
+          "docker": "unavailable",
+          "php-fpm": "ok",
+          "systemd": "unavailable"
+        },
+        "systemdUnits": 0
+      },
+      "before": {
+        "configHash": "ecb855f79c1addb3",
+        "masterPid": "7"
+      },
+      "after": {
+        "configHash": "ecb855f79c1addb3",
+        "masterPid": "7"
+      },
+      "result": "PASS",
+      "at": "2026-12-01T05:18:56Z"
+    },
+    {
+      "step": "P14-03.2 import as Observe: application ownershipMode observed; host unchanged; site still 200",
+      "appId": "01a2300a-ae41-7b0a-ac48-c7b21a41cb13",
+      "site": "200",
+      "result": "PASS",
+      "at": "2026-12-01T05:18:56Z"
+    },
+    {
+      "step": "P14-03.3 UAT: managed routing on node-b; container deploy (no approval) -> succeeded, route serves v1",
+      "deployment": "01a2300a-bec0-7d48-8805-afd36cd3a8de",
+      "status": "succeeded",
+      "site": [
+        "200",
+        "ppanel-test web v1"
+      ],
+      "result": "PASS",
+      "at": "2026-12-01T05:19:04Z"
+    },
+    {
+      "step": "P14-03.3 production: deployment awaiting_approval; creator cannot approve (403); second person approves with step-up -> succeeded with the approved digest, route serves it",
+      "created": "awaiting_approval",
+      "creatorApprove": [
+        403,
+        "APPROVER_IS_CREATOR"
+      ],
+      "approve": 200,
+      "final": "succeeded",
+      "site": [
+        "200",
+        "envecho"
+      ],
+      "result": "PASS",
+      "at": "2026-12-01T05:19:08Z"
+    },
+    {
+      "step": "P14-03.4 the production app's container logs are searchable: its boot line with the marker found via GET /logs/query (appId, source=container)",
+      "entries": 1,
+      "sample": "boot: secret is p14fleet-marker-2301",
+      "result": "PASS",
+      "at": "2026-12-01T05:19:08Z"
+    },
+    {
+      "step": "P14-03.4 a metric is visible: app `up` and server `cpu` series with real points (Prometheus scrape of the Center)",
+      "appUpLast": [
+        1796102355,
+        1
+      ],
+      "appUpPoints": 1,
+      "cpuPoints": 2,
+      "unit": "percent",
+      "result": "PASS",
+      "at": "2026-12-01T05:19:18Z"
+    },
+    {
+      "step": "P14-03.5 backup policy (paths) on node-b -> run -> uploaded with a snapshot; verification honestly none",
+      "run": "01a2300b-07a2-77d7-8060-a6c623ff2bf4",
+      "status": "uploaded",
+      "error": null,
+      "snapshots": 1,
+      "result": "PASS",
+      "at": "2026-12-01T05:19:21Z"
+    },
+    {
+      "step": "P14-03.5 restore_test verification -> restore_verified; repository passwords never returned",
+      "verification": "restore_verified",
+      "lastVerification": null,
+      "result": "PASS",
+      "at": "2026-12-01T05:19:25Z"
+    }
+  ],
+  "summary": {
+    "pass": 10,
+    "fail": 0,
+    "blocked": 0,
+    "total": 10
+  }
+}

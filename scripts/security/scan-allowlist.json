@@ -1,0 +1,4 @@
+{
+  "description": "P14-T3 scan-artifacts allowlist. Each entry: path (regex on the repo-relative file, `file.zip!member` for zip members), rule (rule id or *), optional sha256 (16-hex prefix of the match, as printed in the report) and a mandatory reason. Keep entries narrow: exact files and, for value rules, the sha256 of the known fake fixture.",
+  "entries": []
+}

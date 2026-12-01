@@ -48,10 +48,15 @@ Authorization check = permission present in any binding whose scope covers the t
 | Method | Path                       | Perm                                                                                                                                                                                                                      |
 | ------ | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | GET    | `/users`                   | users.manage · `IMPLEMENTED` (rbac-admin.spec)                                                                                                                                                                            |
-| POST   | `/users`                   | users.manage · `IMPLEMENTED` (rbac-admin.spec; body may include `bindings[]`)                                                                                                                                             |
-| POST   | `/users/:id/role-bindings` | users.manage · `IMPLEMENTED` (rbac-admin.spec)                                                                                                                                                                            |
-| DELETE | `/role-bindings/:id`       | users.manage · `IMPLEMENTED` (rbac-admin.spec; 409 LAST_OWNER)                                                                                                                                                            |
+| POST   | `/users`                   | users.manage + `X-Step-Up` (P14, any environment; 403 `STEP_UP_REQUIRED`, audited denied) · `IMPLEMENTED` (rbac-admin.spec; body may include `bindings[]`)                                                                |
+| POST   | `/users/:id/role-bindings` | users.manage + `X-Step-Up` (P14, any environment; 403 `STEP_UP_REQUIRED`, audited denied) · `IMPLEMENTED` (rbac-admin.spec)                                                                                               |
+| DELETE | `/role-bindings/:id`       | users.manage + `X-Step-Up` (P14, any environment; 403 `STEP_UP_REQUIRED`, audited denied) · `IMPLEMENTED` (rbac-admin.spec; 409 LAST_OWNER)                                                                               |
 | GET    | `/audit-events`            | audit.read (filters: `action`, `actor_id`, `target_id`, `created_at[gte]`) · `IMPLEMENTED` (rbac-admin.spec; also `actor_type`, `target_type`, `result`, `request_id`, all query-builder ops; requires global audit.read) |
+
+P14 (SEC-P14-01): user creation and role-binding grants/removals change who can do what, so they need a fresh
+step-up (`X-Step-Up`) in every environment, in addition to a global `users.manage`. Missing/invalid → 403
+`STEP_UP_REQUIRED`, audited with `result: denied`, `metadata.reason: step_up_required`. No other user route
+changes users' status or roles (there is no `PATCH /users/:id`).
 
 ## 3. Servers, groups, enrollment
 

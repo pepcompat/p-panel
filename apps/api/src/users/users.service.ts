@@ -7,6 +7,7 @@ import {
 } from '@ppanel/shared-contracts';
 import type { Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
+import { AuthService } from '../auth/auth.service';
 import { AuthzService } from '../auth/authz.service';
 import { hashPassword } from '../auth/password';
 import { AppError } from '../common/app-error';
@@ -30,7 +31,33 @@ export class UsersService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly authz: AuthzService,
+    private readonly auth: AuthService,
   ) {}
+
+  /**
+   * P14 (SEC-P14-01): creating users and granting / removing role bindings changes who can do what,
+   * so it needs a fresh second factor (`X-Step-Up`) in every environment. A refusal is audited.
+   */
+  private async stepUp(
+    actor: AuthUser,
+    action: string,
+    stepUp: string | undefined,
+    targetId?: string,
+  ) {
+    try {
+      this.auth.assertStepUp(actor, stepUp);
+    } catch (e) {
+      await this.audit.record({
+        actorId: actor.id,
+        action,
+        targetType: action === 'role_bindings.delete' ? 'role_binding' : 'user',
+        targetId,
+        result: 'denied',
+        metadata: { reason: 'step_up_required' },
+      });
+      throw e;
+    }
+  }
 
   private async gate(actor: AuthUser, action: string, targetId?: string) {
     await this.authz.enforce(actor, 'users.manage', undefined, {
@@ -71,8 +98,9 @@ export class UsersService {
     );
   }
 
-  async create(actor: AuthUser, input: CreateUserInput) {
+  async create(actor: AuthUser, input: CreateUserInput, stepUp?: string) {
     await this.gate(actor, 'users.create');
+    await this.stepUp(actor, 'users.create', stepUp);
     for (const b of input.bindings ?? []) await this.validateScope(b);
     const passwordHash = await hashPassword(input.password);
     try {
@@ -108,8 +136,14 @@ export class UsersService {
     }
   }
 
-  async addBinding(actor: AuthUser, userId: string, input: CreateRoleBindingInput) {
+  async addBinding(
+    actor: AuthUser,
+    userId: string,
+    input: CreateRoleBindingInput,
+    stepUp?: string,
+  ) {
     await this.gate(actor, 'role_bindings.create', userId);
+    await this.stepUp(actor, 'role_bindings.create', stepUp, userId);
     await this.validateScope(input);
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw AppError.notFound('User');
@@ -136,8 +170,9 @@ export class UsersService {
     }
   }
 
-  async removeBinding(actor: AuthUser, bindingId: string): Promise<void> {
+  async removeBinding(actor: AuthUser, bindingId: string, stepUp?: string): Promise<void> {
     await this.gate(actor, 'role_bindings.delete', bindingId);
+    await this.stepUp(actor, 'role_bindings.delete', stepUp, bindingId);
     await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('ppanel_owner_bindings'))`;
       const b = await tx.roleBinding.findUnique({ where: { id: bindingId } });

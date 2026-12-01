@@ -909,7 +909,7 @@ export const p9Th: Record<P9Key, string> = {
   'p9.plan.step.validate': 'ตรวจสอบ (nginx -t)',
   'p9.plan.step.shadow': 'Shadow test',
   'p9.plan.step.approval': 'อนุมัติ',
-  'p9.plan.step.apply': 'Apply',
+  'p9.plan.step.apply': 'นำไปใช้',
   'p9.step.done': 'เสร็จ',
   'p9.step.current': 'ถัดไป',
   'p9.step.running': 'กำลังทำ',

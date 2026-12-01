@@ -204,13 +204,18 @@ test('approval inbox: owner and requester blocked; a second person approves with
   await expect(approve).toBeDisabled();
   await panel.getByLabel('2FA code').fill('123456');
   await approve.click();
+  // the decided request leaves the Pending list once the approve call has landed
+  await expect(item(page, ID.aprPending)).toHaveCount(0, { timeout: 30_000 });
   await page.getByRole('radio', { name: 'All' }).click();
-  await item(page, ID.aprPending).click();
-  await expect(page.getByTestId('approval-detail')).toHaveAttribute(
-    'data-status',
-    /approved|consumed/,
-    { timeout: 20_000 },
-  );
+  // the All list refetches under load: re-select until the detail shows the decided request
+  await expect(async () => {
+    await item(page, ID.aprPending).click({ timeout: 5_000 });
+    await expect(page.getByTestId('approval-detail')).toHaveAttribute(
+      'data-status',
+      /approved|consumed/,
+      { timeout: 3_000 },
+    );
+  }).toPass({ timeout: 30_000 });
   await expect(page.getByTestId('approval-detail').getByTestId('approve-area')).toHaveCount(0);
 
   // the AI job timeline shows who did what

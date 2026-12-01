@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""pPanel P8-T01 (LAB SUBSTITUTE): fresh install of the Center + two agents from the release artifacts.
+"""pPanel P8-T01 / P14-06 (LAB SUBSTITUTE): fresh install of the Center (+ MCP server) + two agents from the
+release artifacts.
 
 No VMs are available (docs/RELEASE_CONTRACT.md §6). The "fresh Ubuntu 24.04 hosts" are the privileged
 systemd containers of compose profile `ubuntu` (infra/lab/ubuntu): ppanel-lab-ubuntu-center (Docker
@@ -7,15 +8,20 @@ Engine inside) and ppanel-lab-ubuntu-node-1/-2 (nginx). Results are reported as 
 
 Journey: build release (images + agent binaries + bundle + SHA256SUMS, signed with a throw-away lab key)
 -> verify checksums + signature -> recreate the ubuntu lab from scratch -> copy bundle + images
-(docker save/load) into the center -> install.sh -> health + /version through the TLS proxy -> first
+(docker save/load) into the center -> install.sh --with-mcp -> health + /version through the TLS proxy -> first
 boot (setup token) -> owner enables TOTP, re-login with 2FA -> two enrollment tokens -> tampered
 binary / tampered SHA256SUMS refused -> install-agent.sh --from-dir on both nodes -> both online ->
 smoke (servers, facts, read-only nginx discovery with unchanged config, fleet metrics; Prometheus/Loki
-reads skipped: observability profile not enabled) -> systemd hardening active + survives restart ->
-install.sh and install-agent.sh re-run (idempotent) -> install-agent.sh --uninstall on node-2.
+reads skipped: observability profile not enabled) -> MCP smoke through the proxy (RFC 9728 + RFC 8414 metadata,
+401 without a token, client registered with step-up, client_credentials token for the MCP resource, MCP
+initialize + tools/list + tools/call, foreign Origin refused, MCP container hardening) -> systemd hardening
+active + survives restart -> install.sh and install-agent.sh re-run (idempotent) -> install-agent.sh
+--uninstall on node-2, then re-installed from its kept state (no re-enroll) so the fleet stays at two.
 
-Run: python3 -I scripts/lab/e2e_p8_install.py [--out docs/evidence/2026-11-24/p8-t01-install.json]
-     [--skip-build] [--down]
+Run: python3 -I scripts/lab/e2e_p8_install.py [--out docs/evidence/2026-12-01/certification/p8-install.json]
+     [--skip-build] [--down] [--no-mcp] [--keep-creds]
+--keep-creds writes the lab owner's login (+ TOTP secret) to .lab/p8/owner.json (0600, git-ignored) for
+scripts/perf/slo.py, which measures the SLOs against this Center afterwards.
 Lab only: talks to the ppanel-lab-ubuntu-* containers through `docker exec`. Never point it at a real host.
 """
 import base64
@@ -29,6 +35,7 @@ import struct
 import subprocess
 import sys
 import time
+import urllib.parse
 import uuid
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -44,6 +51,8 @@ URL = f"https://{DOMAIN}/api/v1"
 CACERT = "/root/agent/caddy-root.crt"
 # connected + fresh heartbeat; `degraded` = online with cpu/mem/disk >= 95 % (shared lab VM disk)
 CONNECTED = ("online", "degraded")
+WITH_MCP = "--no-mcp" not in sys.argv
+MCP_URL = f"https://{DOMAIN}/mcp"
 results = []
 started = time.time()
 
@@ -61,11 +70,15 @@ def finish(code):
         os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
         with open(out, "w") as f:
             json.dump({
-                "test": "P8-T01 fresh install (Center + 2 agents)",
+                "test": "P8-T01 / P14-06 fresh install (Center" + (" + MCP server" if WITH_MCP else "")
+                        + " + 2 agents)",
                 "result": ("PASS (lab substitute)" if code == 0 else "FAIL"),
                 "labSubstitute": True,
                 "note": "Ubuntu 24.04 systemd containers (infra/lab/ubuntu), not VMs; P8-T01 on a real VM stays BLOCKED",
                 "version": VERSION,
+                "mcp": WITH_MCP,
+                "commit": sh("git", "-C", ROOT, "rev-parse", "--short", "HEAD", check=False).stdout.strip(),
+                "dirtyTree": bool(sh("git", "-C", ROOT, "status", "--porcelain", check=False).stdout.strip()),
                 "ranAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                 "durationSec": round(time.time() - started, 1),
                 "steps": results,
@@ -105,6 +118,137 @@ def api(method, path, token=None, body=None, headers=None, via=NODES[0]):
     except json.JSONDecodeError:
         payload = {"raw": raw[:300]}
     return int(code or 0), payload
+
+
+def raw(method, url, body=None, headers=None, form=None, via=NODES[0]):
+    """curl through the TLS proxy from a lab node → (status, headers{lower}, parsed body). Values via stdin only."""
+    argv = ["docker", "exec", "-i", via, "curl", "-sS", "-i", "--max-time", "60", "--cacert", CACERT, "-X", method,
+            "-H", "X-Request-ID: " + str(uuid.uuid4())]
+    for k, v in (headers or {}).items():
+        argv += ["-H", f"{k}: {v}"]
+    stdin = None
+    if form is not None:
+        argv += ["-H", "Content-Type: application/x-www-form-urlencoded", "--data-binary", "@-"]
+        stdin = urllib.parse.urlencode(form)
+    elif body is not None:
+        argv += ["-H", "Content-Type: application/json", "--data-binary", "@-"]
+        stdin = json.dumps(body)
+    argv.append(url)
+    p = sh(*argv, check=False, stdin=stdin, timeout=90)
+    out = p.stdout.replace("\r\n", "\n")
+    head, _, text = out.partition("\n\n")
+    while head.startswith("HTTP/") and " 100 " in head.split("\n", 1)[0]:
+        head, _, text = text.partition("\n\n")
+    lines = head.split("\n")
+    try:
+        status = int(lines[0].split()[1])
+    except (IndexError, ValueError):
+        status = 0
+    hdrs = {}
+    for ln in lines[1:]:
+        k, _, v = ln.partition(":")
+        hdrs[k.strip().lower()] = v.strip()
+    try:
+        payload = json.loads(text) if text.strip() else {}
+    except json.JSONDecodeError:
+        payload = {"_raw": text[:300]}
+    return status, hdrs, payload
+
+
+def jwt_claims(token):
+    part = token.split(".")[1]
+    return json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))
+
+
+def basic(cid, secret):
+    return "Basic " + base64.b64encode(f"{urllib.parse.quote(cid, safe='')}:{urllib.parse.quote(secret, safe='')}"
+                                       .encode()).decode()
+
+
+MCP_HDRS = {"Accept": "application/json, text/event-stream", "MCP-Protocol-Version": "2025-11-25"}
+MCP_INIT = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+            "params": {"protocolVersion": "2025-11-25", "capabilities": {},
+                       "clientInfo": {"name": "ppanel-p14-release-smoke", "version": "1"}}}
+
+
+def mcp_client_token(tok, step_up, name, scopes=("fleet:read",), envs=("uat",)):
+    """Registers an MCP client (human + step-up) and returns (client, access token, token status)."""
+    st, r = api("POST", "/mcp/clients", tok, {"name": name, "kind": "custom", "grantTypes": ["client_credentials"],
+                                               "scopes": list(scopes), "environments": list(envs)},
+                {"X-Step-Up": step_up})
+    d = r.get("data") or {}
+    client = {"status": st, "id": (d.get("client") or {}).get("id"), "secret": d.get("clientSecret")}
+    if st != 201 or not client["secret"]:
+        return client, None, None
+    st_t, _, t = raw("POST", f"https://{DOMAIN}/api/v1/oauth/token",
+                     form={"grant_type": "client_credentials", "scope": " ".join(scopes), "resource": MCP_URL},
+                     headers={"Authorization": basic(client["id"], client["secret"])})
+    return client, t.get("access_token"), st_t
+
+
+def mcp_session(access):
+    st, h, init = raw("POST", MCP_URL, MCP_INIT, {**MCP_HDRS, "Authorization": "Bearer " + access})
+    sid = h.get("mcp-session-id")
+    if sid:
+        raw("POST", MCP_URL, {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            {**MCP_HDRS, "Authorization": "Bearer " + access, "Mcp-Session-Id": sid})
+    return st, sid, init
+
+
+def mcp_rpc(access, sid, method, params, rid=2):
+    return raw("POST", MCP_URL, {"jsonrpc": "2.0", "id": rid, "method": method, "params": params},
+               {**MCP_HDRS, "Authorization": "Bearer " + access, "Mcp-Session-Id": sid})
+
+
+def mcp_smoke(tok, step_up, hostnames, label="p14"):
+    """MCP release smoke through the proxy. Returns [(step name, ok, info)]; never includes token values."""
+    out = []
+    st, _, prm = raw("GET", f"https://{DOMAIN}/.well-known/oauth-protected-resource/mcp")
+    st2, _, asm = raw("GET", f"https://{DOMAIN}/.well-known/oauth-authorization-server/api/v1/oauth")
+    out.append(("MCP: RFC 9728 protected-resource metadata (/.well-known/oauth-protected-resource → mcp) points at "
+                "the Center issuer whose RFC 8414 metadata (→ api) offers S256 + client_credentials",
+                st == 200 and prm.get("resource") == MCP_URL and st2 == 200
+                and prm.get("authorization_servers") == [asm.get("issuer")]
+                and asm.get("issuer") == f"https://{DOMAIN}/api/v1/oauth"
+                and "S256" in asm.get("code_challenge_methods_supported", [])
+                and "client_credentials" in asm.get("grant_types_supported", []),
+                {"resource": prm.get("resource"), "issuer": asm.get("issuer"),
+                 "tokenEndpoint": asm.get("token_endpoint")}))
+    st, h, _ = raw("POST", MCP_URL, MCP_INIT, MCP_HDRS)
+    out.append(("MCP: /mcp without a token → 401 + WWW-Authenticate resource_metadata",
+                st == 401 and 'resource_metadata="' in h.get("www-authenticate", ""),
+                {"status": st, "wwwAuthenticate": h.get("www-authenticate")}))
+    client, access, st_t = mcp_client_token(tok, step_up, f"{label}-smoke-{secrets.token_hex(3)}")
+    claims = jwt_claims(access) if access else {}
+    out.append(("MCP: client registered by the owner with step-up (secret shown once); client_credentials token "
+                "for the MCP resource (aud = https://<domain>/mcp, ≤ 10 min, scope fleet:read)",
+                client["status"] == 201 and st_t == 200 and claims.get("aud") in (MCP_URL, [MCP_URL])
+                and claims.get("exp", 0) - claims.get("iat", 0) <= 600 and claims.get("scope") == "fleet:read",
+                {"clientStatus": client["status"], "tokenStatus": st_t, "aud": claims.get("aud"),
+                 "lifetimeSec": claims.get("exp", 0) - claims.get("iat", 0), "clientId": client["id"]}))
+    if not access:
+        return out, None
+    st_i, sid, init = mcp_session(access)
+    res = init.get("result") or {}
+    st_l, _, tl = mcp_rpc(access, sid, "tools/list", {}) if sid else (0, {}, {})
+    names = sorted(t["name"] for t in (tl.get("result") or {}).get("tools", []))
+    st_c, _, tc = mcp_rpc(access, sid, "tools/call", {"name": "w3_servers_list", "arguments": {}}, 3) if sid \
+        else (0, {}, {})
+    cres = tc.get("result") or {}
+    blob = json.dumps(cres)
+    out.append(("MCP: initialize (2025-11-25) → session; tools/list filtered to the token scope; tools/call "
+                "w3_servers_list returns the enrolled servers via the Center",
+                st_i == 200 and sid and res.get("protocolVersion") == "2025-11-25"
+                and (res.get("serverInfo") or {}).get("version") == VERSION and st_l == 200
+                and "w3_servers_list" in names and not any(n.startswith(("w3_deploy", "w3_firewall_plan")) for n in names)
+                and st_c == 200 and not cres.get("isError") and all(hn in blob for hn in hostnames),
+                {"protocolVersion": res.get("protocolVersion"), "serverInfo": res.get("serverInfo"), "tools": names,
+                 "callStatus": st_c, "isError": cres.get("isError"), "hostnamesFound": [hn for hn in hostnames
+                                                                                       if hn in blob]}))
+    st_o, _, _ = raw("POST", MCP_URL, MCP_INIT, {**MCP_HDRS, "Authorization": "Bearer " + access,
+                                                  "Origin": "https://evil.example"})
+    out.append(("MCP: a foreign browser Origin is refused (403)", st_o == 403, {"status": st_o}))
+    return out, {"client": client, "access": access, "session": sid}
 
 
 def poll(fn, timeout=90, every=2.0):
@@ -157,11 +301,11 @@ def main():
             "ppanel-agent-linux-arm64", f"ppanel-center-{VERSION}.tar.gz", "images"}
     sizes = {n: os.path.getsize(os.path.join(DIST, n)) for n in names if os.path.isfile(os.path.join(DIST, n))}
     images = {}
-    for svc in ("api", "web"):
+    for svc in ("api", "web", "mcp"):
         p = sh("docker", "image", "inspect", "--format", "{{.Size}}", f"ppanel-{svc}:{VERSION}")
         images[f"ppanel-{svc}:{VERSION}"] = {"bytes": int(p.stdout.strip()),
                                              "savedTarBytes": os.path.getsize(os.path.join(DIST, "images", f"ppanel-{svc}-{VERSION}.tar"))}
-    step("release artifacts built (images linux/arm64, agent amd64+arm64, bundle, SHA256SUMS, signed)",
+    step("release artifacts built (images api/web/mcp linux/arm64, agent amd64+arm64, bundle, SHA256SUMS, signed)",
          need.issubset(set(names)), buildSec=build_sec, artifacts=sizes, images=images)
 
     sums = sh("bash", "-c", f"cd '{DIST}' && shasum -a 256 -c SHA256SUMS").stdout.strip().splitlines()
@@ -192,7 +336,9 @@ def main():
     step("bundle verified on the center host (checksum + signature) and unpacked", "Verified" in v.stdout)
 
     t0 = time.time()
-    p = dx(CENTER, f"./install.sh --domain {DOMAIN} --tls internal --image-prefix '' --images-dir /root/release/images",
+    mcp_flag = " --with-mcp" if WITH_MCP else ""
+    p = dx(CENTER, f"./install.sh --domain {DOMAIN} --tls internal --image-prefix '' --images-dir /root/release/images"
+                   + mcp_flag,
            check=False, timeout=1200, workdir=f"/root/release/ppanel-center-{VERSION}")
     out = p.stdout + p.stderr
     install_sec = round(time.time() - t0)
@@ -201,15 +347,25 @@ def main():
     dx(CENTER, "rm -rf /root/release/images")  # free the lab disk; images are loaded
     env_mode = dx(CENTER, "stat -c '%a %U' /opt/ppanel/.env").stdout.strip()
     ps = dx(CENTER, "cd /opt/ppanel && docker compose ps --format '{{.Service}} {{.Health}}'").stdout.split("\n")
-    step("install.sh: prerequisites, secrets generated, stack healthy, setup token printed once",
-         p.returncode == 0 and setup_token is not None and env_mode == "600 root" and "ESCROW NOW" in out,
+    leaked = WITH_MCP and (bool(re.search(r"PPANEL_MCP_SERVICE_SECRET=\S", out)) or "ppmss_" in out)
+    step("install.sh: prerequisites, secrets generated, stack healthy, setup token printed once"
+         + (", MCP server healthy (service secret never printed)" if WITH_MCP else ""),
+         p.returncode == 0 and setup_token is not None and env_mode == "600 root" and "ESCROW NOW" in out
+         and (not WITH_MCP or ("MCP server: https://" in out and "mcp healthy" in " ".join(ps) and not leaked)),
          installSec=install_sec, envFile=env_mode, services=[s for s in ps if s], exit=p.returncode,
          tail=None if p.returncode == 0 else out[-1500:])
-    secrets_in_env = dx(CENTER, "grep -cE '^(PPANEL_MASTER_KEY|JWT_ACCESS_SECRET|POSTGRES_PASSWORD|PPANEL_SETUP_TOKEN)=.+' "
-                                "/opt/ppanel/.env").stdout.strip()
-    pins = dx(CENTER, "grep -E '^PPANEL_(API|WEB)_IMAGE=' /opt/ppanel/.env").stdout.split()
-    step("images pinned by tag + digest in .env; 4 secrets generated",
-         secrets_in_env == "4" and all("@sha256:" in x for x in pins), pins=pins)
+    secret_keys = "PPANEL_MASTER_KEY|JWT_ACCESS_SECRET|POSTGRES_PASSWORD|PPANEL_SETUP_TOKEN" + (
+        "|PPANEL_MCP_SERVICE_SECRET" if WITH_MCP else "")
+    secrets_in_env = dx(CENTER, f"grep -cE '^({secret_keys})=.+' /opt/ppanel/.env").stdout.strip()
+    pins = dx(CENTER, "grep -E '^PPANEL_(API|WEB|MCP)_IMAGE=.' /opt/ppanel/.env").stdout.split()
+    mcp_env = dx(CENTER, "grep -E '^(PPANEL_ENABLE_MCP|COMPOSE_PROFILES)=' /opt/ppanel/.env").stdout.split()
+    want_secrets = 5 if WITH_MCP else 4
+    step(f"images pinned by tag + digest in .env; {want_secrets} secrets generated"
+         + ("; PPANEL_ENABLE_MCP=1, COMPOSE_PROFILES=mcp" if WITH_MCP else ""),
+         secrets_in_env == str(want_secrets) and len(pins) == (3 if WITH_MCP else 2)
+         and all("@sha256:" in x for x in pins)
+         and (not WITH_MCP or ("PPANEL_ENABLE_MCP=1" in mcp_env and "COMPOSE_PROFILES=mcp" in mcp_env)),
+         pins=pins, mcpEnv=mcp_env)
 
     # CA of the internal TLS mode → Mac → nodes (agents enroll over verified https)
     ca_local = os.path.join(WORK, "caddy-root.crt")
@@ -342,6 +498,27 @@ def main():
          logsQuery={"status": st_l, "code": logs.get("error", {}).get("code")},
          note="enable COMPOSE_PROFILES=observability in /opt/ppanel/.env for metric series / log search")
 
+    # ------------------------------------------------------------ 6b. MCP server through the proxy (P14-06)
+    if WITH_MCP:
+        time.sleep(31 - (time.time() % 30))  # a fresh TOTP step for the step-up
+        st_su, su = api("POST", "/auth/step-up", tok, {"code": totp(secret)})
+        step_up = (su.get("data") or {}).get("stepUpToken")
+        checks, _ = mcp_smoke(tok, step_up, [x["hostname"] for x in servers])
+        for name, ok_, info in checks:
+            step(name, ok_, **info)
+        insp = json.loads(dx(CENTER, "docker inspect $(cd /opt/ppanel && docker compose ps -q mcp)").stdout)[0]
+        hc = insp["HostConfig"]
+        nets = sorted(insp["NetworkSettings"]["Networks"])
+        internal = dx(CENTER, "docker network inspect ppanel_mcp --format '{{.Internal}}'").stdout.strip()
+        step("MCP container hardening: non-root, read-only rootfs, cap_drop ALL, no-new-privileges, no published "
+             "port, only on the internal `mcp` network, healthcheck /healthz healthy",
+             insp["Config"]["User"] in ("1001:1001", "1001") and hc["ReadonlyRootfs"] is True
+             and hc["CapDrop"] == ["ALL"] and "no-new-privileges:true" in (hc.get("SecurityOpt") or [])
+             and not hc.get("PortBindings") and nets == ["ppanel_mcp"] and internal == "true"
+             and insp["State"]["Health"]["Status"] == "healthy",
+             user=insp["Config"]["User"], readOnly=hc["ReadonlyRootfs"], capDrop=hc["CapDrop"], networks=nets,
+             internalNetwork=internal, health=insp["State"]["Health"]["Status"], stepUpStatus=st_su)
+
     # ------------------------------------------------------------ 7. systemd hardening + restart
     props = "NoNewPrivileges,ProtectSystem,ProtectHome,PrivateTmp,RestrictSUIDSGID,LockPersonality," \
             "SystemCallArchitectures,RestrictAddressFamilies,CapabilityBoundingSet,ReadWritePaths,Restart,User"
@@ -395,6 +572,20 @@ def main():
                         "&& test -e /var/lib/ppanel-agent/identity.json && ! systemctl is-active --quiet ppanel-agent",
               check=False).returncode == 0
     step("install-agent.sh --uninstall: unit + binary removed, state kept (no --purge)", p.returncode == 0 and gone)
+    p = dx(NODES[1], "bash /root/agent/install-agent.sh --from-dir /root/agent --pubkey /root/agent/ppanel-release.pub 2>&1", check=False, timeout=180)
+    back2 = poll(lambda: (lambda s: s if s["data"]["status"] in CONNECTED else None)(
+        api("GET", f"/servers/{server_ids[1]}", tok)[1]), 90)
+    _, lst3 = api("GET", "/servers?limit=20", tok)
+    step("install-agent.sh after --uninstall reuses the kept identity (not re-enrolled): same server online again",
+         p.returncode == 0 and "not re-enrolling" in p.stdout and back2 is not None
+         and len(lst3["data"]) == len(lst["data"]), tail=None if p.returncode == 0 else p.stdout[-800:])
+
+    if "--keep-creds" in sys.argv:  # lab-only hand-off to scripts/perf/slo.py (git-ignored, 0600)
+        cred = os.path.join(WORK, "owner.json")
+        fd = os.open(cred, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            json.dump({"email": email, "password": pw, "totpSecret": secret, "serverIds": server_ids,
+                       "version": VERSION, "mcp": WITH_MCP}, f)
 
     du = dx(CENTER, "du -sh /var/lib/docker /var/lib/containerd 2>/dev/null | tr '\\t\\n' ': '").stdout.strip()
     step("lab disk used inside the center host", True, du=du)

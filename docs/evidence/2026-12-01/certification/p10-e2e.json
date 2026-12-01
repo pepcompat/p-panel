@@ -1,0 +1,519 @@
+{
+  "ranAt": "2026-12-01T05:36:28Z",
+  "suite": "p10-e2e",
+  "contract": "docs/P10_SSH_CONTRACT.md \u00a78",
+  "steps": [
+    {
+      "step": "Center up with PPANEL_SSH_LAB_ENDPOINTS; operator (ops_admin, TOTP) created",
+      "ok": true,
+      "operator": "p10-operator-3279@ppanel.local",
+      "retired": {
+        "credentials": 1,
+        "servers": 1
+      }
+    },
+    {
+      "step": "T1 node-s enrolled (uat) and online; engineer scoped to this server only",
+      "ok": true,
+      "serverId": "01a23019-6872-7ca0-a0b5-966b795810bd",
+      "engineer": "p10-engineer-3279@ppanel.local"
+    },
+    {
+      "step": "T1 endpoint 127.0.0.1:52222 accepted via PPANEL_SSH_LAB_ENDPOINTS; root -> SSH_ROOT_FORBIDDEN; unknown address -> SSH_ENDPOINT_UNVERIFIED",
+      "ok": true,
+      "endpoints": [
+        {
+          "path": "public",
+          "host": "127.0.0.1",
+          "port": 52222,
+          "allowedUsers": [
+            "ops"
+          ],
+          "updatedAt": "2026-12-01T05:35:04.389Z"
+        }
+      ],
+      "root": [
+        422,
+        "SSH_ROOT_FORBIDDEN"
+      ],
+      "unverified": [
+        422,
+        "SSH_ENDPOINT_UNVERIFIED"
+      ]
+    },
+    {
+      "step": "T1 ed25519 credential generated (metadata only) and deployed to ops by the agent (ssh.keys.sync)",
+      "ok": true,
+      "credential": {
+        "id": "01a23019-74cb-79e5-a942-640bbe5cbd77",
+        "kind": "generated",
+        "algorithm": "ssh-ed25519",
+        "fingerprintSha256": "SHA256:R2Z4E21DGC6zm8jESne98I1QEo/+lHwzwtjOqSe7bi4",
+        "status": "active"
+      },
+      "jobId": "01a23019-74d5-781b-b9d3-e648823d5cbc",
+      "deployment": {
+        "id": "01a23019-74d2-70a8-89c1-997773835192",
+        "serverId": "01a23019-6872-7ca0-a0b5-966b795810bd",
+        "serverName": "p10-node-s-3279",
+        "sshUser": "ops",
+        "status": "installed",
+        "jobId": "01a23019-74d5-781b-b9d3-e648823d5cbc",
+        "lastError": null,
+        "updatedAt": "2026-12-01T05:35:04.438Z"
+      },
+      "managedBlock": [
+        "restrict,pty ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIBfEBB9UhsAktD5Nz73CffByQsY9Lo03B1P54JEBJlc ppanel:SHA256:R2Z4E21DGC6zm8jESne98I1QEo/+lHwzwtjOqSe7bi4"
+      ]
+    },
+    {
+      "step": "T1 host keys scanned (no auth), agentMatch true via agent facts, trusted with step-up",
+      "ok": true,
+      "nodeFingerprints": [
+        "SHA256:0wod/hjgvX5M6iXkooEGbGI7+HtTUjXhc8O8SCQR9wE",
+        "SHA256:67TUShEC+l6mlr2ocvGxWD6+RwCPxLtfeEj5Umx6AtQ",
+        "SHA256:sWC0wvrQr7qjKItYa3caicqcR2YjLAPi1Tl7vxcR3rI"
+      ],
+      "trusted": [
+        {
+          "algorithm": "ssh-ed25519",
+          "fingerprintSha256": "SHA256:0wod/hjgvX5M6iXkooEGbGI7+HtTUjXhc8O8SCQR9wE",
+          "agentMatch": true
+        }
+      ]
+    },
+    {
+      "step": "T1 grant (uat, active now) -> session -> WebSocket: echo + `id -un` = ops, resize 132x43, exit code 0",
+      "ok": true,
+      "ws": {
+        "upgradeStatus": 101,
+        "closeCode": 1000,
+        "closeReason": "server_closed",
+        "closedBy": "server",
+        "error": null,
+        "stdoutBytes": 858,
+        "messages": [
+          {
+            "type": "ready",
+            "sessionId": "01a23019-8126-7fe3-afa8-eb7960239200",
+            "hostKeyFingerprint": "SHA256:0wod/hjgvX5M6iXkooEGbGI7+HtTUjXhc8O8SCQR9wE",
+            "endpoint": {
+              "path": "public",
+              "host": "127.0.0.1",
+              "port": 52222
+            },
+            "sshUser": "ops"
+          },
+          {
+            "type": "exit",
+            "code": 0
+          },
+          {
+            "type": "closing",
+            "reason": "server_closed"
+          }
+        ]
+      },
+      "ready": {
+        "type": "ready",
+        "sessionId": "01a23019-8126-7fe3-afa8-eb7960239200",
+        "hostKeyFingerprint": "SHA256:0wod/hjgvX5M6iXkooEGbGI7+HtTUjXhc8O8SCQR9wE",
+        "endpoint": {
+          "path": "public",
+          "host": "127.0.0.1",
+          "port": 52222
+        },
+        "sshUser": "ops"
+      },
+      "sessionRow": {
+        "status": "closed",
+        "endReason": "server_closed",
+        "exitCode": 0,
+        "bytesIn": 42,
+        "bytesOut": 858,
+        "hostKeyFingerprint": "SHA256:0wod/hjgvX5M6iXkooEGbGI7+HtTUjXhc8O8SCQR9wE",
+        "credentialFingerprint": "SHA256:R2Z4E21DGC6zm8jESne98I1QEo/+lHwzwtjOqSe7bi4"
+      }
+    },
+    {
+      "step": "T2 grant for a server outside the user's ssh.connect scope -> 403/404",
+      "ok": true,
+      "status": 404,
+      "code": "NOT_FOUND",
+      "otherServer": "01a23018-7417-7588-a0e9-677e0290759b"
+    },
+    {
+      "step": "T2 expired grant (expires_at shortened in DB) -> session refused 403 SSH_GRANT_INVALID",
+      "ok": true,
+      "status": 403,
+      "code": "SSH_GRANT_INVALID"
+    },
+    {
+      "step": "T2 production: grant awaits approval and cannot open a session; self-approval -> 403 SELF_APPROVAL_FORBIDDEN",
+      "ok": true,
+      "grantStatus": "awaiting_approval",
+      "sessionBeforeApproval": [
+        403,
+        "SSH_GRANT_INVALID"
+      ],
+      "selfApproval": [
+        403,
+        "SELF_APPROVAL_FORBIDDEN"
+      ]
+    },
+    {
+      "step": "T2 production: second person approves (step-up) -> session needs a fresh step-up -> terminal works",
+      "ok": true,
+      "approval": {
+        "status": "active",
+        "approvedBy": "01a23019-1b6b-7922-b4da-e13143dfd5b1",
+        "startsAt": "2026-12-01T05:35:08.134Z",
+        "expiresAt": "2026-12-01T05:50:08.134Z"
+      },
+      "sessionWithoutStepUp": [
+        403,
+        "STEP_UP_REQUIRED"
+      ],
+      "ws": {
+        "upgradeStatus": 101,
+        "closeCode": 1000,
+        "closeReason": "client_closed",
+        "closedBy": "server",
+        "error": null,
+        "stdoutBytes": 533,
+        "messages": [
+          {
+            "type": "ready",
+            "sessionId": "01a23019-dcdb-7c08-8a84-ae0984947123",
+            "hostKeyFingerprint": "SHA256:0wod/hjgvX5M6iXkooEGbGI7+HtTUjXhc8O8SCQR9wE",
+            "endpoint": {
+              "path": "public",
+              "host": "127.0.0.1",
+              "port": 52222
+            },
+            "sshUser": "ops"
+          }
+        ]
+      }
+    },
+    {
+      "step": "T2 revoked key: open session closed 4403 credential_revoked; key removed from authorized_keys (foreign line kept); new grant -> 422 SSH_NO_CREDENTIAL",
+      "ok": true,
+      "ws": {
+        "upgradeStatus": 101,
+        "closeCode": 4403,
+        "closeReason": "credential revoked",
+        "closedBy": "server",
+        "error": null,
+        "stdoutBytes": 533,
+        "messages": [
+          {
+            "type": "ready",
+            "sessionId": "01a23019-de06-7049-82ed-144074d72579",
+            "hostKeyFingerprint": "SHA256:0wod/hjgvX5M6iXkooEGbGI7+HtTUjXhc8O8SCQR9wE",
+            "endpoint": {
+              "path": "public",
+              "host": "127.0.0.1",
+              "port": 52222
+            },
+            "sshUser": "ops"
+          },
+          {
+            "type": "closing",
+            "reason": "credential_revoked"
+          }
+        ]
+      },
+      "sessionEndReason": "credential_revoked",
+      "deployment": {
+        "id": "01a23019-74d2-70a8-89c1-997773835192",
+        "serverId": "01a23019-6872-7ca0-a0b5-966b795810bd",
+        "serverName": "p10-node-s-3279",
+        "sshUser": "ops",
+        "status": "removed",
+        "jobId": "01a23019-e34c-798b-bfbf-be4679e5c696",
+        "lastError": null,
+        "updatedAt": "2026-12-01T05:35:32.741Z"
+      },
+      "authorizedKeys": [
+        "# p10-e2e foreign line: must survive every ssh.keys.sync byte-for-byte"
+      ],
+      "newGrant": [
+        422,
+        "SSH_NO_CREDENTIAL"
+      ]
+    },
+    {
+      "step": "T2 host key changed (p10-ssh.sh rekey): close 4409 SSH_HOST_KEY_MISMATCH before any authentication; observed key stored pending (seenVia connect)",
+      "ok": true,
+      "ws": {
+        "upgradeStatus": 101,
+        "closeCode": 4409,
+        "closeReason": "host key mismatch",
+        "closedBy": "server",
+        "error": null,
+        "stdoutBytes": 0,
+        "messages": [
+          {
+            "type": "error",
+            "code": "SSH_HOST_KEY_MISMATCH",
+            "message": "The server presented a host key that is not trusted; no authentication was attempted"
+          },
+          {
+            "type": "closing",
+            "reason": "host_key_mismatch"
+          }
+        ]
+      },
+      "sshdAuthLines": [],
+      "pendingKeys": [
+        {
+          "algorithm": "ssh-ed25519",
+          "fingerprintSha256": "SHA256:Xahpj6kDDrmNEcunsFikK0Qe9HrwADV6US0S9b5g2Ds",
+          "seenVia": "connect",
+          "agentMatch": false
+        }
+      ],
+      "oldFingerprints": [
+        "SHA256:0wod/hjgvX5M6iXkooEGbGI7+HtTUjXhc8O8SCQR9wE",
+        "SHA256:67TUShEC+l6mlr2ocvGxWD6+RwCPxLtfeEj5Umx6AtQ",
+        "SHA256:sWC0wvrQr7qjKItYa3caicqcR2YjLAPi1Tl7vxcR3rI"
+      ],
+      "newFingerprints": [
+        "SHA256:92r2m1efnWqv7UGrVXpirwVe8nYek8/QGWM7v8GCjuA",
+        "SHA256:Xahpj6kDDrmNEcunsFikK0Qe9HrwADV6US0S9b5g2Ds",
+        "SHA256:jVuSEKcm1CDY/g14pIyMujnshIkJgts+OauoRMt/kbY"
+      ]
+    },
+    {
+      "step": "T2 new host keys re-scanned (agentMatch true after the agent's next heartbeat) and trusted; old -> superseded",
+      "ok": true,
+      "statuses": {
+        "SHA256:Xahpj6kDDrmNEcunsFikK0Qe9HrwADV6US0S9b5g2Ds": "trusted",
+        "SHA256:0wod/hjgvX5M6iXkooEGbGI7+HtTUjXhc8O8SCQR9wE": "superseded"
+      }
+    },
+    {
+      "step": "T3 wrong Origin -> HTTP 403 before the WebSocket upgrade",
+      "ok": true,
+      "ws": {
+        "upgradeStatus": 403,
+        "closeCode": null,
+        "closeReason": null,
+        "closedBy": null,
+        "error": null,
+        "stdoutBytes": 0,
+        "messages": []
+      }
+    },
+    {
+      "step": "T3 no auth message within 5 s / bogus ticket / non-auth first message -> close 4401",
+      "ok": true,
+      "noTicket": {
+        "upgradeStatus": 101,
+        "closeCode": 4401,
+        "closeReason": "auth timeout",
+        "closedBy": "server",
+        "error": null,
+        "stdoutBytes": 0,
+        "messages": []
+      },
+      "bogus": {
+        "upgradeStatus": 101,
+        "closeCode": 4401,
+        "closeReason": "unauthorized",
+        "closedBy": "server",
+        "error": null,
+        "stdoutBytes": 0,
+        "messages": []
+      },
+      "pingFirst": {
+        "upgradeStatus": 101,
+        "closeCode": 4401,
+        "closeReason": "unauthorized",
+        "closedBy": "server",
+        "error": null,
+        "stdoutBytes": 0,
+        "messages": []
+      }
+    },
+    {
+      "step": "T3 ticket is single-use: first use ready, reuse -> 4401; ticket never in wsUrl",
+      "ok": true,
+      "first": {
+        "upgradeStatus": 101,
+        "closeCode": 1000,
+        "closeReason": "client_closed",
+        "closedBy": "server",
+        "error": null,
+        "stdoutBytes": 459,
+        "messages": [
+          {
+            "type": "ready",
+            "sessionId": "01a2301a-1a5a-70b3-b553-5daee3d7c1d9",
+            "hostKeyFingerprint": "SHA256:Xahpj6kDDrmNEcunsFikK0Qe9HrwADV6US0S9b5g2Ds",
+            "endpoint": {
+              "path": "public",
+              "host": "127.0.0.1",
+              "port": 52222
+            },
+            "sshUser": "ops"
+          }
+        ]
+      },
+      "reuse": {
+        "upgradeStatus": 101,
+        "closeCode": 4401,
+        "closeReason": "unauthorized",
+        "closedBy": "server",
+        "error": null,
+        "stdoutBytes": 0,
+        "messages": []
+      },
+      "wsUrl": "ws://host.docker.internal:4000/api/v1/ssh/stream"
+    },
+    {
+      "step": "T3 another user's ticket for my session -> 4401",
+      "ok": true,
+      "ws": {
+        "upgradeStatus": 101,
+        "closeCode": 4401,
+        "closeReason": "unauthorized",
+        "closedBy": "server",
+        "error": null,
+        "stdoutBytes": 0,
+        "messages": []
+      }
+    },
+    {
+      "step": "T3 import: response is metadata only (no key echo); encrypted key without passphrase -> 422 SSH_KEY_ENCRYPTED",
+      "ok": true,
+      "imported": [
+        201,
+        "SHA256:7p3daVln6ONSbMlc9A7WVWdhS7BW9fD/LgeKwfaowmQ"
+      ],
+      "encrypted": [
+        422,
+        "SSH_KEY_ENCRYPTED"
+      ]
+    },
+    {
+      "step": "T3 no API response / WebSocket frame of the run contains private key material; managed block = only `restrict,pty` public keys; foreign line preserved",
+      "ok": true,
+      "scannedPayloads": 96,
+      "leaks": [],
+      "managedBlock": [
+        "restrict,pty ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPBIND5YTRMZGDhuKOwF8o/4SQivuVPM9aDFwpu5tnI4 ppanel:SHA256:xKMsoEllrLbo4SBdfAdrQF8ml+MI2sOSXiZ6TZyincE"
+      ]
+    },
+    {
+      "step": "T4 Center shutdown closes the open session (center_shutdown/center_restart); no sshd session left",
+      "ok": true,
+      "ws": {
+        "upgradeStatus": 101,
+        "closeCode": 1001,
+        "closeReason": "center shutdown",
+        "closedBy": "server",
+        "error": null,
+        "stdoutBytes": 533,
+        "messages": [
+          {
+            "type": "ready",
+            "sessionId": "01a2301a-309e-7dcd-afe6-3a10a9474c23",
+            "hostKeyFingerprint": "SHA256:Xahpj6kDDrmNEcunsFikK0Qe9HrwADV6US0S9b5g2Ds",
+            "endpoint": {
+              "path": "public",
+              "host": "127.0.0.1",
+              "port": 52222
+            },
+            "sshUser": "ops"
+          },
+          {
+            "type": "closing",
+            "reason": "center_shutdown"
+          }
+        ]
+      },
+      "endReason": "center_shutdown"
+    },
+    {
+      "step": "T4 idle timeout (SSH_IDLE_TIMEOUT_SEC=5): close 4408 idle_timeout; no `sshd: ops` process remains",
+      "ok": true,
+      "ws": {
+        "upgradeStatus": 101,
+        "closeCode": 4408,
+        "closeReason": "idle timeout",
+        "closedBy": "server",
+        "error": null,
+        "stdoutBytes": 533,
+        "messages": [
+          {
+            "type": "ready",
+            "sessionId": "01a2301a-5261-79c9-a862-e8277b3c9aa3",
+            "hostKeyFingerprint": "SHA256:Xahpj6kDDrmNEcunsFikK0Qe9HrwADV6US0S9b5g2Ds",
+            "endpoint": {
+              "path": "public",
+              "host": "127.0.0.1",
+              "port": 52222
+            },
+            "sshUser": "ops"
+          },
+          {
+            "type": "closing",
+            "reason": "idle_timeout"
+          }
+        ]
+      },
+      "secondsToClose": 5.2,
+      "endReason": "idle_timeout"
+    },
+    {
+      "step": "T4 grant expiry (sweeper <= 30 s, keepalive traffic so idle never fires): close 4408 (or 4403) grant_expired; no `sshd: ops` process remains",
+      "ok": true,
+      "ws": {
+        "upgradeStatus": 101,
+        "closeCode": 4408,
+        "closeReason": "grant expired",
+        "closedBy": "server",
+        "error": null,
+        "stdoutBytes": 1385,
+        "messages": [
+          {
+            "type": "ready",
+            "sessionId": "01a2301a-66d2-7341-ab80-343ede3a649e",
+            "hostKeyFingerprint": "SHA256:Xahpj6kDDrmNEcunsFikK0Qe9HrwADV6US0S9b5g2Ds",
+            "endpoint": {
+              "path": "public",
+              "host": "127.0.0.1",
+              "port": 52222
+            },
+            "sshUser": "ops"
+          },
+          {
+            "type": "closing",
+            "reason": "grant_expired"
+          }
+        ]
+      },
+      "endReason": "grant_expired"
+    },
+    {
+      "step": "T4 every closed session row has end_reason; rows carry fingerprints only; whole-run payload scan clean",
+      "ok": true,
+      "sessions": 10,
+      "withoutEndReason": [],
+      "scannedPayloads": 117,
+      "leaks": [],
+      "endReasons": [
+        "center_shutdown",
+        "client_closed",
+        "credential_revoked",
+        "grant_expired",
+        "host_key_mismatch",
+        "idle_timeout",
+        "server_closed",
+        "terminated"
+      ]
+    }
+  ]
+}

@@ -357,7 +357,10 @@ export function ServerRuntimes({ server }: { server: Pick<Server, 'id' | 'name'>
               }
             >
               <span className="font-mono text-[12px]">
-                engine {rt.docker.engine ?? '—'} · compose {rt.docker.compose ?? '—'}
+                {t('p14.dockerVersions', {
+                  engine: rt.docker.engine ?? '—',
+                  compose: rt.docker.compose ?? '—',
+                })}
               </span>
               <ManagedBy plugin={dockerManagedBy} />
             </Item>

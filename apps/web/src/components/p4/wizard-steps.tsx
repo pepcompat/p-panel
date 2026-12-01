@@ -160,7 +160,7 @@ export function SourceStep({
                   onChange={(e) =>
                     patch((x) => ({ ...x, source: { ...x.source, ref: e.target.value.trim() } }))
                   }
-                  placeholder="sha256:… or v1.4.2"
+                  placeholder={t('p14.imageRefPlaceholder')}
                   className="font-mono text-[13px]"
                   spellCheck={false}
                 />

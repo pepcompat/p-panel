@@ -132,3 +132,88 @@ budget is exhausted" (first ~420 KB log push answers 503 instead of 200 after ~9
 the P7.01 source changes reverted (`git diff apps/api/src` stashed, same spec re-run → same failure), so it is
 pre-existing / environmental (the shared dev Postgres was also being stopped and restarted by the parallel
 chaos run during this session) and not caused by this work. Handed to the lead.
+
+## P14 — security sweep for certification (T3, T4)
+
+Status: 2026-12-01, working tree on top of `60db030` (P13), workstream C. Lab / test databases only.
+
+### P14.1 T3 — no secrets anywhere
+
+- **Artifact scanner** `scripts/security/scan-artifacts.py` (Python stdlib, `--self-test`). Default targets:
+  `docs/evidence/**`, `.lab/**/*.log`, `.lab/journeys/**`, `.lab/certification/**`,
+  `apps/web/test-results/**` (Playwright `trace.zip` files are scanned member by member; logs over 64 MiB are
+  scanned in line-aligned chunks). Rules: PEM private keys with a body, OpenSSH key bodies
+  (`b3BlbnNzaC1rZXktdjE…`), JWTs (header must decode to JSON with `alg`, signed or `alg=none`), `ppmcs_` /
+  `ppmss_` / `ppmrt_` / `ppmac_` (MCP), `ppe_` (enrollment), the session refresh cookie `ppanel_rt=`,
+  secret-named JSON fields with a non-redacted value, TOTP `otpauth://` secrets, `RESTIC_PASSWORD`,
+  passwords embedded in URLs (restic `rest:`, Postgres/MySQL/Redis/S3 DSNs), `PASSWORD '…'` SQL, AWS key
+  id/secret, GitHub `ghp_`/`github_pat_`, DigitalOcean `dop_v1_`, Telegram bot tokens, the security suite's
+  `CANARY…` values and `TEST_FAKE_…` fixtures, plus every lab credential value read from the gitignored
+  `.lab/backup/**/*.env` / `.lab/backup-p12/*.env` (`*PASSWORD*`/`*SECRET*`/`*TOKEN*` keys). The JSON report
+  never contains a secret (rule, file, line, 4-char prefix, length, sha256 prefix). Allowlist:
+  `scripts/security/scan-allowlist.json` (path regex + rule + optional sha256 + mandatory reason; empty
+  today). Exit 0 clean / 1 finding / 2 usage.
+- **Run on the current artifacts (2026-12-01):** `python3 -I scripts/security/scan-artifacts.py` → **pass, 0
+  findings, 260 files** (one 138 MiB chaos log scanned in chunks), 8 lab credential canaries loaded.
+  Positive control: `.lab/evidence/.tok` (a lab access JWT) and `.lab/evidence/token-lab-node-*.txt`
+  (enrollment tokens handed to the lab agents) are flagged (`jwt`, `enrollment_token`). They are lab working
+  files outside the certification artifact set, not evidence; they stay gitignored.
+- **Cross-module leakage** `tests/security/leakage/cross-module-leakage.spec.ts` (8 tests): one world holds at
+  once the world's generated SSH key and a passphrase-protected imported key plus a newly generated one
+  (private bodies decrypted in the test only), a DigitalOcean token (validated against a local fake DO API),
+  the private half of a catalog signing key generated for the run, the MCP service secret, the Center's MCP
+  signing key (`d`), an MCP client secret (create + rotate) and its access token, 35 tool-bound exchanged
+  tokens, a managed-DB password (create + rotate, echoed back by a careless simulated agent), two TOTP secrets,
+  recovery codes and a step-up token. Then **every GET route of the route table** (109, cross-checked against
+  the Nest inventory; >80 % answer 200), every MCP read tool's mapped GET routes with a token exchanged for that
+  tool, the log queries and all audit pages are called. Asserted: no secret (raw, URL-encoded, hex,
+  base64/base64url in 3 alignments) in any response body or header except its one-time disclosure (positive
+  control: each disclosed secret is seen in its disclosure), in any audit / MCP invocation / job result /
+  database-operation row, or in any captured debug log line; the artifact scanner's self-test passes and the
+  run's own captured artifacts scan clean while a disclosure response is flagged. **Result: no leak.**
+
+### P14.2 T4 — high-risk production mutations
+
+Inventory: `HIGH_RISK_MUTATIONS` in `packages/shared-contracts/src/high-risk.ts` (22 entries: route, coarse
+permission, risk, production approval route, step-up rule, refusal code, audit action, state route, pending
+and final states, finding). Sweep: `tests/security/high-risk/high-risk.spec.ts` on production targets (server A
+switched to production; fresh production servers for the gateway and firewall cases; the agent is simulated
+only where an approval needs agent facts — gateway read/validate/shadow probes). For each entry: refused
+without approval / step-up with the inventoried code; the requester cannot approve (403) and the approver needs
+step-up; through the proper flow the inventoried audit action is written; afterwards the resource shows a
+reconciliation state (deployments `queued`, nginx `applying`, restore `running`, firewall rollout `running`,
+plugin plan `executing`, DB operations `queued`, gateway plan `applying`) — never success before the agent
+reported. Parked entries (deployment create/rollback, DB create/rotate/drop, production SSH grants) are proven
+to create no job before approval. Coverage tests: every inventoried route is mounted with the inventoried
+permission, every entry has a scenario, an entry without any step-up must carry a finding id.
+
+| Entry                                                                     | Gate on production                                    | Result |
+| ------------------------------------------------------------------------- | ----------------------------------------------------- | ------ |
+| deployment create / rollback                                              | parked `awaiting_approval`; 2nd person + step-up      | PASS   |
+| nginx revision apply                                                      | step-up; 409 `APPROVAL_REQUIRED`; 2nd person approves | PASS   |
+| restore execute (in place)                                                | 409 `APPROVAL_REQUIRED`; 2nd person + step-up         | PASS   |
+| firewall rollout start                                                    | step-up; 409 `APPROVAL_REQUIRED`; 2nd person approves | PASS   |
+| cloud firewall write enable                                               | 403 `STEP_UP_REQUIRED` always                         | PASS   |
+| plugin plan execute                                                       | step-up; 409 `APPROVAL_REQUIRED`; 2nd person approves | PASS   |
+| managed DB create / rotate / drop                                         | 403 `STEP_UP_REQUIRED`; parked; 2nd person approves   | PASS   |
+| SSH production grant / session                                            | session 403 until a 2nd person approved; step-up      | PASS   |
+| gateway plan apply                                                        | step-up; 409 `APPROVAL_REQUIRED`; 2nd person approves | PASS   |
+| connection policy → `private_only`                                        | step-up + healthy private probe (422 otherwise)       | PASS¹  |
+| server revoke                                                             | step-up                                               | PASS¹  |
+| MCP client create / rotate-secret / revoke                                | 403 `STEP_UP_REQUIRED` always                         | PASS   |
+| user create, role binding create / delete (incl. global `platform_owner`) | 403 `STEP_UP_REQUIRED` always (fixed, SEC-P14-01)     | PASS   |
+
+¹ SEC-P14-02 (below): step-up is the control by contract; accepted by the lead (threat-model wording adjusted).
+
+### P14.3 Findings
+
+| ID         | Severity | Finding                                                                                                                                                                                                                                                                                                                   | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SEC-P14-01 | Medium   | `POST /users`, `POST /users/:id/role-bindings`, `DELETE /role-bindings/:id` needed only `users.manage`: no step-up, even when granting a global `platform_owner` binding. A stolen owner access token (15 min) could mint a second owner without the second factor.                                                       | **Fixed in P14** (lead decision): `UsersService` now calls `assertStepUp` on all three routes in every environment (403 `STEP_UP_REQUIRED`, audited `denied` / `step_up_required`); no other user route changes status or roles. Web user admin asks for the 2FA code (add / remove binding). Proven by `rbac-admin.spec` (refusal + audit + nothing changed) and the T4 sweep (`user.create`, `role_binding.create/delete`: refused without step-up, denied audit, accepted with it). The security world now inserts its fixture users directly (seeder-style). |
+| SEC-P14-02 | Low      | Server revoke and connection policy `private_only` are step-up only (API contract), while threat model §4 lists server revoke and "firewall policy that touches the management path" as destructive (second-person approval). `private_only` additionally needs a fresh healthy private probe, which limits lockout risk. | Accepted (lead): step-up is the control for revoke and `private_only`; the healthy-probe precondition limits lockout. Threat-model wording adjusted by the lead; no code change.                                                                                                                                                                                                                                                                                                                                                                                 |
+| SEC-P14-03 | Info     | `POST /ssh/sessions` (ticket mint) writes no success audit row; the session is audited when the WebSocket opens (`ssh.session.open`) and refusals as `ssh.session.denied`. The session row itself is the record of the mint.                                                                                              | Accepted (inventoried as `deferredAudit`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+
+Suite after P14: `pnpm test:security` → **14 files, 172 tests, 172 passed** (2026-12-01).
+
+No secret leak was found (T3), and no production high-risk route accepted a change without its approval /
+step-up (T4).

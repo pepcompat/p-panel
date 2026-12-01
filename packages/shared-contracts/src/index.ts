@@ -22,3 +22,4 @@ export * from './ssh';
 export * from './firewall';
 export * from './plugins';
 export * from './mcp';
+export * from './high-risk';

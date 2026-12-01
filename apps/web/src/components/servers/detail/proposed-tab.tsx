@@ -269,7 +269,7 @@ export function ProposedTab({
             </div>
           ))}
           {d.LOGT.every((l) => l[1] !== name) && (
-            <div className="opacity-60">— no sample lines for this server —</div>
+            <div className="opacity-60">{t('p14.noSampleLines')}</div>
           )}
         </div>
       );

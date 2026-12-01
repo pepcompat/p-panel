@@ -1,4 +1,4 @@
-# pPanel — Database migration runbook (P8.04)
+# pPanel — Database migration runbook (P8.04, updated for 0.9.0-rc.1 / P14-06)
 
 How Center schema changes are written, reviewed, shipped and — when something goes wrong — recovered.
 Release-level policy: `docs/RELEASE_CONTRACT.md` §2. Operator procedure: `docs/UPGRADE_RUNBOOK.md`.
@@ -140,3 +140,35 @@ the pre-upgrade dump until the release has been in use for its whole rollback wi
 `0.7.0 → 0.8.0-rc.1` upgrade runs `migrate deploy` as a no-op and a rollback is schema-neutral (verified in
 P8-T02). New P8 behaviour (`/version`, `/health`, `AGENT_OUTDATED`, `agentOutdated` in server facts) is
 computed, not stored.
+
+## 8. Release 0.9.0-rc.1 (P9–P13)
+
+`0.9.0-rc.1` adds **five** migrations. All are **expand-only**: new tables, nullable columns, one column with
+a default and one widened CHECK — no existing row is rewritten, so a 0.8.0-rc.1 Center keeps working
+against the new schema during the rollback window. `upgrade.sh` applies them in one `migrate deploy` after
+the pre-upgrade dump; on the lab substitute (`0.8.0-rc.1 → 0.9.0-rc.1`, a small database) the whole upgrade
+took 53 s (`rollback.sh` 19 s) and every key table kept its checksum (`docs/evidence/2026-12-01/certification/p8-upgrade.json`).
+Expected duration grows with nothing but the size of `servers`, `applications` and `jobs` (only `ALTER … ADD
+COLUMN` without a rewrite and one `CHECK` validation touch existing tables).
+
+| Migration                     | Phase | Adds                                                                                                                                                                                                                                                             | Touches existing tables                                                                                                       | Rollback notes                                                                                                                                                                                                                                                                                                            |
+| ----------------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `20261129100000_p9_network`   | P9    | `server_connections`, `server_network_inventory`, `provider_integrations` (cloud tokens, encrypted), `network_connectivity_tests`, `gateways`, `gateway_routes`, `gateway_change_plans`                                                                          | `applications_kind_check` widened with `gateway`; new CHECK `servers_connection_policy_check` (values were already validated) | `ROLLBACK.md` in the folder. Revert Gateway Nginx plans first if wanted; set `private_only` servers back to `auto` before going back to 0.8.x; provider tokens are lost with the table.                                                                                                                                   |
+| `20261130100000_p10_ssh`      | P10   | `ssh_credentials` (Center-held private keys, encrypted), `ssh_endpoints`, `ssh_key_deployments`, `ssh_host_keys`, `ssh_access_grants`, `ssh_sessions`                                                                                                            | nullable `servers.ssh_facts`                                                                                                  | `ROLLBACK.md` in the folder. The pPanel block in `authorized_keys` stays on the hosts: revoke credentials and let `ssh.keys.sync` finish first if the keys must go. Live terminals close (`center_shutdown`).                                                                                                             |
+| `20261201100000_p11_firewall` | P11   | `firewall_backends`, `firewall_policies`, `firewall_policy_versions`, `firewall_assignments`, `firewall_observations`, `firewall_rollouts`, `firewall_rollout_targets`                                                                                           | nullable `servers.firewall_facts`; `provider_integrations.firewall_write BOOLEAN NOT NULL DEFAULT false`                      | `ROLLBACK.md` in the folder (verified on a scratch DB): drop the seven `firewall_*` tables, `servers.firewall_facts`, `provider_integrations.firewall_write`. Rules already applied on hosts/cloud stay as last rolled out — finish or roll back running rollouts first; the host watchdog keeps its last known-good set. |
+| `20261202100000_p12_plugins`  | P12   | `plugin_installations`, `plugin_plans`, `plugin_plan_targets`, `plugin_operations`, `runtime_bindings`, `database_instances`, `managed_databases`, `database_credential_refs` (DB passwords, encrypted), `database_operations`                                   | nullable `servers.plugin_facts`, nullable `jobs.secret_params_enc` (encrypted in-flight DB passwords only)                    | `ROLLBACK.md` in the folder (verified on a scratch DB): drop the nine tables and the two columns. Installed packages, runtimes and PostgreSQL instances stay on the hosts unmanaged; credential refs are lost (record DB passwords you still need first).                                                                 |
+| `20261203100000_p13_mcp`      | P13   | `mcp_clients`, `mcp_oauth_codes`, `mcp_refresh_tokens`, `mcp_token_denylist`, `mcp_signing_keys` (OAuth signing keys, encrypted), `mcp_services` (service-secret hash), `ai_automation_policies`, `approval_requests`, `mcp_idempotency`, `mcp_tool_invocations` | none                                                                                                                          | `ROLLBACK.md` in the folder (verified on a scratch DB): drop the ten tables. Every AI client, token and policy is gone; production deployments awaiting approval stay approvable the P4 way (`approval_requests` only wraps `operation_approvals`). Stop the `mcp` service first (`rollback.sh` does).                    |
+
+**Normal rollback = `rollback.sh` with the pre-upgrade dump** (resets the schema to 0.8.0-rc.1 exactly; P14
+verified the P9–P13 tables are gone and the 16 key-table checksums equal the pre-upgrade snapshot). The
+per-migration notes above are for the cases in §4 (no usable dump, dev/lab undo). Undo them in **reverse
+order** (P13 → P9), each in its own `BEGIN; … COMMIT;` ending with
+`DELETE FROM "_prisma_migrations" WHERE "migration_name" = '<name>';`, with the Center stopped.
+
+Data written after the upgrade into the new tables is lost by either path (SSH credentials, firewall
+policies, plugin installations, managed-DB credential refs, MCP clients): export what you need first
+(`pg_dump -t '<table>'`), and remember the encrypted columns are only readable with the same
+`PPANEL_MASTER_KEY`.
+
+P11, P12 and P13 now ship `ROLLBACK.md` like the earlier migrations; applying all migrations to a scratch
+database and running the three rollbacks in reverse order leaves the schema at `20261130100000_p10_ssh`.

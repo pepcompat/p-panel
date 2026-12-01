@@ -15,6 +15,7 @@ import {
   login,
   resetDb,
   type TestApp,
+  cachedStepUp,
 } from './helpers';
 import { createManagedApp, entry, logBatch, postLogs } from './p5-fixtures';
 
@@ -162,6 +163,7 @@ describe.skipIf(!up.loki)('real Loki: ingest → store → scoped query (P5-T02/
     const r = await t.http
       .post('/api/v1/users')
       .set(bearer(owner))
+      .set('X-Step-Up', await cachedStepUp(t, owner))
       .send({
         email: 'real-scoped@ppanel.local',
         password: 'scoped-password-123',

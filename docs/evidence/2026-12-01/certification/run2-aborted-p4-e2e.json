@@ -1,0 +1,46 @@
+{
+  "ranAt": "2026-12-01T06:06:41Z",
+  "steps": [
+    {
+      "step": "enroll node-b online with docker capability",
+      "ok": true,
+      "serverId": "01a23036-44ba-728c-a3f8-66bcc242a87f",
+      "caps": [
+        "backup",
+        "build",
+        "docker",
+        "nginx"
+      ]
+    },
+    {
+      "step": "P4-T07 preflight blocks: managed routing disabled",
+      "ok": true,
+      "failing": [
+        "MANAGED_ROUTING_DISABLED",
+        "DISK_LOW"
+      ]
+    },
+    {
+      "step": "P4-T07 domain conflict with legacy nginx server_name",
+      "ok": true,
+      "code": "DOMAIN_CONFLICT"
+    },
+    {
+      "step": "P4-T07 tag-only image refused",
+      "ok": true,
+      "code": "IMAGE_NOT_PINNED"
+    },
+    {
+      "step": "managed routing enabled on node-b",
+      "ok": true,
+      "include": "include /etc/nginx/ppanel-managed/*/*.conf;"
+    },
+    {
+      "step": "J04 deploy v1: candidate healthy, route switched, site serves v1",
+      "ok": false,
+      "status": "failed",
+      "body": "",
+      "container": null
+    }
+  ]
+}

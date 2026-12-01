@@ -5,9 +5,10 @@ import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useI18n } from '@/i18n/provider';
 import { useAuth } from '@/lib/auth/auth-provider';
-import { auditApi } from '@/lib/api/endpoints';
+import { auditApi, usersApi } from '@/lib/api/endpoints';
 import { isApiError } from '@/lib/api/errors';
-import { qk } from '@/lib/queries';
+import { qk, useServers } from '@/lib/queries';
+import type { AuditEvent } from '@/lib/api/types';
 import { formatDateTime } from '@/lib/time';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -18,6 +19,26 @@ import { EmptyState, ErrorState, ForbiddenState } from '@/components/ui/states';
 import type { MessageKey } from '@/i18n/en';
 
 const LIMIT = 20;
+
+/**
+ * P14 display labels: the Center's audit rows carry ids only (`actorLabel` / `targetLabel` are
+ * optional). Resolve users and servers from lists the viewer may already read; unknown ids stay ids.
+ */
+export function auditLabels(
+  e: AuditEvent,
+  users: ReadonlyMap<string, string>,
+  servers: ReadonlyMap<string, string>,
+): { actor: string | null; target: string | null } {
+  const actor =
+    e.actorLabel ??
+    (e.actorId && e.actorType === 'user' ? (users.get(e.actorId) ?? null) : null) ??
+    (e.actorId && e.actorType === 'agent' ? (servers.get(e.actorId) ?? null) : null);
+  const target =
+    e.targetLabel ??
+    (e.targetId && e.targetType === 'user' ? (users.get(e.targetId) ?? null) : null) ??
+    (e.targetId && e.targetType === 'server' ? (servers.get(e.targetId) ?? null) : null);
+  return { actor, target };
+}
 interface Filters {
   action: string;
   actor_id: string;
@@ -57,6 +78,17 @@ export function AuditView() {
     enabled: allowed,
     placeholderData: keepPreviousData,
   });
+
+  const usersQ = useQuery({
+    queryKey: qk.users,
+    queryFn: () => usersApi.list({ limit: 100 }),
+    enabled: allowed && can('users.manage'),
+  });
+  const serversQ = useServers();
+  const userNames = new Map(
+    (usersQ.data?.items ?? []).map((u) => [u.id, u.displayName || u.email] as const),
+  );
+  const serverNames = new Map((serversQ.data?.items ?? []).map((x) => [x.id, x.name] as const));
 
   if (!allowed || (isApiError(q.error) && q.error.status === 403)) {
     return (
@@ -181,44 +213,49 @@ export function AuditView() {
               </tr>
             </thead>
             <tbody>
-              {q.data.items.map((e) => (
-                <tr key={e.id} className="border-t border-line-subtle">
-                  <td className="px-4 py-2 font-mono text-[12px] whitespace-nowrap">
-                    {formatDateTime(e.createdAt, locale)}
-                  </td>
-                  <td className="px-2 py-2">
-                    <div>{e.actorLabel ?? e.actorType ?? '—'}</div>
-                    {e.actorId && (
-                      <div className="font-mono text-[11px] text-fg-subtle">{e.actorId}</div>
-                    )}
-                  </td>
-                  <td className="px-2 py-2 font-mono text-[12.5px]">{e.action}</td>
-                  <td className="px-2 py-2">
-                    <div>{e.targetLabel ?? e.targetType ?? '—'}</div>
-                    {e.targetId && (
-                      <div className="font-mono text-[11px] text-fg-subtle">{e.targetId}</div>
-                    )}
-                  </td>
-                  <td className="px-2 py-2">
-                    <ToneBadge
-                      tone={e.result === 'success' ? 'ok' : e.result === 'denied' ? 'crit' : 'warn'}
-                    >
-                      {['success', 'denied', 'failure'].includes(e.result)
-                        ? t(`audit.result.${e.result}` as MessageKey)
-                        : e.result}
-                    </ToneBadge>
-                  </td>
-                  <td className="px-4 py-2 font-mono text-[11.5px] break-all text-fg-muted">
-                    {e.requestId ?? '—'}
-                  </td>
-                </tr>
-              ))}
+              {q.data.items.map((e) => {
+                const lbl = auditLabels(e, userNames, serverNames);
+                return (
+                  <tr key={e.id} className="border-t border-line-subtle">
+                    <td className="px-4 py-2 font-mono text-[12px] whitespace-nowrap">
+                      {formatDateTime(e.createdAt, locale)}
+                    </td>
+                    <td className="px-2 py-2">
+                      <div data-testid="audit-actor">{lbl.actor ?? e.actorType ?? '—'}</div>
+                      {e.actorId && (
+                        <div className="font-mono text-[11px] text-fg-subtle">{e.actorId}</div>
+                      )}
+                    </td>
+                    <td className="px-2 py-2 font-mono text-[12.5px]">{e.action}</td>
+                    <td className="px-2 py-2">
+                      <div data-testid="audit-target">{lbl.target ?? e.targetType ?? '—'}</div>
+                      {e.targetId && (
+                        <div className="font-mono text-[11px] text-fg-subtle">{e.targetId}</div>
+                      )}
+                    </td>
+                    <td className="px-2 py-2">
+                      <ToneBadge
+                        tone={
+                          e.result === 'success' ? 'ok' : e.result === 'denied' ? 'crit' : 'warn'
+                        }
+                      >
+                        {['success', 'denied', 'failure'].includes(e.result)
+                          ? t(`audit.result.${e.result}` as MessageKey)
+                          : e.result}
+                      </ToneBadge>
+                    </td>
+                    <td className="px-4 py-2 font-mono text-[11.5px] break-all text-fg-muted">
+                      {e.requestId ?? '—'}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         )}
       </Card>
       {q.data && total > 0 && (
-        <nav aria-label="Pagination" className="flex items-center gap-3 text-[13px]">
+        <nav aria-label={t('p14.pagination')} className="flex items-center gap-3 text-[13px]">
           <Button size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
             ← {t('common.previous')}
           </Button>

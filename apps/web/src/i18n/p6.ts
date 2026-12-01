@@ -838,7 +838,7 @@ export const p6Th: Record<P6Key, string> = {
   'rs.impact.noApproval': 'ไม่ต้องอนุมัติ: เป้าหมายแยกที่ไม่ใช่ production',
   'rs.impact.confirm': 'ฉันเข้าใจว่า {ref} จะถูกเขียนทับ และข้อมูลที่เขียนหลังสแนปช็อต ({date}) จะหายไป',
   'rs.impact.confirmTitle': 'การกู้คืนที่ทำลายข้อมูล',
-  'rs.dry.title': 'Dry-run',
+  'rs.dry.title': 'ทดลองรัน (dry-run)',
   'rs.dry.body': 'แสดงสิ่งที่จะถูกกู้คืนโดยไม่เขียนอะไรเลย (restore.run แบบ dryRun)',
   'rs.dry.run': 'รัน dry-run',
   'rs.dry.summary': '{files} รายการ · {bytes}',

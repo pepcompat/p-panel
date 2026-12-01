@@ -615,7 +615,7 @@ export const p4bTh: Record<P4bKey, string> = {
 
   'app.tab.builds': 'Builds',
   'app.tab.compose': 'Compose',
-  'builds.title': 'Builds',
+  'builds.title': 'การ Build',
   'builds.new': 'Build commit',
   'builds.empty': 'ยังไม่มี build',
   'builds.emptyBody': 'build จะแสดงที่นี่เมื่อ deploy จาก commit ของ Git หรือเมื่อ webhook แบบ build ทำงาน',

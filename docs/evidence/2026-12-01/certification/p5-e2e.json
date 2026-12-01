@@ -1,0 +1,65 @@
+{
+  "ranAt": "2026-12-01T05:11:46Z",
+  "steps": [
+    {
+      "step": "two agents with P5 telemetry online",
+      "ok": true,
+      "serverA": "01a23000-991e-71f8-bc54-61566dc2a1a4",
+      "serverB": "01a23000-99ad-7a4b-ac42-e866e6c332f4"
+    },
+    {
+      "step": "P5-T03 api_key and JWT redacted in API result AND in Loki storage",
+      "ok": true,
+      "line": "127.0.0.1 - - [01/Dec/2026:05:07:58 +0000] \"GET /p5probe1671?api_key=[REDACTED]&token=[REDACTED] HTTP/1.1\" 404 146 \"-\" \"curl/8.5.0\""
+    },
+    {
+      "step": "metrics: Prometheus scrapes the Center; series has real points",
+      "ok": true,
+      "points": 1,
+      "unit": "percent"
+    },
+    {
+      "step": "P5-T02 server-scoped viewer: other server 404, own server ok, LogQL injection contained",
+      "ok": true,
+      "logsA": 404,
+      "metricsA": 404,
+      "logsB": 200,
+      "injection": 200,
+      "rawQueryParam": 422
+    },
+    {
+      "step": "email + telegram test deliveries; channel secrets never returned",
+      "ok": true,
+      "email": {
+        "delivered": true,
+        "deliveryId": "01a23000-ed96-772a-89ff-f0de33a62e0e"
+      },
+      "telegram": {
+        "delivered": true,
+        "deliveryId": "01a23000-ee09-7a88-8bf0-637eb6d2f175"
+      }
+    },
+    {
+      "step": "P5-T01 node-b agent loss -> incident -> HMAC-signed webhook -> ack recorded -> auto-resolved",
+      "ok": true,
+      "firedAfterSec": 175,
+      "signatureValid": true,
+      "viewerAck": 403,
+      "timeline": [
+        "fired",
+        "notified",
+        "acknowledged",
+        "resolved",
+        "notified"
+      ]
+    },
+    {
+      "step": "P5-T04 Center down: site kept serving, agent buffered within cap, all lines delivered after reconnect",
+      "ok": true,
+      "bufferedDuringOutageBytes": 92162,
+      "cap": 67108864,
+      "delivered": 300,
+      "dropped": 0
+    }
+  ]
+}

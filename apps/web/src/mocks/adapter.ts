@@ -551,6 +551,19 @@ on('POST', '/enrollments', ({ req, body, requestId }) => {
 });
 
 // ---------- users / RBAC ----------
+/** P14 (SEC-P14-01): user / role administration needs a fresh step-up in every environment. */
+function requireUserAdminStepUp(
+  req: Request,
+  u: { id: string },
+  action: string,
+  requestId: string,
+) {
+  const t = db().stepUpTokens.get(req.headers.get('X-Step-Up') ?? '');
+  if (!t || t.userId !== u.id || t.exp < Date.now()) {
+    audit(u as never, action, null, 'denied', requestId);
+    throw new HttpError(403, 'STEP_UP_REQUIRED', 'Role changes require a fresh 2FA confirmation');
+  }
+}
 on('GET', '/users', ({ req, url, requestId }) => {
   const u = currentUser(req);
   requirePerm(u, 'users.manage');
@@ -561,6 +574,7 @@ on('GET', '/users', ({ req, url, requestId }) => {
 on('POST', '/users/:id/role-bindings', ({ req, params, body, requestId }) => {
   const u = currentUser(req);
   requirePerm(u, 'users.manage');
+  requireUserAdminStepUp(req, u, 'role_binding.create', requestId);
   const target = db().users.find((x) => x.id === params[0]);
   if (!target) throw new HttpError(404, 'NOT_FOUND', 'User not found');
   if (!ROLE_KEYS.includes(body.roleKey as never))
@@ -589,6 +603,7 @@ on('POST', '/users/:id/role-bindings', ({ req, params, body, requestId }) => {
 on('DELETE', '/role-bindings/:id', ({ req, params, requestId }) => {
   const u = currentUser(req);
   requirePerm(u, 'users.manage');
+  requireUserAdminStepUp(req, u, 'role_binding.delete', requestId);
   const owner = db().users.find((x) => x.bindings.some((b) => b.id === params[0]));
   if (!owner) throw new HttpError(404, 'NOT_FOUND', 'Role binding not found');
   if (

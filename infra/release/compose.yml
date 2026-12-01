@@ -2,7 +2,8 @@
 # Installed to /opt/ppanel by install.sh; every value comes from /opt/ppanel/.env (0600 root).
 #   cd /opt/ppanel && docker compose ps | logs -f api | up -d
 # Ports: 80/443 (proxy, web+API), 4443 (agent gateway, mTLS, published directly — never through the
-# proxy), PostgreSQL on 127.0.0.1 only. Images are pinned in .env (PPANEL_API_IMAGE / PPANEL_WEB_IMAGE).
+# proxy), PostgreSQL on 127.0.0.1 only. Images are pinned in .env (PPANEL_API_IMAGE / PPANEL_WEB_IMAGE, and
+# PPANEL_MCP_IMAGE when the optional MCP server is enabled: install.sh --with-mcp → COMPOSE_PROFILES=mcp).
 name: ppanel
 
 x-logging: &logging
@@ -63,10 +64,26 @@ services:
       PPANEL_PROMETHEUS_URL: http://prometheus:9090
       PPANEL_LOKI_URL: http://loki:3100
       LOKI_RETENTION_PERIOD: ${LOKI_RETENTION_PERIOD:-168h}
+      # P9 private management path (optional second gateway endpoint advertised to agents)
+      # (same :4443 listener; publish it on the private IP via PPANEL_GATEWAY_BIND or the host firewall)
+      PPANEL_PRIVATE_GATEWAY_URL: ${PPANEL_PRIVATE_GATEWAY_URL:-}
+      # P11 firewall: the Center's addresses as servers see them (lockout prevention)
+      PPANEL_CENTER_SOURCE_CIDRS: ${PPANEL_CENTER_SOURCE_CIDRS:-}
+      PPANEL_CENTER_DEST_CIDRS: ${PPANEL_CENTER_DEST_CIDRS:-}
+      # P12 signed plugin catalog (empty = no catalog entries). Signed manifests go to /opt/ppanel/catalog
+      # on the host (mounted read-only at /catalog): set PPANEL_CATALOG_DIR=/catalog
+      PPANEL_CATALOG_DIR: ${PPANEL_CATALOG_DIR:-}
+      PPANEL_CATALOG_TRUSTED_KEYS: ${PPANEL_CATALOG_TRUSTED_KEYS:-}
+      # P13 OAuth authorization server for AI clients: the only accepted RFC 8707 resource is the MCP URL;
+      # the MCP server's service credential is hashed into the database at boot (empty = MCP disabled)
+      PPANEL_MCP_RESOURCE_URL: https://${PPANEL_DOMAIN}/mcp
+      PPANEL_MCP_SERVICE_SECRET: ${PPANEL_MCP_SERVICE_SECRET:-}
     ports:
       # agent gateway (mTLS). Restrict with PPANEL_GATEWAY_BIND (private IP) and the host firewall.
       - '${PPANEL_GATEWAY_BIND:-0.0.0.0}:4443:4443'
-    networks: [backend, frontend]
+    volumes:
+      - ./catalog:/catalog:ro
+    networks: [backend, frontend, mcp]
     read_only: true
     tmpfs: ['/tmp:size=64m']
     cap_drop: [ALL]
@@ -117,6 +134,8 @@ services:
     depends_on:
       api: { condition: service_healthy }
       web: { condition: service_healthy }
+      # only when the `mcp` profile is enabled
+      mcp: { condition: service_healthy, required: false }
     environment:
       PPANEL_DOMAIN: ${PPANEL_DOMAIN}
       PPANEL_TLS: ${PPANEL_TLS:-internal}
@@ -128,7 +147,7 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
-    networks: [frontend]
+    networks: [frontend, mcp]
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE]
     security_opt: ['no-new-privileges:true']
@@ -137,6 +156,48 @@ services:
       interval: 10s
       timeout: 3s
       retries: 6
+    logging: *logging
+
+  # ---------------------------------------------------------------- profile `mcp` (P13 MCP server, optional)
+  # Streamable HTTP adapter over the Center API (docs/MCP_ARCHITECTURE.md): no database, no Docker socket, no
+  # published port. Reached only through the proxy (/mcp*, /.well-known/oauth-protected-resource*); it calls the
+  # API on the internal network and authenticates itself with PPANEL_MCP_SERVICE_SECRET (token exchange).
+  mcp:
+    profiles: [mcp]
+    # the default only keeps `docker compose config` valid while the profile is off; install.sh pins it
+    image: ${PPANEL_MCP_IMAGE:-ppanel-mcp-not-configured}
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }
+    environment:
+      NODE_ENV: production
+      PPANEL_MCP_HOST: 0.0.0.0
+      PPANEL_MCP_PORT: '4200'
+      PPANEL_MCP_RESOURCE_URL: https://${PPANEL_DOMAIN}/mcp
+      PPANEL_CENTER_URL: http://api:4000
+      PPANEL_MCP_SERVICE_SECRET: ${PPANEL_MCP_SERVICE_SECRET:-}
+      PPANEL_MCP_ALLOWED_ORIGINS: ${PPANEL_MCP_ALLOWED_ORIGINS:-https://${PPANEL_DOMAIN}}
+      PPANEL_MCP_RATE_LIMIT_PER_MIN: ${PPANEL_MCP_RATE_LIMIT_PER_MIN:-60}
+      PPANEL_MCP_MUTATION_RATE_LIMIT_PER_MIN: ${PPANEL_MCP_MUTATION_RATE_LIMIT_PER_MIN:-10}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    networks: [mcp]
+    read_only: true
+    tmpfs: ['/tmp:size=16m']
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    user: '1001:1001'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4200/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
     logging: *logging
 
   # ---------------------------------------------------------------- profile `observability`
@@ -189,6 +250,9 @@ networks:
   backend: {}
   # proxy ↔ api/web
   frontend: {}
+  # proxy → mcp → api only; no egress (the MCP server needs nothing outside the Center)
+  mcp:
+    internal: true
 
 volumes:
   pgdata: {}

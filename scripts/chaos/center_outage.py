@@ -8,7 +8,7 @@ Traffic probes run INSIDE node-a (legacy nginx sites) and node-b (managed contai
 legacy site) at --rate req/s per site (curl loop on 127.0.0.1 with Host header), recording status + latency.
 Measures: availability per site during the outage; agent processes stay up; reconnect time after the Center
 restarts (first heartbeat newer than restart, per server); derived + persisted server status; whether
-`server_offline` alerts fire (two server-scoped rules, forSec 60); log delivery of lines produced during
+`server_offline` alerts fire (two server-scoped rules, forSec 90 — the API minimum since F-14); log delivery of lines produced during
 the outage (Loki count vs probe count); /metrics/fleet right after restart (stale flagged, not zero).
 Run: python3 -I scripts/chaos/center_outage.py --variant api --minutes 10
 """
@@ -71,13 +71,13 @@ def main():
     ev.step("precondition: both agents online", all(p and p["status"] == "online" for p in pre.values()),
             status={k: p and p["status"] for k, p in pre.items()})
 
-    # server-scoped server_offline rules (forSec 60, default) — we watch whether they fire
+    # server-scoped server_offline rules (forSec 90 = the API minimum for server_offline since F-14) — we watch whether they fire
     rules = {}
     for k, v in servers.items():
         r = data("POST", "/alert-rules", admin, {"name": f"p7-offline-{k}-{fl['tag']}-{a.variant}", "enabled": True,
                                                  "scopeType": "server", "scopeId": v["serverId"],
                                                  "kind": "server_offline", "params": {}, "severity": "critical",
-                                                 "forSec": 60, "channelIds": []})
+                                                 "forSec": 90, "channelIds": []})
         rules[k] = r["id"]
     global_rules = [x for x in call("GET", "/alert-rules?limit=100", admin, expect=200)[1]["data"]
                     if x["kind"] == "server_offline" and x["enabled"]]
@@ -177,7 +177,7 @@ def main():
     fired = [i for i in inc_seen.values()]
     ev.step("server_offline did NOT fire merely because the Center was down", len(fired) == 0,
             incidents=fired, alertStatesWhilePending=states[:12],
-            note="pending→firing needs offline for forSec=60 s after the first post-restart evaluation")
+            note="pending→firing needs offline for forSec=90 s after the first post-restart evaluation")
 
     # --- reconciliation: derived + persisted status, no false offline afterwards
     post = {k: server_hb(admin, v["serverId"]) for k, v in servers.items()}

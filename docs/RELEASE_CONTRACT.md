@@ -92,3 +92,39 @@ provided. Never touch amas-* containers; never fill the host disk.
 | B — CI & journeys (P8.03, P8-T03)               | `.github/workflows/ci.yml`, `apps/web/tests/e2e/journeys/**`, `apps/web/playwright*.config.ts`, `scripts/lab/journeys*`, `docs/ACCEPTANCE.md`                                                                                                                                             |
 | C — upgrade & rollback (P8.04, P8-T02), after A | `infra/release/upgrade.sh`, `rollback.sh`, `scripts/lab/e2e_p8_upgrade.py`, `docs/UPGRADE_RUNBOOK.md`, `docs/MIGRATION_RUNBOOK.md`, `docs/COMPATIBILITY.md`                                                                                                                               |
 | Lead — docs (P8.05/06)                          | `docs/guides/**`, `docs/RELEASE_NOTES.md`, `docs/KNOWN_LIMITATIONS.md`, status/test reports                                                                                                                                                                                               |
+
+## 8. Release 0.9.0-rc.1 (P14-06 addendum)
+
+The first candidate with P9–P13. Everything above still applies; this section lists what changed.
+
+- **Version** `0.9.0-rc.1` (`scripts/release/set-version.sh` now also updates the MCP server version
+  `MCP_VERSION` in `apps/mcp/src/config.ts`). Upgrade path tested: **`0.8.0-rc.1 → 0.9.0-rc.1`** (tag
+  `v0.8.0-rc.1`, built in a temporary worktree with that tag's own `build.sh`).
+- **Artifacts**: a third image **`ghcr.io/pepcompat/ppanel-mcp:<version>`** (linux/amd64 + linux/arm64,
+  `apps/mcp/Dockerfile`, published by `release.yml`, built by `scripts/release/build.sh`, saved as
+  `images/ppanel-mcp-<v>.tar` with `--save-images`). `SHA256SUMS` content is unchanged (agents, bundle,
+  `install-agent.sh`); images are pinned by digest in `.env`.
+- **Compose** (`infra/release/compose.yml`):
+  - service **`mcp`** behind compose profile **`mcp`**: non-root (1001), read-only rootfs, `cap_drop: ALL`,
+    `no-new-privileges`, healthcheck `/healthz`, no published port, only on the `mcp` network
+    (`internal: true`, shared with `proxy` and `api`); it calls the API at `http://api:4000`;
+  - `api` gets `PPANEL_MCP_RESOURCE_URL=https://<domain>/mcp` and `PPANEL_MCP_SERVICE_SECRET`, plus the
+    P9/P11/P12 passthroughs (`PPANEL_PRIVATE_GATEWAY_URL`, `PPANEL_CENTER_SOURCE_CIDRS`,
+    `PPANEL_CENTER_DEST_CIDRS`, `PPANEL_CATALOG_DIR`, `PPANEL_CATALOG_TRUSTED_KEYS`);
+  - `proxy` waits for `mcp` only when the profile is on (`required: false`).
+- **Caddy**: `/.well-known/oauth-authorization-server*` → `api:4000`; `/mcp`, `/mcp/*`,
+  `/.well-known/oauth-protected-resource*` → `mcp:4200` (unbuffered); everything else unchanged. While MCP
+  is off those two routes answer 502.
+- **`install.sh --with-mcp`** (or `PPANEL_ENABLE_MCP=1`): sets `PPANEL_ENABLE_MCP=1`, adds `mcp` to
+  `COMPOSE_PROFILES`, generates `PPANEL_MCP_SERVICE_SECRET` (`ppmss_` + `openssl rand -hex 32`, never printed), pins and
+  verifies `PPANEL_MCP_IMAGE`/`_ID` like api/web and checks the protected-resource metadata through the proxy.
+- **`upgrade.sh <v> [--with-mcp]`**: when MCP is (or becomes) enabled, the `ppanel-mcp:<v>` image is resolved,
+  label-checked and pinned like api/web **before anything changes**; the secret is generated after the
+  pre-upgrade dump; the no-op check includes the MCP pins.
+- **`rollback.sh`**: restores the previous MCP state from the release snapshot (`PPANEL_ENABLE_MCP`,
+  `COMPOSE_PROFILES`, `PPANEL_MCP_IMAGE`/`_ID`); rolling back to a release without MCP stops and removes the
+  `mcp` container and starts with `--remove-orphans`.
+- **Lab check** (P8 substitute): `scripts/lab/e2e_p8_install.py` (fresh install with MCP + MCP smoke) and
+  `scripts/lab/e2e_p14_upgrade.py` (0.8.0-rc.1 → 0.9.0-rc.1 → rollback); `scripts/perf/slo.py` measures
+  `docs/SLO.md`. Evidence: `docs/evidence/2026-12-01/certification/p8-install.json`, `p8-upgrade.json`,
+  `slo.json`.

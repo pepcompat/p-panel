@@ -150,7 +150,7 @@ export function GitSourceForm({
                 {...p}
                 value={g.commitSha}
                 onChange={(e) => set({ commitSha: e.target.value.trim() })}
-                placeholder="40 hex, e.g. 3f9c2a…"
+                placeholder={t('p14.commitShaPlaceholder')}
                 className="font-mono text-[13px]"
                 spellCheck={false}
                 maxLength={64}

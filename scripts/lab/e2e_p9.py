@@ -34,6 +34,9 @@ import urllib.parse
 import urllib.request
 import uuid
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _labauth  # noqa: E402 - SEC-P14-01: lab owner login with TOTP + step-up for user creation
+
 ROOT = os.path.abspath(os.path.dirname(os.path.abspath(__file__)) + "/../..")
 API = "http://localhost:4000/api/v1"
 AGENT = "/opt/ppanel-agent/ppanel-agent-linux-arm64"
@@ -85,7 +88,8 @@ def http(method, url, body=None, headers=None, timeout=60):
 
 
 class User:
-    def __init__(self, email, password, totp_secret=None):
+    def __init__(self, email, password, totp_secret=None, code_fn=None):
+        self.code_fn = code_fn  # lab owner: cross-process single-use codes (_labauth)
         self.email, self.password, self.totp_secret = email, password, totp_secret
         self.token, self.last_step = None, 0
         self.login()
@@ -104,6 +108,8 @@ class User:
 
     def code(self):
         """A TOTP code from a window not used before (codes are single-use per 30 s window)."""
+        if self.code_fn:
+            return self.code_fn()
         if time.time() // 30 == self.last_step // 30:
             time.sleep(31 - (time.time() % 30))
         self.last_step = time.time()
@@ -330,13 +336,13 @@ def main():
         sh("pnpm", "--filter", "@ppanel/api", "build", timeout=600)
     preflight()
     start_api()
-    admin = User("superadmin@ppanel.local", "password")
+    admin = User("superadmin@ppanel.local", "password", _labauth.owner_secret(), _labauth.next_code)
 
     # operator/approver: ops_admin with TOTP (step-up actions; approves plans created by superadmin)
     pw = secrets.token_urlsafe(18)
     email = f"p9-operator-{TAG}@ppanel.local"
     call("POST", "/users", admin, {"email": email, "password": pw, "displayName": "P9 operator",
-                                   "bindings": [{"roleKey": "ops_admin", "scopeType": "global"}]}, expect=201)
+                                   "bindings": [{"roleKey": "ops_admin", "scopeType": "global"}]}, headers=admin.step_up(), expect=201)
     op = User(email, pw)
     _, s = call("POST", "/auth/mfa/totp/setup", op, expect=200)
     op.totp_secret = urllib.parse.parse_qs(urllib.parse.urlparse(s["data"]["otpauthUrl"]).query)["secret"][0]

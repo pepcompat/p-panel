@@ -1,0 +1,486 @@
+{
+  "test": "P8-T02 / P14-06 upgrade 0.8.0-rc.1 -> 0.9.0-rc.1 (P9-P13 migrations, MCP enabled) with data + mixed fleet, then rollback",
+  "result": "PASS (lab substitute)",
+  "labSubstitute": true,
+  "note": "Ubuntu 24.04 systemd containers (infra/lab/ubuntu), not VMs; 0.8.0-rc.1 = tag v0.8.0-rc.1 built with its own scripts/release/build.sh in a temporary worktree",
+  "from": "0.8.0-rc.1",
+  "to": "0.9.0-rc.1",
+  "commit": "60db030",
+  "dirtyTree": true,
+  "ranAt": "2026-12-01T04:51:32Z",
+  "durationSec": 330.0,
+  "findings": [
+    {
+      "id": "P14-B-01",
+      "summary": "0.9.0-rc.1 derives minAgentVersion=0.8.0 (N-1 minor .0); SemVer ranks 0.8.0-rc.1 below it, so 0.8.0-rc.1 agents are flagged outdated and mutating jobs get 409 AGENT_OUTDATED",
+      "owner": "apps/api/src/version/build-info.ts deriveMinAgentVersion (suggested: '<major>.<minor-1>.0-0')",
+      "mitigation": "UPGRADE_RUNBOOK \u00a75: set PPANEL_MIN_AGENT_VERSION=0.8.0-rc.1 until the agents are upgraded"
+    }
+  ],
+  "old": {
+    "tag": "v0.8.0-rc.1",
+    "commit": "1d4bdc8",
+    "artifacts": "provided (--old-dist)"
+  },
+  "preUpgradeSnapshot": {
+    "tables": {
+      "users": "2:3f236030064c5056f0af004b34711f87",
+      "mfa_factors": "2:5ac355ad06d20eb865edbce8235f2ef9",
+      "recovery_codes": "20:3b870c6148574e0de47d563364875de4",
+      "role_bindings": "2:9ebc4715bcc52088c88b87cf223c22fa",
+      "ca_keys": "1:980926e50f71ca8483acc5cc6a443a48",
+      "agent_enrollments": "2:c60325a80ca184465ece7380e808ecd8",
+      "servers": "2:fbaa5867b94b402ab3f1b75995840b86",
+      "agent_certificates": "2:8a4643aabdb196e0a3c9e0a06d1b2987",
+      "discovery_scans": "1:a2ee3d275c6ec3f80c7165a16f4ea477",
+      "applications": "1:d05c8b6de5e78af164fa8b19d8475342",
+      "notification_channels": "1:cb2160c76e8a07e922c9fe7fb4bb1904",
+      "alert_rules": "1:2cece996e69a751e69264ab90afc54fc",
+      "backup_repositories": "1:772ef8b07c8cd6bc208914907c107491",
+      "backup_repo_access": "2:e33a4e39c2e06d58abcd6e315dd02b67",
+      "backup_policies": "2:8594738f9310ca6f40ba117dc3b7a8b3",
+      "backup_runs": "1:e5360a9125de6afcbc1851834df52b5a",
+      "_prisma_migrations": "7:20261128100000_p7_resilience"
+    },
+    "listingCounts": {
+      "/users": 2,
+      "/servers": 2,
+      "/applications": 1,
+      "/alert-rules": 1,
+      "/notification-channels": 1,
+      "/backup-repositories": 1,
+      "/backup-policies": 2,
+      "/backup-runs": 1
+    },
+    "migrations": 7,
+    "publicTables": 55
+  },
+  "upgrade": {
+    "sec": 53,
+    "dump": "/opt/ppanel/backups/pre-upgrade-0.8.0-rc.1-0.9.0-rc.1-20261201T044950Z.sql.gz",
+    "rollbackCommand": "rollback.sh /opt/ppanel/backups/pre-upgrade-0.8.0-rc.1-0.9.0-rc.1-20261201T044950Z.sql.gz 0.8.0-rc.1",
+    "version": {
+      "version": "0.9.0-rc.1",
+      "commit": "60db030",
+      "buildDate": "2026-12-01T04:21:38.000Z",
+      "agentProtocol": "1",
+      "minAgentVersion": "0.8.0",
+      "schemaVersion": "20261203100000_p13_mcp"
+    }
+  },
+  "rollback": {
+    "sec": 19,
+    "summary": {
+      "rolledBack": true,
+      "from": "0.9.0-rc.1",
+      "to": "0.8.0-rc.1",
+      "schemaVersion": "20261128100000_p7_resilience",
+      "restoredFrom": "/opt/ppanel/backups/pre-upgrade-0.8.0-rc.1-0.9.0-rc.1-20261201T044950Z.sql.gz",
+      "safetyDump": "/opt/ppanel/backups/pre-rollback-0.9.0-rc.1-20261201T045106Z.sql.gz",
+      "mcp": false
+    }
+  },
+  "steps": [
+    {
+      "step": "0.8.0-rc.1 (v0.8.0-rc.1 = 1d4bdc8) and 0.9.0-rc.1 artifacts: SHA256SUMS + ed25519 signatures verified; 0.9.0-rc.1 ships the mcp image",
+      "ok": true,
+      "oldImages": [
+        "ppanel-api-0.8.0-rc.1.tar",
+        "ppanel-web-0.8.0-rc.1.tar"
+      ],
+      "newImages": [
+        "ppanel-api-0.9.0-rc.1.tar",
+        "ppanel-mcp-0.9.0-rc.1.tar",
+        "ppanel-web-0.9.0-rc.1.tar"
+      ],
+      "old": "provided (--old-dist)"
+    },
+    {
+      "step": "fresh Ubuntu systemd hosts up, nothing pPanel installed",
+      "ok": true
+    },
+    {
+      "step": "0.8.0-rc.1 installed with its own bundle's install.sh; /version through the TLS proxy reports 0.8.0-rc.1",
+      "ok": true,
+      "installSec": 72,
+      "version": {
+        "version": "0.8.0-rc.1",
+        "commit": "1d4bdc8",
+        "buildDate": "2026-12-01T04:17:56.000Z",
+        "agentProtocol": "1",
+        "minAgentVersion": "0.7.0",
+        "schemaVersion": "20261128100000_p7_resilience"
+      },
+      "pins": {
+        "PPANEL_API_IMAGE": "ppanel-api:0.8.0-rc.1@sha256:d2f61e545a5fa331285a49dd3724f876a5274258de9cf0209eada79952dd71a0",
+        "PPANEL_API_IMAGE_ID": "sha256:d2f61e545a5fa331285a49dd3724f876a5274258de9cf0209eada79952dd71a0",
+        "PPANEL_VERSION": "0.8.0-rc.1",
+        "PPANEL_WEB_IMAGE": "ppanel-web:0.8.0-rc.1@sha256:8856144de440c449adb57ab9e90430e59680a917b8880668bcb718a8d2663689",
+        "PPANEL_WEB_IMAGE_ID": "sha256:8856144de440c449adb57ab9e90430e59680a917b8880668bcb718a8d2663689"
+      },
+      "tail": null
+    },
+    {
+      "step": "0.8.0-rc.1: owner (setup token) + ops admin, both with TOTP; login requires the second factor",
+      "ok": true,
+      "login": {
+        "mfaRequired": true,
+        "verifyStatus": 200
+      }
+    },
+    {
+      "step": "two 0.8.0-rc.1 agents enrolled with the 0.8.0-rc.1 install-agent.sh, online over mTLS",
+      "ok": true,
+      "agents": [
+        [
+          "ubuntu-node-1",
+          "0.8.0-rc.1",
+          "online"
+        ],
+        [
+          "ubuntu-node-2",
+          "0.8.0-rc.1",
+          "online"
+        ]
+      ]
+    },
+    {
+      "step": "0.8.0-rc.1 data: nginx import -> application, e-mail channel, alert rule, backup repository + access, 2 policies, 1 run record",
+      "ok": true,
+      "statuses": {
+        "import": 201,
+        "channel": 201,
+        "rule": 201,
+        "repo": 201,
+        "access": [
+          200,
+          200,
+          200,
+          200
+        ],
+        "policies": [
+          "01a22fef-01c4-7c3f-83c9-e3a20e62fe54",
+          "01a22fef-02e2-7d5b-b3b3-fb5eb994d275"
+        ],
+        "run": 202
+      },
+      "runStatus": "failed",
+      "note": "no restic on the lab nodes: the terminal run record (with its job) is the backup data carried through"
+    },
+    {
+      "step": "pre-upgrade snapshot: checksums of 16 key tables + 8 API listings + migration list",
+      "ok": true,
+      "counts": {
+        "users": "2",
+        "mfa_factors": "2",
+        "recovery_codes": "20",
+        "role_bindings": "2",
+        "ca_keys": "1",
+        "agent_enrollments": "2",
+        "servers": "2",
+        "agent_certificates": "2",
+        "discovery_scans": "1",
+        "applications": "1",
+        "notification_channels": "1",
+        "alert_rules": "1",
+        "backup_repositories": "1",
+        "backup_repo_access": "2",
+        "backup_policies": "2",
+        "backup_runs": "1",
+        "_prisma_migrations": "7"
+      },
+      "schema": "20261128100000_p7_resilience",
+      "migrations": 7
+    },
+    {
+      "step": "forced failures (api/web tag missing; MCP requested but its image missing) stop upgrade.sh BEFORE stopping, dumping or migrating; 0.8.0-rc.1 keeps running untouched",
+      "ok": true,
+      "cases": [
+        {
+          "case": "api/web tag missing",
+          "exit": 1,
+          "error": "[upgrade] ERROR: cannot get image ppanel-api:0.9.0-rc.99 (wrong version/prefix? offline: use --images-dir) \u2014 nothing changed, 0.8.0-rc.1 is still running",
+          "envUnchanged": true,
+          "containersUnchanged": true,
+          "noNewDump": true,
+          "stillServing": true
+        },
+        {
+          "case": "MCP requested, ppanel-mcp image missing",
+          "exit": 1,
+          "error": "[upgrade] ERROR: cannot get image ppanel-mcp:0.9.0-rc.1 (wrong version/prefix? offline: use --images-dir) \u2014 nothing changed, 0.8.0-rc.1 is still running",
+          "envUnchanged": true,
+          "containersUnchanged": true,
+          "noNewDump": true,
+          "stillServing": true
+        }
+      ]
+    },
+    {
+      "step": "upgrade.sh 0.9.0-rc.1 --with-mcp: pre-flight, images (api/web/mcp) loaded + label-checked, pre-upgrade dump + release snapshot, pins, PPANEL_MCP_SERVICE_SECRET generated (never printed), migrate deploy, healthy, /version reports the new release",
+      "ok": true,
+      "sec": 53,
+      "summary": {
+        "upgraded": true,
+        "from": "0.8.0-rc.1",
+        "to": "0.9.0-rc.1",
+        "schemaVersion": "20261203100000_p13_mcp",
+        "dump": "/opt/ppanel/backups/pre-upgrade-0.8.0-rc.1-0.9.0-rc.1-20261201T044950Z.sql.gz",
+        "mcp": true
+      },
+      "version": {
+        "version": "0.9.0-rc.1",
+        "commit": "60db030",
+        "buildDate": "2026-12-01T04:21:38.000Z",
+        "agentProtocol": "1",
+        "minAgentVersion": "0.8.0",
+        "schemaVersion": "20261203100000_p13_mcp"
+      },
+      "pins": {
+        "COMPOSE_PROFILES": "mcp",
+        "PPANEL_API_IMAGE": "ppanel-api:0.9.0-rc.1@sha256:4ae24a17b24be6881b4fbd189edee316c9427bf34c493d93f1157c71158d2f86",
+        "PPANEL_ENABLE_MCP": "1",
+        "PPANEL_MCP_IMAGE": "ppanel-mcp:0.9.0-rc.1@sha256:95258a283697e1e052ed1128b714b4b3bd0fbf3064d7c105421ccd6382efc191",
+        "PPANEL_VERSION": "0.9.0-rc.1",
+        "PPANEL_WEB_IMAGE": "ppanel-web:0.9.0-rc.1@sha256:019ec630e626e16d04c7c935b89ac1f65ccaa403cbb85c9f33056598d53ea046"
+      },
+      "mcp": "mcp healthy",
+      "secretPrinted": false,
+      "rollbackCommand": "rollback.sh /opt/ppanel/backups/pre-upgrade-0.8.0-rc.1-0.9.0-rc.1-20261201T044950Z.sql.gz 0.8.0-rc.1",
+      "tail": null
+    },
+    {
+      "step": "the five P9-P13 migrations are applied in order (schemaVersion = p13_mcp); their tables exist",
+      "ok": true,
+      "added": [
+        "20261129100000_p9_network",
+        "20261130100000_p10_ssh",
+        "20261201100000_p11_firewall",
+        "20261202100000_p12_plugins",
+        "20261203100000_p13_mcp"
+      ],
+      "publicTables": [
+        55,
+        94
+      ]
+    },
+    {
+      "step": "data retained: same ids/counts/content (16 table checksums, 8 API listings)",
+      "ok": true,
+      "tableDiff": {
+        "_prisma_migrations": [
+          "7:20261128100000_p7_resilience",
+          "12:20261203100000_p13_mcp"
+        ]
+      },
+      "listingDiff": {}
+    },
+    {
+      "step": "login with password + TOTP still works for both users after the upgrade",
+      "ok": true,
+      "owner": {
+        "mfaRequired": true,
+        "verifyStatus": 200
+      },
+      "ops": {
+        "mfaRequired": true,
+        "verifyStatus": 200
+      }
+    },
+    {
+      "step": "both 0.8.0-rc.1 agents reconnected (fresh heartbeats over mTLS)",
+      "ok": true,
+      "agents": [
+        [
+          "ubuntu-node-1",
+          "0.8.0-rc.1",
+          true,
+          "2026-12-01T04:50:29.856Z"
+        ],
+        [
+          "ubuntu-node-2",
+          "0.8.0-rc.1",
+          true,
+          "2026-12-01T04:50:22.674Z"
+        ]
+      ]
+    },
+    {
+      "step": "FINDING P14-B-01 recorded: with the derived minAgentVersion 0.8.0 the 0.8.0-rc.1 agents are outdated (mutating job 409 AGENT_OUTDATED); runbook mitigation applied next",
+      "ok": true,
+      "derived": "0.8.0",
+      "agentOutdated": [
+        true,
+        true
+      ],
+      "status": 409
+    },
+    {
+      "step": "0.8.0-rc.1 agents not outdated (minAgentVersion 0.8.0-rc.1); a mutating job (backup.run) is accepted and executed by a 0.8.0-rc.1 agent on the 0.9.0-rc.1 Center",
+      "ok": true,
+      "status": 202,
+      "runStatus": "failed"
+    },
+    {
+      "step": "MCP: RFC 9728 protected-resource metadata (/.well-known/oauth-protected-resource \u2192 mcp) points at the Center issuer whose RFC 8414 metadata (\u2192 api) offers S256 + client_credentials (upgraded Center)",
+      "ok": true,
+      "resource": "https://center.ppanel.lab/mcp",
+      "issuer": "https://center.ppanel.lab/api/v1/oauth",
+      "tokenEndpoint": "https://center.ppanel.lab/api/v1/oauth/token"
+    },
+    {
+      "step": "MCP: /mcp without a token \u2192 401 + WWW-Authenticate resource_metadata (upgraded Center)",
+      "ok": true,
+      "status": 401,
+      "wwwAuthenticate": "Bearer resource_metadata=\"https://center.ppanel.lab/.well-known/oauth-protected-resource/mcp\""
+    },
+    {
+      "step": "MCP: client registered by the owner with step-up (secret shown once); client_credentials token for the MCP resource (aud = https://<domain>/mcp, \u2264 10 min, scope fleet:read) (upgraded Center)",
+      "ok": true,
+      "clientStatus": 201,
+      "tokenStatus": 200,
+      "aud": "https://center.ppanel.lab/mcp",
+      "lifetimeSec": 600,
+      "clientId": "01a22ff1-2012-75a1-bec3-ba4c125dde1c"
+    },
+    {
+      "step": "MCP: initialize (2025-11-25) \u2192 session; tools/list filtered to the token scope; tools/call w3_servers_list returns the enrolled servers via the Center (upgraded Center)",
+      "ok": true,
+      "protocolVersion": "2025-11-25",
+      "serverInfo": {
+        "name": "ppanel",
+        "title": "pPanel",
+        "version": "0.9.0-rc.1"
+      },
+      "tools": [
+        "w3_server_get",
+        "w3_server_health",
+        "w3_servers_list"
+      ],
+      "callStatus": 200,
+      "isError": false,
+      "hostnamesFound": [
+        "ubuntu-node-1",
+        "ubuntu-node-2"
+      ]
+    },
+    {
+      "step": "MCP: a foreign browser Origin is refused (403) (upgraded Center)",
+      "ok": true,
+      "status": 403
+    },
+    {
+      "step": "upgrade.sh re-run on the installed version is a no-op (exit 0, no dump, .env + containers untouched; MCP pins included)",
+      "ok": true,
+      "out": "[upgrade] pPanel 0.9.0-rc.1 is already installed, pinned and healthy \u2014 nothing to do"
+    },
+    {
+      "step": "downgrade with upgrade.sh 0.8.0-rc.1 is refused (points to rollback.sh); 0.9.0-rc.1 keeps running",
+      "ok": true,
+      "error": "[upgrade] ERROR: refusing to downgrade 0.9.0-rc.1 \u2192 0.8.0-rc.1. Roll back with: /opt/ppanel/rollback.sh <pre-upgrade dump> 0.8.0-rc.1"
+    },
+    {
+      "step": "node-1 agent upgraded to 0.9.0-rc.1 (verified, not re-enrolled, same certificate); mixed fleet: read-only jobs succeed on both",
+      "ok": true,
+      "readOnly": [
+        [
+          202,
+          "succeeded",
+          null
+        ],
+        [
+          202,
+          "succeeded",
+          null
+        ]
+      ],
+      "agents": [
+        [
+          "ubuntu-node-1",
+          "0.9.0-rc.1",
+          false
+        ],
+        [
+          "ubuntu-node-2",
+          "0.8.0-rc.1",
+          false
+        ]
+      ]
+    },
+    {
+      "step": "post-upgrade writes exist (marker alert rule, MCP client rows, new backup runs, agent version change)",
+      "ok": true,
+      "mcpClients": "1"
+    },
+    {
+      "step": "rollback.sh <pre-upgrade dump> 0.8.0-rc.1: safety dump, restore, previous pins + compose files; Center reports 0.8.0-rc.1",
+      "ok": true,
+      "sec": 19,
+      "summary": {
+        "rolledBack": true,
+        "from": "0.9.0-rc.1",
+        "to": "0.8.0-rc.1",
+        "schemaVersion": "20261128100000_p7_resilience",
+        "restoredFrom": "/opt/ppanel/backups/pre-upgrade-0.8.0-rc.1-0.9.0-rc.1-20261201T044950Z.sql.gz",
+        "safetyDump": "/opt/ppanel/backups/pre-rollback-0.9.0-rc.1-20261201T045106Z.sql.gz",
+        "mcp": false
+      },
+      "version": {
+        "version": "0.8.0-rc.1",
+        "commit": "1d4bdc8",
+        "buildDate": "2026-12-01T04:17:56.000Z",
+        "agentProtocol": "1",
+        "minAgentVersion": "0.8.0-rc.1",
+        "schemaVersion": "20261128100000_p7_resilience"
+      },
+      "pinsRestored": true,
+      "tail": null
+    },
+    {
+      "step": "database equals the pre-upgrade snapshot (16 table checksums + migrations); P9-P13 tables and the post-upgrade marker are gone",
+      "ok": true,
+      "tableDiff": {},
+      "publicTables": 55
+    },
+    {
+      "step": "MCP state restored to the previous release: mcp container removed, PPANEL_ENABLE_MCP=0, profile dropped, the MCP route is no longer served",
+      "ok": true,
+      "env": {
+        "COMPOSE_PROFILES": "",
+        "PPANEL_ENABLE_MCP": "0",
+        "PPANEL_MCP_IMAGE": ""
+      },
+      "protectedResourceStatus": 404
+    },
+    {
+      "step": "0.8.0-rc.1 after rollback: 2FA login works, API listings equal the pre-upgrade ones",
+      "ok": true,
+      "login": {
+        "mfaRequired": true,
+        "verifyStatus": 200
+      },
+      "listingDiff": {}
+    },
+    {
+      "step": "both agents reconnect to the rolled-back 0.8.0-rc.1 Center (0.9.0-rc.1 agent newer than the Center: same protocol major, accepted)",
+      "ok": true,
+      "agents": [
+        [
+          "ubuntu-node-1",
+          "0.9.0-rc.1",
+          "online"
+        ],
+        [
+          "ubuntu-node-2",
+          "0.8.0-rc.1",
+          "online"
+        ]
+      ]
+    },
+    {
+      "step": "lab disk used inside the center host + backups dir",
+      "ok": true,
+      "du": "936M:/var/lib/docker 1.3G:/var/lib/containerd -rw------- 52428 pre-rollback-0.9.0-rc.1-20261201T045106Z.sql.gz;-rw------- 7277 pre-upgrade-0.8.0-rc.1-0.9.0-rc.1-20261201T044950Z.release.tar.gz;-rw------- 36362 pre-upgrade-0.8.0-rc.1-0.9.0-rc.1-20261201T044950Z.sql.gz;"
+    }
+  ]
+}

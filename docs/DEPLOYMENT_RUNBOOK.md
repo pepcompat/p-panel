@@ -73,11 +73,25 @@ uninstall. Upgrades/rollbacks: `docs/UPGRADE_RUNBOOK.md`. Center recovery: `docs
 Release artifacts are built by `.github/workflows/release.yml` or locally with `scripts/release/build.sh`.
 
 The installer passed P8-T01 only on the lab substitute (`infra/lab/ubuntu`); re-run it on a real VM before
-installing pPanel on a production host.
+installing pPanel on a production host. 0.9.0-rc.1 (P14-06) passed install (with the MCP server), upgrade from
+0.8.0-rc.1 and rollback on the same substitute (`docs/evidence/2026-12-01/certification/p8-*.json`).
+
+### 0.9.0-rc.1 deployment checklist (P9–P13)
+
+| Area                    | What to set / check                                                                                                                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| MCP server (optional)   | `install.sh --with-mcp` or `upgrade.sh <v> --with-mcp`; escrow `PPANEL_MCP_SERVICE_SECRET`; AI clients use `https://<domain>/mcp` (`docs/MCP_CLIENT_SETUP.md`); policies per client + environment |
+| Proxy routes            | bundled Caddy: `/mcp*` + `/.well-known/oauth-protected-resource*` → `mcp:4200`, `/.well-known/oauth-authorization-server*` → `api:4000`; an external proxy must forward the same paths            |
+| Private management path | `PPANEL_PRIVATE_GATEWAY_URL` (P9) when agents should prefer a private network to `:4443`                                                                                                          |
+| Firewall lockout guard  | `PPANEL_CENTER_SOURCE_CIDRS` / `PPANEL_CENTER_DEST_CIDRS` (P11) before the first firewall rollout                                                                                                 |
+| Plugin catalog          | signed manifests in `/opt/ppanel/catalog`, `PPANEL_CATALOG_DIR=/catalog`, `PPANEL_CATALOG_TRUSTED_KEYS` (P12); the signing key stays offline                                                      |
+| Agents                  | 0.8.0-rc.1 agents: set `PPANEL_MIN_AGENT_VERSION=0.8.0-rc.1` until they run 0.9.0-rc.1 (known issue P14-B-01, `docs/COMPATIBILITY.md` §2)                                                         |
+| SLOs                    | targets and lab measurements in `docs/SLO.md` (one Center, lab only)                                                                                                                              |
 
 ## Behind a reverse proxy (production)
 
 - Set `TRUST_PROXY=1` on the Center API when it runs behind a reverse proxy or load balancer that sets `X-Forwarded-For`. Without it, every request appears to come from the proxy's IP, so the per-IP login limit (30/min, SEC-P7-07) would throttle **all** users at once, and audit rows would record the proxy instead of the client.
 - Only trust the proxy you control. Never set `TRUST_PROXY=1` when clients can reach the API directly, because they could then spoof `X-Forwarded-For`.
 - The rate limiter is in memory (one Center process). Running several API replicas needs a shared limiter (Redis), which is not implemented in v1.
+- An external proxy in front of the Center must also route the MCP/OAuth discovery paths (`/mcp*`, `/.well-known/oauth-protected-resource*` → the MCP server; `/.well-known/oauth-authorization-server*` → the API) and must not buffer `/mcp` responses (Streamable HTTP / SSE).
 - Terminate TLS at the proxy for web/API (HSTS is sent in production). The **agent gateway (:4443) must be passed through as TCP (TLS passthrough)** and not terminated at the proxy, because it authenticates agents with mutual TLS.

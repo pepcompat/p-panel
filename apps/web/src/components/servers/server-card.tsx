@@ -83,7 +83,14 @@ export function ServerCard({
         <span className="text-fg-muted">{t('servers.col.public')}</span>
         <span className="min-w-0">
           {pub || server.publicIpv4 ? (
-            <AddressValue server={server} scope="public" />
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              <AddressValue server={server} scope="public" />
+              {server.connectionPolicy === 'private_only' && (
+                <span data-testid="public-not-allowed">
+                  <OutlineTag className="text-[10.5px]">{t('p9.path.notAllowed')}</OutlineTag>
+                </span>
+              )}
+            </span>
           ) : (
             <span className="font-mono">{t('card.noPublic')}</span>
           )}

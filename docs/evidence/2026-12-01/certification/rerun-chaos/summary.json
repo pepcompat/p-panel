@@ -1,0 +1,102 @@
+{
+  "certification": "P14 (docs/P14_CERTIFICATION_CONTRACT.md \u00a72)",
+  "lab": "LAB ONLY",
+  "commit": "8276200bdf42f6c36239a17eb7d2b213ce52ee60",
+  "dirty": [
+    "M apps/web/tests/unit/p9-mock.test.ts",
+    " M apps/web/tsconfig.tsbuildinfo",
+    " M docs/KNOWN_LIMITATIONS.md",
+    " M docs/RELEASE_NOTES.md",
+    " M docs/RISKS.md",
+    " M docs/evidence/2026-12-01/certification/chaos/p7-disaster-disk-full.json",
+    " M docs/evidence/2026-12-01/certification/chaos/p7-setup-fleet.json",
+    " M docs/evidence/2026-12-01/certification/chaos/p7-t01-outage-api.json",
+    " M docs/evidence/2026-12-01/certification/chaos/p7-t04-nginx-failsafe.json",
+    " M docs/evidence/2026-12-01/certification/p10-e2e.json",
+    " M docs/evidence/2026-12-01/certification/p11-e2e.json",
+    " M docs/evidence/2026-12-01/certification/p12-e2e.json",
+    " M docs/evidence/2026-12-01/certification/p13-e2e.json",
+    " M docs/evidence/2026-12-01/certification/p14-faults.json",
+    " M docs/evidence/2026-12-01/certification/p14-fleet.json",
+    " M docs/evidence/2026-12-01/certification/p14-privileged.json",
+    " M docs/evidence/2026-12-01/certification/p5-e2e.json",
+    " M docs/evidence/2026-12-01/certification/p6-e2e.json",
+    " M docs/evidence/2026-12-01/certification/p8-t01-install.json",
+    " M docs/evidence/2026-12-01/certification/p8-t02-upgrade.json",
+    " M docs/evidence/2026-12-01/certification/p9-e2e.json",
+    " M docs/evidence/2026-12-01/certification/summary.json",
+    " M scripts/chaos/no_replay.py",
+    " M scripts/lab/_certify.py",
+    " M scripts/lab/certify.sh",
+    "?? docs/evidence/2026-12-01/certification/chaos/p7-t02-no-replay.json",
+    "?? docs/evidence/2026-12-01/certification/p3-e2e.json",
+    "?? docs/evidence/2026-12-01/certification/p4-e2e.json",
+    "?? docs/evidence/2026-12-01/certification/p4b-e2e.json",
+    "?? docs/evidence/2026-12-01/certification/p8-journeys/",
+    "?? docs/evidence/2026-12-01/certification/p8-t03-journeys.json",
+    "?? docs/evidence/2026-12-01/certification/rerun-chaos/",
+    "?? docs/evidence/2026-12-01/certification/rerun/",
+    "?? docs/evidence/2026-12-01/certification/secret-scan.json"
+  ],
+  "version": "0.9.0-rc.1",
+  "startedAt": "2026-12-01T09:35:12Z",
+  "finishedAt": "2026-12-01T09:43:26Z",
+  "durationSec": 494,
+  "verdict": "PASS",
+  "suiteStatus": {
+    "PASS": 2
+  },
+  "totals": {
+    "steps": 13,
+    "pass": 13,
+    "fail": 0,
+    "blocked": 0
+  },
+  "journeys": "NOT RUN in this run: the lead runs scripts/lab/journeys.sh --lab at the end (certify.sh --with-journeys)",
+  "suites": [
+    {
+      "suite": "chaos-setup-fleet",
+      "kind": "chaos",
+      "status": "PASS",
+      "steps": 4,
+      "pass": 4,
+      "fail": 0,
+      "blocked": 0,
+      "exitCode": 0,
+      "durationSec": 27,
+      "startedAt": "2026-12-01T09:35:42Z",
+      "finishedAt": "2026-12-01T09:36:09Z",
+      "evidence": ["docs/evidence/2026-12-01/certification/rerun-chaos/chaos/p7-setup-fleet.json"],
+      "log": ".lab/certification/logs/chaos-setup-fleet.log"
+    },
+    {
+      "suite": "chaos-no-replay",
+      "kind": "chaos",
+      "status": "PASS",
+      "steps": 9,
+      "pass": 9,
+      "fail": 0,
+      "blocked": 0,
+      "exitCode": 0,
+      "durationSec": 403,
+      "startedAt": "2026-12-01T09:36:09Z",
+      "finishedAt": "2026-12-01T09:42:52Z",
+      "evidence": [
+        "docs/evidence/2026-12-01/certification/rerun-chaos/chaos/p7-t02-no-replay.json"
+      ],
+      "log": ".lab/certification/logs/chaos-no-replay.log"
+    }
+  ],
+  "environmentNotes": [
+    {
+      "id": "P6-T05 center-recovery (apps/api/test/integration/center-recovery.spec.ts)",
+      "status": "ENVIRONMENT_NOTE",
+      "note": "Known local-only issue: on Docker Desktop for macOS restic fails with EIO reading /var/folders bind mounts, so this integration test cannot pass on this Mac. It is not part of the lab E2E run; CI (Linux) is the evidence for it."
+    },
+    {
+      "id": "lab",
+      "status": "ENVIRONMENT_NOTE",
+      "note": "LAB ONLY: every node is a container on one Docker Desktop VM (not a VM / real host); see infra/lab/README.md for the limitations."
+    }
+  ]
+}

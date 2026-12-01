@@ -1,0 +1,51 @@
+{
+  "scenario": "setup-fleet",
+  "startedAt": "2026-12-01T09:35:42.443Z",
+  "meta": {
+    "center": null,
+    "agentSha256": "66cccebecd3e5eff4509c7c8766e3a85c84b7a2a50ae5c1bc938c52a8568fe16"
+  },
+  "steps": [
+    {
+      "step": "snapshot Center started",
+      "result": "PASS",
+      "at": "2026-12-01T09:35:45.145Z",
+      "startSec": 1.56
+    },
+    {
+      "step": "node-a and node-b enrolled + online",
+      "result": "PASS",
+      "at": "2026-12-01T09:35:52.154Z",
+      "nodeA": "01a230f5-d7de-7651-ae12-800d18f380a4",
+      "nodeB": "01a230f5-e103-7703-bb03-eaa0ea9d476e"
+    },
+    {
+      "step": "node-a static.example.lab imported + adopted",
+      "result": "PASS",
+      "at": "2026-12-01T09:35:54.421Z",
+      "appId": "01a230f5-f180-706c-b712-7f30b2b77312",
+      "path": "/etc/nginx/sites-available/01-static-multi.conf"
+    },
+    {
+      "step": "node-b container + compose apps deployed; all sites 200",
+      "result": "PASS",
+      "at": "2026-12-01T09:36:09.182Z",
+      "managedRouting": true,
+      "web": "succeeded",
+      "stack": "succeeded",
+      "codes": {
+        "p7web-17742.lab.test": "200",
+        "p7stack-17742.lab.test": "200",
+        "shop.b.lab": "200",
+        "static.example.lab": "200",
+        "api.example.lab": "200",
+        "php.example.lab": "200"
+      },
+      "webBody": "ppanel-test web v1"
+    }
+  ],
+  "updatedAt": "2026-12-01T09:36:09.182Z",
+  "summary": {
+    "PASS": 4
+  }
+}

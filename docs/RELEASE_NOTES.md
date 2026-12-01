@@ -1,5 +1,61 @@
 # pPanel release notes
 
+## 0.9.0-rc.1 — release candidate with P9–P13 (2026-12-01)
+
+Second release candidate. It adds private networking, the SSH terminal, firewall policies, plugins and managed
+PostgreSQL, and the MCP server for AI clients, and it is the first build certified end to end on one commit
+(`CERTIFICATION.md`). Read [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md) first: real VMs, real DigitalOcean,
+ACME, the GitHub App, production signing keys and real Claude Code/Codex are still BLOCKED, and HA is not provided.
+
+### New
+
+- **Private networking and Gateway (P9):** private-path agent connections through a forwarder with
+  `private_preferred` / `private_only` policies, DigitalOcean read-only provider integration, per-domain
+  Direct/Hybrid/Gateway routing plans with shadow tests and approval. Guide: [`guides/`](guides/README.md).
+- **SSH terminal (P10):** browser terminal through the Center SSH gateway only; managed keys synced by the agent
+  (`restrict,pty`), host-key pinning, time-boxed grants, step-up for every session and approval for production.
+  [`SSH_SECURITY.md`](SSH_SECURITY.md), [`guides/ssh-terminal.md`](guides/ssh-terminal.md).
+- **Firewall (P11):** structured shared policies for nftables/UFW, a lockout validator for the SSH and Center
+  paths, a host watchdog that reverts a change that loses the connection, canary rollouts with approval, and a
+  DigitalOcean cloud-firewall adapter. [`FIREWALL_POLICY.md`](FIREWALL_POLICY.md).
+- **Plugins and runtimes (P12):** an ed25519-signed catalog (data only) over built-in adapters (fail2ban, Docker
+  Engine, Node.js, PHP-FPM, PostgreSQL), preflight, rollback of newly installed packages, and managed PostgreSQL
+  databases with P6 backups and scratch restores. [`PLUGIN_SPEC.md`](PLUGIN_SPEC.md),
+  [`RUNTIME_ADAPTERS.md`](RUNTIME_ADAPTERS.md).
+- **MCP server for AI clients (P13):** `ppanel-mcp` with OAuth 2.1 (client credentials, PKCE, rotating refresh,
+  per-tool token exchange), rights = scopes ∩ client environments ∩ owner rights, an approval engine where only
+  humans approve, and AI deploys to UAT with production behind approval. [`MCP_CLIENT_SETUP.md`](MCP_CLIENT_SETUP.md),
+  [`AI_APPROVAL_POLICY.md`](AI_APPROVAL_POLICY.md).
+- **Approval Inbox** for deploy, restore, firewall, plugin, database and AI approvals.
+
+### Install, upgrade and release (P14)
+
+- `install.sh --with-mcp` (or `PPANEL_ENABLE_MCP=1`) adds the MCP service; Caddy routes `/mcp*` and the OAuth
+  well-known documents. `upgrade.sh` / `rollback.sh` carry the MCP image. Release images: api, web, mcp.
+- SLO targets and lab measurements: [`SLO.md`](SLO.md).
+- Feature cross-reference: [`FEATURE_MATRIX.md`](FEATURE_MATRIX.md).
+
+### Security and fixes
+
+- **User and role administration now needs step-up 2FA** (create user, add or remove a role binding;
+  SEC-P14-01).
+- `minAgentVersion` is now `<major>.<minor-1>.0-0`, so N-1 pre-release agents (0.8.0-rc.1) are not flagged outdated
+  after the upgrade (P14-B-01).
+- SSH keys are generated with `node:crypto` (ssh2's generator produced a malformed ed25519 key about 1 in 250).
+- Firewall rollouts stop a target with `BACKEND_CHANGED` if its firewall backend changed after planning.
+- Theme script moved into `<body>` (fixes an intermittent React hydration error).
+- New certification checks: artifact secret scanner, cross-module secret leakage test, high-risk mutation
+  inventory sweep (22 routes), hard-coded string and Thai coverage tests.
+
+### Upgrade notes
+
+- Supported path: 0.8.0-rc.1 → 0.9.0-rc.1 (Center first, then agents; 0.8.0-rc.1 agents stay N-1). Migrations
+  P9–P13 are expand-only; each has a `ROLLBACK.md`. See [`UPGRADE_RUNBOOK.md`](UPGRADE_RUNBOOK.md) and
+  [`COMPATIBILITY.md`](COMPATIBILITY.md).
+- User admins need 2FA enrolled to add users or change role bindings.
+- The agent's systemd unit grants no firewall capabilities by default; see [`FIREWALL_POLICY.md`](FIREWALL_POLICY.md)
+  before enabling firewall management.
+
 ## 0.8.0-rc.1 — MVP-B release candidate (2026-11-24)
 
 First installable release candidate of pPanel, a self-hosted control panel for a fleet of Linux servers.

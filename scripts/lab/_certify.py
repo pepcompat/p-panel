@@ -61,7 +61,14 @@ def record(runs, suite, kind, code, t0, t1, evidence, log, note=""):
         except (OSError, ValueError) as e:
             rec.setdefault("evidenceErrors", []).append(f"{os.path.basename(f)}: {e}")
             continue
-        for s in doc.get("steps") or []:
+        steps = doc.get("steps") or []
+        if not steps and isinstance(doc.get("journeys"), list):
+            # journeys schema (scripts/lab/journeys.sh): one entry per Playwright test, status PASS/FAIL/NOT RUN
+            steps = [{"step": j.get("title") or j.get("id"),
+                      "result": {"PASS": "PASS", "FAIL": "FAIL"}.get(j.get("status"), "BLOCKED"),
+                      "error": j.get("error"), "blocked": j.get("reason")}
+                     for j in doc["journeys"] if j.get("id") != "seed"]
+        for s in steps:
             c = classify(s)
             rec[c] += 1
             rec["steps"] += 1

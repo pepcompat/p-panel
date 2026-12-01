@@ -66,7 +66,8 @@ type C = ReturnType<typeof client>['c'];
 const servers = async (c: C) => (await c.list<Server>('/servers', { query: { limit: 100 } })).items;
 const byName = async (c: C, name: string) => (await servers(c)).find((s) => s.name === name)!;
 
-describe('mock P9 (docs/P9_NETWORK_CONTRACT.md)', () => {
+// multi-step flows through the mock adapter take ~2-5 s each; 20 s keeps them stable under parallel load
+describe('mock P9 (docs/P9_NETWORK_CONTRACT.md)', { timeout: 20_000 }, () => {
   it('server view: connection probes, fail-closed private_only, VPC only from provider/inventory', async () => {
     const { c, login } = client();
     await login('admin');

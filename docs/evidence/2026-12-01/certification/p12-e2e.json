@@ -1,5 +1,5 @@
 {
-  "ranAt": "2026-12-01T05:45:44Z",
+  "ranAt": "2026-12-01T09:07:41Z",
   "suite": "p12-e2e",
   "contract": "docs/P12_PLUGINS_CONTRACT.md \u00a76",
   "hosts": {
@@ -16,7 +16,7 @@
     {
       "step": "p1 heartbeat carries the P12 facts (adapters / runtimes / databases)",
       "ok": true,
-      "factsReportedAt": "2026-12-01T05:43:25.225Z"
+      "factsReportedAt": "2026-12-01T09:04:02.919Z"
     },
     {
       "step": "T1 catalog: fail2ban trusted + installable; unsupported entries (nginx) listed but not installable",
@@ -61,7 +61,7 @@
     {
       "step": "T1 package operations ran in the transient unit ppanel-plugin-<operationId> (privilege separation)",
       "ok": true,
-      "operationId": "01a23021-3efc-7bdc-bcfa-a63cf2542027"
+      "operationId": "01a230d9-3561-724a-bc96-018535b3aae4"
     },
     {
       "step": "T1 fail2ban restart -> restarted, active again",
@@ -71,23 +71,17 @@
     {
       "step": "T2 Debian 12 node -> UNSUPPORTED_OS, nothing installed",
       "ok": true,
-      "findings": [
-        "UNSUPPORTED_OS"
-      ]
+      "findings": ["UNSUPPORTED_OS"]
     },
     {
       "step": "T2 a listener already on 5432 -> PostgreSQL PORT_IN_USE (blocked, nothing installed)",
       "ok": true,
-      "findings": [
-        "PORT_IN_USE"
-      ]
+      "findings": ["PORT_IN_USE"]
     },
     {
       "step": "T2 docker-engine with podman-docker installed -> PACKAGE_CONFLICT (blocked)",
       "ok": true,
-      "findings": [
-        "PACKAGE_CONFLICT"
-      ]
+      "findings": ["PACKAGE_CONFLICT"]
     },
     {
       "step": "T2 forced verify failure (lab hook) -> rolled_back, dpkg state identical, recovery text present",
@@ -104,38 +98,14 @@
       "step": "T3 hostile options -> 422 INVALID_OPTION at the API (no plan)",
       "ok": true,
       "results": {
-        "shell in enum": [
-          422,
-          "INVALID_OPTION"
-        ],
-        "command substitution": [
-          422,
-          "INVALID_OPTION"
-        ],
-        "option flag": [
-          422,
-          "INVALID_OPTION"
-        ],
-        "newline": [
-          422,
-          "INVALID_OPTION"
-        ],
-        "public bind": [
-          422,
-          "INVALID_OPTION"
-        ],
-        "package via option": [
-          422,
-          "INVALID_OPTION"
-        ],
-        "port string": [
-          422,
-          "INVALID_OPTION"
-        ],
-        "enum outside values": [
-          422,
-          "INVALID_OPTION"
-        ]
+        "shell in enum": [422, "INVALID_OPTION"],
+        "command substitution": [422, "INVALID_OPTION"],
+        "option flag": [422, "INVALID_OPTION"],
+        "newline": [422, "INVALID_OPTION"],
+        "public bind": [422, "INVALID_OPTION"],
+        "package via option": [422, "INVALID_OPTION"],
+        "port string": [422, "INVALID_OPTION"],
+        "enum outside values": [422, "INVALID_OPTION"]
       }
     },
     {
@@ -181,34 +151,26 @@
       "step": "RT GET /servers/:id/runtimes lists system + app node",
       "ok": true,
       "node": [
-        [
-          "18.19.1",
-          "system",
-          "nodejs-system"
-        ],
-        [
-          "22.23.5",
-          "app",
-          "nodejs-app"
-        ]
+        ["18.19.1", "system", "nodejs-system"],
+        ["22.23.5", "app", "nodejs-app"]
       ]
     },
     {
       "step": "RT runtime binding recorded (host untouched)",
       "ok": true,
       "binding": {
-        "id": "01a23022-0e5f-7472-999e-20cc335f6d7c",
-        "applicationId": "01a23022-0e4f-783f-954a-1e790686337a",
-        "applicationName": "p12-app-3797",
-        "serverId": "01a23021-1929-74a7-ad07-48b2f743198a",
+        "id": "01a230da-6c68-7be7-ab89-2d783b1075bb",
+        "applicationId": "01a230da-6c2d-7db1-b2f7-8e7f4f79e1d1",
+        "applicationName": "p12-app-15834",
+        "serverId": "01a230d8-c767-72de-9761-ccdc702d15e7",
         "runtime": "node",
         "version": "22.23.5",
         "scope": "app",
         "providedBy": {
-          "installationId": "01a23022-0202-7609-9c9f-c6d6d6495eaf",
+          "installationId": "01a230da-3861-74ae-aa4e-c4ab94e98c21",
           "pluginId": "nodejs-app"
         },
-        "updatedAt": "2026-12-01T05:44:27.999Z"
+        "updatedAt": "2026-12-01T09:05:50.696Z"
       }
     },
     {
@@ -220,17 +182,14 @@
     {
       "step": "T4 PostgreSQL installed (bind localhost); ss: only 127.0.0.1 / [::1] on 5432",
       "ok": true,
-      "listeners": [
-        "127.0.0.1",
-        "[::1]"
-      ],
+      "listeners": ["127.0.0.1", "[::1]"],
       "conf": "# Managed by pPanel (adapter postgresql). Rendered from typed options; manual changes are overwritten.\n# Never bound to 0.0.0.0, :: or a public address (docs/P12_PLUGINS_CONTRACT.md \u00a74).\nlisten_addresses = 'localhost'\nport = 5432"
     },
     {
       "step": "T4 DatabaseInstance recorded (postgresql 16, localhost)",
       "ok": true,
       "instance": {
-        "id": "01a23022-5178-77b8-b643-a655effa61d3",
+        "id": "01a230da-f230-725c-9bb9-eb0b66c62ffa",
         "version": "16",
         "port": 5432,
         "bind": "localhost",
@@ -248,7 +207,7 @@
     {
       "step": "T4 password never in an API response or the job record (params redacted; server stores a SCRAM verifier)",
       "ok": true,
-      "jobParams": "{\"role\": \"shop_app\", \"database\": \"shop\", \"password\": \"[REDACTED]\", \"instanceId\": \"01a23022-5178-77b8-b643-a655effa61d3\", \"operationId\": \"01a23022-5a04-72a1-bf2b-13a59a7cf686\"}"
+      "jobParams": "{\"role\": \"shop_app\", \"database\": \"shop\", \"password\": \"[REDACTED]\", \"instanceId\": \"01a230da-f230-725c-9bb9-eb0b66c62ffa\", \"operationId\": \"01a230da-f3f0-7c31-afd2-7d992f41a8dd\"}"
     },
     {
       "step": "T4 seeded shop.customers (42 rows) as the owner role",
@@ -262,11 +221,7 @@
     {
       "step": "T4 prerequisite: p1 agent restarted with backup.enabled (restic + helper image), capability `backup`",
       "ok": true,
-      "capabilities": [
-        "backup",
-        "docker",
-        "systemd"
-      ]
+      "capabilities": ["backup", "docker", "systemd"]
     },
     {
       "step": "T4 backup policy via POST /managed-databases/:id/backup-policy (postgres, source managed_database)",
@@ -278,8 +233,8 @@
         "user": "shop_app",
         "source": "managed_database",
         "database": "shop",
-        "credentialRefId": "01a23022-5a04-78d3-8136-4959b3446211",
-        "managedDatabaseId": "01a23022-5a04-725b-b7e1-8ee2e416aebb",
+        "credentialRefId": "01a230da-f3f0-76f3-bc0d-fe4cee6f9ccc",
+        "managedDatabaseId": "01a230da-f3f0-7c22-8435-1ed3a8a9f510",
         "passwordSecretKey": "PPANEL_DB_PASSWORD"
       }
     },

@@ -1,0 +1,172 @@
+{
+  "test": "P8-T02 / P14-06 upgrade 0.8.0-rc.1 -> 0.9.0-rc.1 (P9-P13 migrations, MCP enabled) with data + mixed fleet, then rollback",
+  "result": "FAIL",
+  "labSubstitute": true,
+  "note": "Ubuntu 24.04 systemd containers (infra/lab/ubuntu), not VMs; 0.8.0-rc.1 = tag v0.8.0-rc.1 built with its own scripts/release/build.sh in a temporary worktree",
+  "from": "0.8.0-rc.1",
+  "to": "0.9.0-rc.1",
+  "commit": "8276200",
+  "dirtyTree": true,
+  "ranAt": "2026-12-01T09:31:39Z",
+  "durationSec": 183.4,
+  "findings": [],
+  "old": {
+    "tag": "v0.8.0-rc.1",
+    "commit": "1d4bdc8",
+    "artifacts": "built from v0.8.0-rc.1 in 79 s"
+  },
+  "preUpgradeSnapshot": {
+    "tables": {
+      "users": "2:445093bbcc12006698d5f39444a998d7",
+      "mfa_factors": "2:2be5250d5d29a2cdd8aaae345f4040e3",
+      "recovery_codes": "20:10dff1ceb47623905823723719616ca8",
+      "role_bindings": "2:183923594f15c081dd23a6785ad2bfc6",
+      "ca_keys": "1:5b6b057b635c7ec89ca6af9a92940545",
+      "agent_enrollments": "2:a549365345f8a0c4e3181c44e7275507",
+      "servers": "2:5055a76c149966fda3c6589897c066b6",
+      "agent_certificates": "2:24d7255288a1b91087538a544a2596bf",
+      "discovery_scans": "1:7dbea3aad3f8a9db90b0c37597aff8cc",
+      "applications": "1:1fdc05a4726061d301e92ec46f8789a9",
+      "notification_channels": "1:2146bd68f15e3453b6f20683facf70e5",
+      "alert_rules": "1:bd0aa7fc08ef3d11f5ff681bed8ce4d8",
+      "backup_repositories": "1:946176a6df45733ac75105f8811ed577",
+      "backup_repo_access": "2:593d4d782b335d75d2cce3ab2405472a",
+      "backup_policies": "2:169f6189bf439a3faffb94473a2ada4f",
+      "backup_runs": "1:49db55ddb03b3f0ef3aed12b8e853223",
+      "_prisma_migrations": "7:20261128100000_p7_resilience"
+    },
+    "listingCounts": {
+      "/users": 2,
+      "/servers": 2,
+      "/applications": 1,
+      "/alert-rules": 1,
+      "/notification-channels": 1,
+      "/backup-repositories": 1,
+      "/backup-policies": 2,
+      "/backup-runs": 1
+    },
+    "migrations": 7,
+    "publicTables": 55
+  },
+  "steps": [
+    {
+      "step": "0.8.0-rc.1 (v0.8.0-rc.1 = 1d4bdc8) and 0.9.0-rc.1 artifacts: SHA256SUMS + ed25519 signatures verified; 0.9.0-rc.1 ships the mcp image",
+      "ok": true,
+      "oldImages": ["ppanel-api-0.8.0-rc.1.tar", "ppanel-web-0.8.0-rc.1.tar"],
+      "newImages": [
+        "ppanel-api-0.9.0-rc.1.tar",
+        "ppanel-mcp-0.9.0-rc.1.tar",
+        "ppanel-web-0.9.0-rc.1.tar"
+      ],
+      "old": "built from v0.8.0-rc.1 in 79 s"
+    },
+    {
+      "step": "fresh Ubuntu systemd hosts up, nothing pPanel installed",
+      "ok": true
+    },
+    {
+      "step": "0.8.0-rc.1 installed with its own bundle's install.sh; /version through the TLS proxy reports 0.8.0-rc.1",
+      "ok": true,
+      "installSec": 35,
+      "version": {
+        "version": "0.8.0-rc.1",
+        "commit": "1d4bdc8",
+        "buildDate": "2026-12-01T09:28:37.000Z",
+        "agentProtocol": "1",
+        "minAgentVersion": "0.7.0",
+        "schemaVersion": "20261128100000_p7_resilience"
+      },
+      "pins": {
+        "PPANEL_API_IMAGE": "ppanel-api:0.8.0-rc.1@sha256:307ae55ee717ee9038e3bb9dbb055dfeee6b467ba7d9b36718dfa05ebc054bdf",
+        "PPANEL_API_IMAGE_ID": "sha256:307ae55ee717ee9038e3bb9dbb055dfeee6b467ba7d9b36718dfa05ebc054bdf",
+        "PPANEL_VERSION": "0.8.0-rc.1",
+        "PPANEL_WEB_IMAGE": "ppanel-web:0.8.0-rc.1@sha256:c7ebb0439bfaeddc76a2a223f9fc6f88b941e6e5201de0b5e277875ff24fbe94",
+        "PPANEL_WEB_IMAGE_ID": "sha256:c7ebb0439bfaeddc76a2a223f9fc6f88b941e6e5201de0b5e277875ff24fbe94"
+      },
+      "tail": null
+    },
+    {
+      "step": "0.8.0-rc.1: owner (setup token) + ops admin, both with TOTP; login requires the second factor",
+      "ok": true,
+      "login": {
+        "mfaRequired": true,
+        "verifyStatus": 200
+      }
+    },
+    {
+      "step": "two 0.8.0-rc.1 agents enrolled with the 0.8.0-rc.1 install-agent.sh, online over mTLS",
+      "ok": true,
+      "agents": [
+        ["ubuntu-node-1", "0.8.0-rc.1", "degraded"],
+        ["ubuntu-node-2", "0.8.0-rc.1", "degraded"]
+      ]
+    },
+    {
+      "step": "0.8.0-rc.1 data: nginx import -> application, e-mail channel, alert rule, backup repository + access, 2 policies, 1 run record",
+      "ok": true,
+      "statuses": {
+        "import": 201,
+        "channel": 201,
+        "rule": 201,
+        "repo": 201,
+        "access": [200, 200, 200, 200],
+        "policies": [
+          "01a230f1-f622-7964-8531-10e3a4ae3bc3",
+          "01a230f1-f65d-7285-9d14-6c68e57545db"
+        ],
+        "run": 202
+      },
+      "runStatus": "failed",
+      "note": "no restic on the lab nodes: the terminal run record (with its job) is the backup data carried through"
+    },
+    {
+      "step": "pre-upgrade snapshot: checksums of 16 key tables + 8 API listings + migration list",
+      "ok": true,
+      "counts": {
+        "users": "2",
+        "mfa_factors": "2",
+        "recovery_codes": "20",
+        "role_bindings": "2",
+        "ca_keys": "1",
+        "agent_enrollments": "2",
+        "servers": "2",
+        "agent_certificates": "2",
+        "discovery_scans": "1",
+        "applications": "1",
+        "notification_channels": "1",
+        "alert_rules": "1",
+        "backup_repositories": "1",
+        "backup_repo_access": "2",
+        "backup_policies": "2",
+        "backup_runs": "1",
+        "_prisma_migrations": "7"
+      },
+      "schema": "20261128100000_p7_resilience",
+      "migrations": 7
+    },
+    {
+      "step": "forced failures (api/web tag missing; MCP requested but its image missing) stop upgrade.sh BEFORE stopping, dumping or migrating; 0.8.0-rc.1 keeps running untouched",
+      "ok": false,
+      "cases": [
+        {
+          "case": "api/web tag missing",
+          "exit": 1,
+          "error": "[upgrade] ERROR: not enough free space in /opt/ppanel/backups for the pre-upgrade dump (223 MB < 278 MB)",
+          "envUnchanged": true,
+          "containersUnchanged": true,
+          "noNewDump": true,
+          "stillServing": true
+        },
+        {
+          "case": "MCP requested, ppanel-mcp image missing",
+          "exit": 1,
+          "error": "[upgrade] ERROR: not enough free space in /opt/ppanel/backups for the pre-upgrade dump (223 MB < 278 MB)",
+          "envUnchanged": true,
+          "containersUnchanged": true,
+          "noNewDump": true,
+          "stillServing": true
+        }
+      ]
+    }
+  ]
+}

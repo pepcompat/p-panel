@@ -84,10 +84,7 @@
     {
       "step": "0.8.0-rc.1 (v0.8.0-rc.1 = 1d4bdc8) and 0.9.0-rc.1 artifacts: SHA256SUMS + ed25519 signatures verified; 0.9.0-rc.1 ships the mcp image",
       "ok": true,
-      "oldImages": [
-        "ppanel-api-0.8.0-rc.1.tar",
-        "ppanel-web-0.8.0-rc.1.tar"
-      ],
+      "oldImages": ["ppanel-api-0.8.0-rc.1.tar", "ppanel-web-0.8.0-rc.1.tar"],
       "newImages": [
         "ppanel-api-0.9.0-rc.1.tar",
         "ppanel-mcp-0.9.0-rc.1.tar",
@@ -132,16 +129,8 @@
       "step": "two 0.8.0-rc.1 agents enrolled with the 0.8.0-rc.1 install-agent.sh, online over mTLS",
       "ok": true,
       "agents": [
-        [
-          "ubuntu-node-1",
-          "0.8.0-rc.1",
-          "online"
-        ],
-        [
-          "ubuntu-node-2",
-          "0.8.0-rc.1",
-          "online"
-        ]
+        ["ubuntu-node-1", "0.8.0-rc.1", "online"],
+        ["ubuntu-node-2", "0.8.0-rc.1", "online"]
       ]
     },
     {
@@ -152,12 +141,7 @@
         "channel": 201,
         "rule": 201,
         "repo": 201,
-        "access": [
-          200,
-          200,
-          200,
-          200
-        ],
+        "access": [200, 200, 200, 200],
         "policies": [
           "01a22fef-01c4-7c3f-83c9-e3a20e62fe54",
           "01a22fef-02e2-7d5b-b3b3-fb5eb994d275"
@@ -259,19 +243,13 @@
         "20261202100000_p12_plugins",
         "20261203100000_p13_mcp"
       ],
-      "publicTables": [
-        55,
-        94
-      ]
+      "publicTables": [55, 94]
     },
     {
       "step": "data retained: same ids/counts/content (16 table checksums, 8 API listings)",
       "ok": true,
       "tableDiff": {
-        "_prisma_migrations": [
-          "7:20261128100000_p7_resilience",
-          "12:20261203100000_p13_mcp"
-        ]
+        "_prisma_migrations": ["7:20261128100000_p7_resilience", "12:20261203100000_p13_mcp"]
       },
       "listingDiff": {}
     },
@@ -291,28 +269,15 @@
       "step": "both 0.8.0-rc.1 agents reconnected (fresh heartbeats over mTLS)",
       "ok": true,
       "agents": [
-        [
-          "ubuntu-node-1",
-          "0.8.0-rc.1",
-          true,
-          "2026-12-01T04:50:29.856Z"
-        ],
-        [
-          "ubuntu-node-2",
-          "0.8.0-rc.1",
-          true,
-          "2026-12-01T04:50:22.674Z"
-        ]
+        ["ubuntu-node-1", "0.8.0-rc.1", true, "2026-12-01T04:50:29.856Z"],
+        ["ubuntu-node-2", "0.8.0-rc.1", true, "2026-12-01T04:50:22.674Z"]
       ]
     },
     {
       "step": "FINDING P14-B-01 recorded: with the derived minAgentVersion 0.8.0 the 0.8.0-rc.1 agents are outdated (mutating job 409 AGENT_OUTDATED); runbook mitigation applied next",
       "ok": true,
       "derived": "0.8.0",
-      "agentOutdated": [
-        true,
-        true
-      ],
+      "agentOutdated": [true, true],
       "status": 409
     },
     {
@@ -352,17 +317,10 @@
         "title": "pPanel",
         "version": "0.9.0-rc.1"
       },
-      "tools": [
-        "w3_server_get",
-        "w3_server_health",
-        "w3_servers_list"
-      ],
+      "tools": ["w3_server_get", "w3_server_health", "w3_servers_list"],
       "callStatus": 200,
       "isError": false,
-      "hostnamesFound": [
-        "ubuntu-node-1",
-        "ubuntu-node-2"
-      ]
+      "hostnamesFound": ["ubuntu-node-1", "ubuntu-node-2"]
     },
     {
       "step": "MCP: a foreign browser Origin is refused (403) (upgraded Center)",
@@ -383,28 +341,12 @@
       "step": "node-1 agent upgraded to 0.9.0-rc.1 (verified, not re-enrolled, same certificate); mixed fleet: read-only jobs succeed on both",
       "ok": true,
       "readOnly": [
-        [
-          202,
-          "succeeded",
-          null
-        ],
-        [
-          202,
-          "succeeded",
-          null
-        ]
+        [202, "succeeded", null],
+        [202, "succeeded", null]
       ],
       "agents": [
-        [
-          "ubuntu-node-1",
-          "0.9.0-rc.1",
-          false
-        ],
-        [
-          "ubuntu-node-2",
-          "0.8.0-rc.1",
-          false
-        ]
+        ["ubuntu-node-1", "0.9.0-rc.1", false],
+        ["ubuntu-node-2", "0.8.0-rc.1", false]
       ]
     },
     {
@@ -465,16 +407,8 @@
       "step": "both agents reconnect to the rolled-back 0.8.0-rc.1 Center (0.9.0-rc.1 agent newer than the Center: same protocol major, accepted)",
       "ok": true,
       "agents": [
-        [
-          "ubuntu-node-1",
-          "0.9.0-rc.1",
-          "online"
-        ],
-        [
-          "ubuntu-node-2",
-          "0.8.0-rc.1",
-          "online"
-        ]
+        ["ubuntu-node-1", "0.9.0-rc.1", "online"],
+        ["ubuntu-node-2", "0.8.0-rc.1", "online"]
       ]
     },
     {

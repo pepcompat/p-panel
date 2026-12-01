@@ -5,34 +5,34 @@
   "note": "Ubuntu 24.04 systemd containers (infra/lab/ubuntu), not VMs; 0.8.0-rc.1 = tag v0.8.0-rc.1 built with its own scripts/release/build.sh in a temporary worktree",
   "from": "0.8.0-rc.1",
   "to": "0.9.0-rc.1",
-  "commit": "60db030",
+  "commit": "8276200",
   "dirtyTree": true,
-  "ranAt": "2026-12-01T06:02:38Z",
-  "durationSec": 165.7,
+  "ranAt": "2026-12-01T09:25:39Z",
+  "durationSec": 168.7,
   "findings": [],
   "old": {
     "tag": "v0.8.0-rc.1",
     "commit": "1d4bdc8",
-    "artifacts": "built from v0.8.0-rc.1 in 65 s"
+    "artifacts": "built from v0.8.0-rc.1 in 76 s"
   },
   "preUpgradeSnapshot": {
     "tables": {
-      "users": "2:69f5fd3eaabadcbd156f7bfbfc1a7319",
-      "mfa_factors": "2:0d4e0087224ee06697d237b2835e123d",
-      "recovery_codes": "20:41d1c93e2420200e9d5408b52683a9da",
-      "role_bindings": "2:b3eb06181617213a0e8890d56bf3d6a7",
-      "ca_keys": "1:6e8d22927777e40cbf593bb157026c67",
-      "agent_enrollments": "2:16b8097273b3a09812ff3a004069398b",
-      "servers": "2:df7b1a9b7ae7e9de87511acbe0133b0d",
-      "agent_certificates": "2:d607a95462d5a276d90c26358667e50e",
-      "discovery_scans": "1:da17cf70442223a2895086b9c3fb27a8",
-      "applications": "1:6e83d9de9745a0508595732306c404ca",
-      "notification_channels": "1:571035108f17252c96ee233dcc58b414",
-      "alert_rules": "1:f1b8d268c137a7d32be2ff557ab65566",
-      "backup_repositories": "1:ebc77c695afea3e0386795f30dc30ff5",
-      "backup_repo_access": "2:db789ea1e26965424050ba170b756120",
-      "backup_policies": "2:3f2b6810306c99a5f978b18aae9e6f9a",
-      "backup_runs": "1:46cada3e76fcdc3f1ab61f90aaa4b49e",
+      "users": "2:c70e40295a89d73fb67ec9305b140e1d",
+      "mfa_factors": "2:b96bf9c8016ae8349155599b5d9c39c0",
+      "recovery_codes": "20:19d0281a7bcc21d4683643d90cb28df9",
+      "role_bindings": "2:5af245349b6485174e39ed2a5c1fbcd4",
+      "ca_keys": "1:0b68ae530860c9d261b5b839475f9fa9",
+      "agent_enrollments": "2:57a0b5db186431052960c9a115a30093",
+      "servers": "2:6ebee697ea1d25c18c7a9945f7c13795",
+      "agent_certificates": "2:1d89c73ec50b44d9868dda714d2fb300",
+      "discovery_scans": "1:64a41759227db7ca7659f6e1ddbb1e42",
+      "applications": "1:1da640260b4757f93f635a1e86498a7a",
+      "notification_channels": "1:cd539ce982bb36762740fe651c35075b",
+      "alert_rules": "1:c934d6bd6038b2c91efb4438694c24bc",
+      "backup_repositories": "1:fcbaee1a0eb27199c1ad9cce5879d76f",
+      "backup_repo_access": "2:04d2ea00cf2ce914f69c24949638f0cb",
+      "backup_policies": "2:ff67cedc83db6ab98fcdb1a07943d00b",
+      "backup_runs": "1:99daee31409a6889b4ed2c2b2e1dfb3c",
       "_prisma_migrations": "7:20261128100000_p7_resilience"
     },
     "listingCounts": {
@@ -52,16 +52,13 @@
     {
       "step": "0.8.0-rc.1 (v0.8.0-rc.1 = 1d4bdc8) and 0.9.0-rc.1 artifacts: SHA256SUMS + ed25519 signatures verified; 0.9.0-rc.1 ships the mcp image",
       "ok": true,
-      "oldImages": [
-        "ppanel-api-0.8.0-rc.1.tar",
-        "ppanel-web-0.8.0-rc.1.tar"
-      ],
+      "oldImages": ["ppanel-api-0.8.0-rc.1.tar", "ppanel-web-0.8.0-rc.1.tar"],
       "newImages": [
         "ppanel-api-0.9.0-rc.1.tar",
         "ppanel-mcp-0.9.0-rc.1.tar",
         "ppanel-web-0.9.0-rc.1.tar"
       ],
-      "old": "built from v0.8.0-rc.1 in 65 s"
+      "old": "built from v0.8.0-rc.1 in 76 s"
     },
     {
       "step": "fresh Ubuntu systemd hosts up, nothing pPanel installed",
@@ -70,21 +67,21 @@
     {
       "step": "0.8.0-rc.1 installed with its own bundle's install.sh; /version through the TLS proxy reports 0.8.0-rc.1",
       "ok": true,
-      "installSec": 33,
+      "installSec": 34,
       "version": {
         "version": "0.8.0-rc.1",
         "commit": "1d4bdc8",
-        "buildDate": "2026-12-01T05:59:53.000Z",
+        "buildDate": "2026-12-01T09:22:52.000Z",
         "agentProtocol": "1",
         "minAgentVersion": "0.7.0",
         "schemaVersion": "20261128100000_p7_resilience"
       },
       "pins": {
-        "PPANEL_API_IMAGE": "ppanel-api:0.8.0-rc.1@sha256:dae38fbf7a74da7b98e37acd86898fcb2c257b17e5fa6e67b0bf9fcefc5204d8",
-        "PPANEL_API_IMAGE_ID": "sha256:dae38fbf7a74da7b98e37acd86898fcb2c257b17e5fa6e67b0bf9fcefc5204d8",
+        "PPANEL_API_IMAGE": "ppanel-api:0.8.0-rc.1@sha256:c7cacc65be889007cca23542291da61d90905fdf5d01d39de4f4f024effa5bd4",
+        "PPANEL_API_IMAGE_ID": "sha256:c7cacc65be889007cca23542291da61d90905fdf5d01d39de4f4f024effa5bd4",
         "PPANEL_VERSION": "0.8.0-rc.1",
-        "PPANEL_WEB_IMAGE": "ppanel-web:0.8.0-rc.1@sha256:0503caf70f027ca7062e991cc2de81cd9fddadbc06b671e9c907ae7b26193d97",
-        "PPANEL_WEB_IMAGE_ID": "sha256:0503caf70f027ca7062e991cc2de81cd9fddadbc06b671e9c907ae7b26193d97"
+        "PPANEL_WEB_IMAGE": "ppanel-web:0.8.0-rc.1@sha256:91ed17ce1f053efccde955c3b23231a7b94896872e267df617a62ceadfbb160c",
+        "PPANEL_WEB_IMAGE_ID": "sha256:91ed17ce1f053efccde955c3b23231a7b94896872e267df617a62ceadfbb160c"
       },
       "tail": null
     },
@@ -100,16 +97,8 @@
       "step": "two 0.8.0-rc.1 agents enrolled with the 0.8.0-rc.1 install-agent.sh, online over mTLS",
       "ok": true,
       "agents": [
-        [
-          "ubuntu-node-1",
-          "0.8.0-rc.1",
-          "degraded"
-        ],
-        [
-          "ubuntu-node-2",
-          "0.8.0-rc.1",
-          "degraded"
-        ]
+        ["ubuntu-node-1", "0.8.0-rc.1", "degraded"],
+        ["ubuntu-node-2", "0.8.0-rc.1", "degraded"]
       ]
     },
     {
@@ -120,15 +109,10 @@
         "channel": 201,
         "rule": 201,
         "repo": 201,
-        "access": [
-          200,
-          200,
-          200,
-          200
-        ],
+        "access": [200, 200, 200, 200],
         "policies": [
-          "01a23032-9bbd-77be-a3ec-4bba0f53d48c",
-          "01a23032-9bee-76c2-a645-5596c15ea1ce"
+          "01a230ec-7710-7267-a770-61e60c8c3f35",
+          "01a230ec-7746-7eed-912d-9051b440c46c"
         ],
         "run": 202
       },
@@ -167,7 +151,7 @@
         {
           "case": "api/web tag missing",
           "exit": 1,
-          "error": "[upgrade] ERROR: not enough free space in /opt/ppanel/backups for the pre-upgrade dump (217 MB < 278 MB)",
+          "error": "[upgrade] ERROR: not enough free space in /opt/ppanel/backups for the pre-upgrade dump (222 MB < 278 MB)",
           "envUnchanged": true,
           "containersUnchanged": true,
           "noNewDump": true,
@@ -176,7 +160,7 @@
         {
           "case": "MCP requested, ppanel-mcp image missing",
           "exit": 1,
-          "error": "[upgrade] ERROR: not enough free space in /opt/ppanel/backups for the pre-upgrade dump (217 MB < 278 MB)",
+          "error": "[upgrade] ERROR: not enough free space in /opt/ppanel/backups for the pre-upgrade dump (222 MB < 278 MB)",
           "envUnchanged": true,
           "containersUnchanged": true,
           "noNewDump": true,

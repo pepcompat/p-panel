@@ -1,5 +1,5 @@
 {
-  "ranAt": "2026-12-01T05:07:40Z",
+  "ranAt": "2026-12-01T08:10:40Z",
   "steps": [
     {
       "step": "node-a (production) and node-b (uat) online with backup capability",
@@ -28,10 +28,7 @@
     {
       "step": "P6-T03 production restore: approval required, creator & viewer refused, approver w/ step-up",
       "ok": true,
-      "executeBeforeApproval": [
-        409,
-        "APPROVAL_REQUIRED"
-      ],
+      "executeBeforeApproval": [409, "APPROVAL_REQUIRED"],
       "creatorApprove": 403,
       "viewerExecute": 403,
       "audit": [
@@ -47,7 +44,7 @@
       "step": "P6-T01 restored files identical to originals (sha256 of all files)",
       "ok": true,
       "files": 26,
-      "stagingPath": "/var/lib/ppanel-agent/restores/01a22ffd-b204-71a2-8342-7864a89800bd"
+      "stagingPath": "/var/lib/ppanel-agent/restores/01a230a5-387e-7c49-b512-c76bd52a8d7f"
     },
     {
       "step": "compose app with Postgres deployed and seeded (42 customers, 137 orders)",
@@ -88,7 +85,7 @@
       "step": "maintenance offsite copy reported to the Center; report token can't read anything else",
       "ok": true,
       "rc": 0,
-      "stderr": "[ppanel-backup 05:07:36Z] restic copy node-a \u2192 s3:http://lab-minio:9000/ppanel-offsite/node-a\n"
+      "stderr": "[ppanel-backup 08:10:36Z] restic copy node-a \u2192 s3:http://lab-minio:9000/ppanel-offsite/node-a\n"
     }
   ]
 }

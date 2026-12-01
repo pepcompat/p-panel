@@ -1,41 +1,41 @@
 {
   "scenario": "setup-fleet",
-  "startedAt": "2026-12-01T05:11:51.577Z",
+  "startedAt": "2026-12-01T08:15:16.354Z",
   "meta": {
     "center": null,
-    "agentSha256": "efa00cf4eb3f1e3cc63da8556e8096b99d0bcab7fc19064d1cb123c387e1066a"
+    "agentSha256": "66cccebecd3e5eff4509c7c8766e3a85c84b7a2a50ae5c1bc938c52a8568fe16"
   },
   "steps": [
     {
       "step": "snapshot Center started",
       "result": "PASS",
-      "at": "2026-12-01T05:11:53.584Z",
-      "startSec": 0.54
+      "at": "2026-12-01T08:15:18.181Z",
+      "startSec": 0.78
     },
     {
       "step": "node-a and node-b enrolled + online",
       "result": "PASS",
-      "at": "2026-12-01T05:12:02.602Z",
-      "nodeA": "01a23004-45bb-7b51-bb38-5ac11bfac2f9",
-      "nodeB": "01a23004-56d6-7088-a62d-3b58e1c1dcc9"
+      "at": "2026-12-01T08:15:39.376Z",
+      "nodeA": "01a230ac-6000-70d6-9f87-5be546022079",
+      "nodeB": "01a230ac-712e-7427-8438-930284693b91"
     },
     {
       "step": "node-a static.example.lab imported + adopted",
       "result": "PASS",
-      "at": "2026-12-01T05:12:04.842Z",
-      "appId": "01a23004-674d-71d5-80fc-e54c6689e335",
+      "at": "2026-12-01T08:15:41.605Z",
+      "appId": "01a230ac-818d-7178-9d29-206ab89d046d",
       "path": "/etc/nginx/sites-available/01-static-multi.conf"
     },
     {
       "step": "node-b container + compose apps deployed; all sites 200",
       "result": "PASS",
-      "at": "2026-12-01T05:12:19.502Z",
+      "at": "2026-12-01T08:15:56.461Z",
       "managedRouting": true,
       "web": "succeeded",
       "stack": "succeeded",
       "codes": {
-        "p7web-1911.lab.test": "200",
-        "p7stack-1911.lab.test": "200",
+        "p7web-12916.lab.test": "200",
+        "p7stack-12916.lab.test": "200",
         "shop.b.lab": "200",
         "static.example.lab": "200",
         "api.example.lab": "200",
@@ -44,7 +44,7 @@
       "webBody": "ppanel-test web v1"
     }
   ],
-  "updatedAt": "2026-12-01T05:12:19.503Z",
+  "updatedAt": "2026-12-01T08:15:56.462Z",
   "summary": {
     "PASS": 4
   }

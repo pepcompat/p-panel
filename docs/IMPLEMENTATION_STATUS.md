@@ -2,7 +2,7 @@
 
 > Tracking skeleton created in P0 (2026-11-17). **Maintained by the lead.** States: `TODO | IN_PROGRESS | PASS | FAIL | BLOCKED | NOT_APPLICABLE` (brief §17). PASS requires executed evidence.
 
-Current phase: P13 complete (lab); next P14
+Current phase: P14 complete (lab) — 0.9.0-rc.1 certified in the lab with exceptions (`docs/CERTIFICATION.md`)
 Last verified revision: see `docs/CERTIFICATION.md` (certification run commit)
 
 ## P0
@@ -184,16 +184,16 @@ Phase tests: P13-T1, P13-T2, P13-T3, P13-T4, P13-T5, P13-T6 (see `TEST_REPORT.md
 
 ## P14
 
-| Task ID | Status | Change/PR | Test command | Evidence | Notes                                                                                                                                                |
-| ------- | ------ | --------- | ------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P14-01  | TODO   |           |              |          | Cross-reference `docs/FEATURE_MATRIX.md` with design IDs D0–D10 and API/agent/test IDs.                                                              |
-| P14-02  | TODO   |           |              |          | English default and Thai optional UI with locale coverage tests.                                                                                     |
-| P14-03  | TODO   |           |              |          | End-to-end fleet: enroll → private path → legacy import → deploy → logs → backup → restore drill.                                                    |
-| P14-04  | TODO   |           |              |          | End-to-end privileged: SSH MFA → firewall canary → plugin install → AI UAT → Production approval.                                                    |
-| P14-05  | TODO   |           |              |          | Faults: Center down, Agent offline, job redelivery, Gateway unavailable, storage full, revoked client, host key mismatch, firewall lockout recovery. |
-| P14-06  | TODO   |           |              |          | Install/upgrade/migration and disaster-recovery runbooks, SLO targets measured in lab.                                                               |
+| Task ID | Status | Change/PR                                           | Test command                                                     | Evidence                                                                              | Notes                                                                                                                                                |
+| ------- | ------ | --------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P14-01  | PASS   | 8276200                                             | `docs/FEATURE_MATRIX.md` review                                  | `docs/FEATURE_MATRIX.md`                                                              | Cross-reference `docs/FEATURE_MATRIX.md` with design IDs D0–D10 and API/agent/test IDs.                                                              |
+| P14-02  | PASS   | 8276200                                             | `pnpm --filter @ppanel/web test`; `tests/e2e/p14-locale.spec.ts` | i18n-hardcoded, i18n-th-parity, p14-locale                                            | English default and Thai optional UI with locale coverage tests.                                                                                     |
+| P14-03  | PASS   | 8276200                                             | `scripts/lab/e2e_p14_fleet.py`                                   | docs/evidence/2026-12-01/certification/p14-fleet.json                                 | End-to-end fleet: enroll → private path → legacy import → deploy → logs → backup → restore drill.                                                    |
+| P14-04  | PASS   | 8276200                                             | `scripts/lab/e2e_p14_privileged.py`                              | docs/evidence/2026-12-01/certification/p14-privileged.json                            | End-to-end privileged: SSH MFA → firewall canary → plugin install → AI UAT → Production approval.                                                    |
+| P14-05  | PASS   | 8276200                                             | `scripts/lab/e2e_p14_faults.py`                                  | docs/evidence/2026-12-01/certification/p14-faults.json                                | Faults: Center down, Agent offline, job redelivery, Gateway unavailable, storage full, revoked client, host key mismatch, firewall lockout recovery. |
+| P14-06  | PASS   | 8276200 (upgrade: release tree, CERTIFICATION §2.2) | `e2e_p8_install.py`, `e2e_p14_upgrade.py`, `scripts/perf/slo.py` | docs/evidence/2026-12-01/certification/p8-t01-install.json, p8-upgrade.json, slo.json | Install/upgrade/migration and disaster-recovery runbooks, SLO targets measured in lab.                                                               |
 
-Phase tests: P14-T1, P14-T2, P14-T3, P14-T4 (see `TEST_REPORT.md`) · Gate: TODO
+Phase tests: P14-T1, P14-T2, P14-T3, P14-T4 (see `TEST_REPORT.md`) · Gate: PASS (lab) with exceptions X1–X8 needing sign-off (`CERTIFICATION.md` §3); no open product defect
 
 ## Blockers
 

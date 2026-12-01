@@ -1,21 +1,21 @@
 {
   "scenario": "t04-nginx-failsafe",
-  "startedAt": "2026-12-01T05:12:45.454Z",
+  "startedAt": "2026-12-01T08:22:58.844Z",
   "meta": {
     "center": {
-      "sourceCommit": "60db030f43123565f4756df5effa9b22c3ada198",
-      "sourceDirty": true,
-      "distMtime": "2026-12-01T05:11:36.249Z",
-      "snapshotAt": "2026-12-01T05:11:52.910Z",
-      "sha256": "f068201ae482f72db6536f9f7f8a5e40fa5442e3eeb3248a4c238c818dfcdf70"
+      "sourceCommit": "8276200bdf42f6c36239a17eb7d2b213ce52ee60",
+      "sourceDirty": false,
+      "distMtime": "2026-12-01T08:15:02.277Z",
+      "snapshotAt": "2026-12-01T08:15:17.318Z",
+      "sha256": "fac2c15c0d8f4327e37e702665de3128790e0394dc4f29f3e11f08eb465c34f5"
     },
-    "agentSha256": "efa00cf4eb3f1e3cc63da8556e8096b99d0bcab7fc19064d1cb123c387e1066a"
+    "agentSha256": "66cccebecd3e5eff4509c7c8766e3a85c84b7a2a50ae5c1bc938c52a8568fe16"
   },
   "steps": [
     {
       "step": "baseline",
       "result": "PASS",
-      "at": "2026-12-01T05:12:52.509Z",
+      "at": "2026-12-01T08:23:00.951Z",
       "fileSha": "7c4a5e7e500ab173",
       "tree": "ecb855f79c1addb3",
       "masterPid": "7",
@@ -28,7 +28,7 @@
     {
       "step": "1 postcheck failure \u2192 auto-revert, config byte-identical, sites 200",
       "result": "PASS",
-      "at": "2026-12-01T05:13:06.534Z",
+      "at": "2026-12-01T08:23:36.730Z",
       "status": "apply_failed",
       "error": "POSTCHECK_FAILED_REVERTED",
       "state": {
@@ -46,7 +46,7 @@
     {
       "step": "2 reload cannot bind new listen \u2192 postcheck fails \u2192 auto-revert, config byte-identical, sites 200",
       "result": "PASS",
-      "at": "2026-12-01T05:13:36.804Z",
+      "at": "2026-12-01T08:24:06.664Z",
       "validated": "awaiting_approval",
       "status": "apply_failed",
       "error": "POSTCHECK_FAILED_REVERTED",
@@ -60,15 +60,15 @@
           "php.example.lab": "200"
         }
       },
-      "nginxErrorLog": "to 127.0.0.1:18081 failed (98: Address already in use)\n2026/12/01 05:13:30 [emerg] 7#7: bind() to 127.0.0.1:18081 failed (98: Address already in use)\n2026/12/01 05:13:30 [emerg] 7#7: bind() to 127.0.0.1:18081 failed (98: Address already in use)\n2026/12/01 05:13:30 [emerg] 7#7: still could not bind()"
+      "nginxErrorLog": "to 127.0.0.1:18081 failed (98: Address already in use)\n2026/12/01 08:24:00 [emerg] 7#7: bind() to 127.0.0.1:18081 failed (98: Address already in use)\n2026/12/01 08:24:00 [emerg] 7#7: bind() to 127.0.0.1:18081 failed (98: Address already in use)\n2026/12/01 08:24:00 [emerg] 7#7: still could not bind()"
     },
     {
       "step": "3 reload command fails \u2192 RELOAD_FAILED_REVERTED, files restored byte-identical, sites 200",
       "result": "PASS",
-      "at": "2026-12-01T05:14:02.570Z",
+      "at": "2026-12-01T08:24:33.001Z",
       "status": "requires_manual_recovery",
       "error": "REVERT_FAILED_MANUAL_RECOVERY",
-      "errorMessage": "nginx config files restored and verified (sha256 match), but nginx could not be tested/reloaded on them; manual nginx reload required (backup in /var/lib/ppanel-agent/nginx-backups/01a23005-cf92-7b95-8fc3-0d84d94f30b3)",
+      "errorMessage": "nginx config files restored and verified (sha256 match), but nginx could not be tested/reloaded on them; manual nginx reload required (backup in /var/lib/ppanel-agent/nginx-backups/01a230b4-3778-7fd4-84da-c78deb94c2e6)",
       "state": {
         "fileSha": "7c4a5e7e500ab173",
         "tree": "ecb855f79c1addb3",
@@ -83,7 +83,7 @@
     {
       "step": "drift flag acknowledged (after case 3)",
       "result": "INFO",
-      "at": "2026-12-01T05:14:04.614Z",
+      "at": "2026-12-01T08:24:35.086Z",
       "flags": {
         "unsupported": false,
         "conflict": false,
@@ -94,7 +94,7 @@
     {
       "step": "4 good revision applied (new location 200), then revert \u2192 byte-identical original",
       "result": "PASS",
-      "at": "2026-12-01T05:14:38.965Z",
+      "at": "2026-12-01T08:25:09.052Z",
       "applied": "applied",
       "newLocation": "200",
       "appliedSha": "9219f0c612cd4058",
@@ -113,7 +113,7 @@
     {
       "step": "5 agent killed mid-apply: sites keep serving and Center state is consistent with the host",
       "result": "PASS",
-      "at": "2026-12-01T05:15:06.125Z",
+      "at": "2026-12-01T08:25:36.360Z",
       "phase": "killed ~1 s after ack",
       "atKill": {
         "fileSha": "8e2e15c7bc06593a",
@@ -142,12 +142,12 @@
       "newLocationAfter": "404"
     }
   ],
-  "updatedAt": "2026-12-01T05:15:06.162Z",
+  "updatedAt": "2026-12-01T08:25:36.397Z",
   "case5Revision": {
-    "id": "01a23006-c264-7606-bf1b-8808750181c5",
+    "id": "01a230b5-2b2c-7ee4-9cdb-55c5ce69784e",
     "status": "awaiting_approval",
     "result": {
-      "message": "the agent stopped while this job was running (started 2026-12-01T05:15:00Z); it did not complete and will not be re-executed",
+      "message": "the agent stopped while this job was running (started 2026-12-01T08:25:30Z); it did not complete and will not be re-executed",
       "errorCode": "AGENT_INTERRUPTED",
       "operation": "apply"
     }

@@ -1,20 +1,20 @@
 {
-  "ranAt": "2026-12-01T05:56:09Z",
+  "ranAt": "2026-12-01T09:18:36Z",
   "steps": [
     {
       "step": "setup: node-b enrolled (uat), online, managed routing enabled",
       "ok": true,
-      "serverId": "01a23023-60c5-712f-a104-c5df757a0dfa"
+      "serverId": "01a230dc-7006-7b15-9f90-00a7b59c8d45"
     },
     {
       "step": "setup: 5 MCP clients registered by a human with step-up; policies uat/production active",
       "ok": true,
       "clients": [
-        "01a23023-8170-712d-8f05-979bbb519f95",
-        "01a23023-8197-7511-b734-b07d85469e7d",
-        "01a23023-81b2-7cca-8fb4-e0ed18fe756a",
-        "01a23023-81ca-76f6-a1d8-2243a1f59cab",
-        "01a23023-81df-7091-9d47-b04c9ed627e0"
+        "01a230dc-daff-762b-a4c5-02ce0d9b5236",
+        "01a230dc-db33-72e3-9c64-a45d893a5d38",
+        "01a230dc-db56-7562-980b-aa99732a53b9",
+        "01a230dc-db74-7ce6-86f9-3e13b5ad481b",
+        "01a230dc-db92-7237-854e-7f002eda6ee9"
       ]
     },
     {
@@ -74,11 +74,7 @@
     {
       "step": "T1 tools/list filtered: a fleet:read client sees only the read fleet tools",
       "ok": true,
-      "tools": [
-        "w3_server_get",
-        "w3_server_health",
-        "w3_servers_list"
-      ]
+      "tools": ["w3_server_get", "w3_server_health", "w3_servers_list"]
     },
     {
       "step": "T1 guessed tool outside the effective set \u2192 FORBIDDEN_TOOL",
@@ -90,7 +86,7 @@
         "data": {
           "code": "FORBIDDEN_TOOL",
           "category": "forbidden",
-          "correlationId": "bc935569-4cf0-4d7e-af55-d8107930d8f7"
+          "correlationId": "9de0e730-8add-4d46-b932-8e2cc909b7b7"
         }
       }
     },
@@ -148,8 +144,8 @@
     {
       "step": "T4 same idempotencyKey twice \u2192 one deployment, the replay returns the first result",
       "ok": true,
-      "first": "01a23023-da2a-7be9-a43a-832cb0fa436b",
-      "second": "01a23023-da2a-7be9-a43a-832cb0fa436b",
+      "first": "01a230dd-34ce-70e3-82a7-637fc4d02a7b",
+      "second": "01a230dd-34ce-70e3-82a7-637fc4d02a7b",
       "created": 1
     },
     {
@@ -167,15 +163,15 @@
       "first": "deployed",
       "replay": {
         "duplicate": true,
-        "deliveryId": "48148b7d-e633-455d-87a2-b48b1b2ec101"
+        "deliveryId": "32181bc5-a263-40a0-a43e-b9fe8f82b031"
       }
     },
     {
       "step": "T4 MCP request for a commit already deploying/deployed \u2192 existing deployment, no duplicate",
       "ok": true,
       "code": "ALREADY_DEPLOYED",
-      "existing": "01a23024-0bf1-77eb-9422-1a95bff85067",
-      "webhookDeployment": "01a23024-0bf1-77eb-9422-1a95bff85067"
+      "existing": "01a230dd-6765-7d10-a1b1-e163e1f4e451",
+      "webhookDeployment": "01a230dd-6765-7d10-a1b1-e163e1f4e451"
     },
     {
       "step": "T5 a log line carrying instructions is returned only inside `untrusted` fields",
@@ -194,7 +190,7 @@
       "step": "T3 deploy:production:request \u2192 awaiting_approval + requiredApproval; no approve tool exists",
       "ok": true,
       "status": "awaiting_approval",
-      "approval": "01a23024-4edd-7b7f-b03b-13bda98005fa",
+      "approval": "01a230dd-abdb-71bd-a95a-b34d28ff0354",
       "tools": [
         "w3_deployment_plan",
         "w3_deployment_validate",

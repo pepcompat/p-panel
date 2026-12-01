@@ -1,0 +1,137 @@
+{
+  "ranAt": "2026-12-01T09:26:14.136Z",
+  "test": "P8-T03",
+  "runner": "scripts/lab/journeys.sh --lab",
+  "environment": {
+    "web": "apps/web production build (next start :3100), NEXT_PUBLIC_API_MOCK unset",
+    "api": "apps/api dist (node dist/main.js :4000), fresh DB ppanel_journeys",
+    "labAgents": "ppanel-lab-node-b (real Go agent)",
+    "playwright": "1.65.1"
+  },
+  "summary": {
+    "pass": 4,
+    "fail": 0,
+    "notRun": 1,
+    "durationMs": 27884,
+    "screenshotsBytes": 1005350
+  },
+  "journeys": [
+    {
+      "id": "J01",
+      "title": "J01 first boot: bootstrap owner, enrol TOTP, sign in with 2FA",
+      "project": "first-boot",
+      "file": "apps/web/tests/e2e/journeys/j01-first-boot.journey.ts",
+      "status": "PASS",
+      "durationMs": 15994,
+      "steps": [
+        {
+          "step": "wrong setup token refused, still not bootstrapped"
+        },
+        {
+          "step": "owner bootstrapped via UI",
+          "email": "owner@journeys.test"
+        },
+        {
+          "step": "second bootstrap refused",
+          "status": 409,
+          "code": "ALREADY_BOOTSTRAPPED"
+        },
+        {
+          "step": "TOTP confirmed, recovery codes shown once",
+          "recoveryCodes": 10
+        },
+        {
+          "step": "sign-in with password + TOTP reaches the app"
+        }
+      ],
+      "screenshots": [
+        "docs/evidence/2026-12-01/certification/p8-journeys/j01-1-bootstrap-form.png",
+        "docs/evidence/2026-12-01/certification/p8-journeys/j01-2-totp-qr.png",
+        "docs/evidence/2026-12-01/certification/p8-journeys/j01-3-mfa-prompt.png",
+        "docs/evidence/2026-12-01/certification/p8-journeys/j01-4-signed-in-with-2fa.png",
+        "docs/evidence/2026-12-01/certification/p8-journeys/j01-5-audit.png"
+      ]
+    },
+    {
+      "id": "seed",
+      "title": "seed dev users into the journeys DB",
+      "project": "seed",
+      "file": "apps/web/tests/e2e/journeys/seed.setup.ts",
+      "status": "PASS",
+      "durationMs": 449,
+      "steps": [],
+      "screenshots": []
+    },
+    {
+      "id": "J02",
+      "title": "J02 enroll a lab server from the UI; it appears online and reconnects",
+      "project": "journeys",
+      "file": "apps/web/tests/e2e/journeys/j02-enroll-server.journey.ts",
+      "status": "PASS",
+      "durationMs": 8483,
+      "steps": [
+        {
+          "step": "one-time enrollment token created in UI",
+          "name": "j02-node-b-91812",
+          "environment": "production"
+        },
+        {
+          "step": "agent enrolled with the token",
+          "serverId": "01a230ed-5f5e-75e0-ae03-c66bf71aadbf"
+        },
+        {
+          "step": "agent reconnects after restart",
+          "heartbeatBefore": "2026-12-01T09:26:32.670Z",
+          "heartbeatAfter": "2026-12-01T09:26:38.050Z"
+        }
+      ],
+      "screenshots": [
+        "docs/evidence/2026-12-01/certification/p8-journeys/j02-1-enroll-token.png",
+        "docs/evidence/2026-12-01/certification/p8-journeys/j02-2-server-online.png",
+        "docs/evidence/2026-12-01/certification/p8-journeys/j02-3-server-detail.png"
+      ]
+    },
+    {
+      "id": "J05",
+      "title": "J05 production deploy: second-person approval with step-up in the UI",
+      "project": "journeys",
+      "file": "apps/web/tests/e2e/journeys/j05-deploy-approval.journey.ts",
+      "status": "NOT RUN",
+      "reason": "BLOCKED: lab node disk 90% >= 90% (DISK_LOW preflight); free Docker VM disk and re-run",
+      "durationMs": 156,
+      "steps": [
+        {
+          "step": "precheck: lab node disk too full for a deployment",
+          "diskPct": 90
+        }
+      ],
+      "screenshots": []
+    },
+    {
+      "id": "J11",
+      "title": "J11 viewer is denied in UI and API; the denial is audited",
+      "project": "journeys",
+      "file": "apps/web/tests/e2e/journeys/j11-rbac-denial.journey.ts",
+      "status": "PASS",
+      "durationMs": 1410,
+      "steps": [
+        {
+          "step": "viewer UI: enroll page forbidden, approvals read-only"
+        },
+        {
+          "step": "viewer POST /enrollments refused",
+          "status": 403,
+          "code": "FORBIDDEN"
+        },
+        {
+          "step": "owner sees audit row result=denied for the viewer",
+          "action": "http.post"
+        }
+      ],
+      "screenshots": [
+        "docs/evidence/2026-12-01/certification/p8-journeys/j11-1-viewer-enroll-forbidden.png",
+        "docs/evidence/2026-12-01/certification/p8-journeys/j11-2-owner-sees-denied-audit.png"
+      ]
+    }
+  ]
+}

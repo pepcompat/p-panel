@@ -5,15 +5,15 @@
   "note": "Ubuntu 24.04 systemd containers (infra/lab/ubuntu), not VMs; P8-T01 on a real VM stays BLOCKED",
   "version": "0.9.0-rc.1",
   "mcp": true,
-  "commit": "60db030",
+  "commit": "8276200",
   "dirtyTree": true,
-  "ranAt": "2026-12-01T05:59:45Z",
-  "durationSec": 211.8,
+  "ranAt": "2026-12-01T09:22:45Z",
+  "durationSec": 246.1,
   "steps": [
     {
       "step": "release artifacts built (images api/web/mcp linux/arm64, agent amd64+arm64, bundle, SHA256SUMS, signed)",
       "ok": true,
-      "buildSec": 89,
+      "buildSec": 99,
       "artifacts": {
         "SHA256SUMS": 363,
         "SHA256SUMS.sig": 64,
@@ -25,15 +25,15 @@
       },
       "images": {
         "ppanel-api:0.9.0-rc.1": {
-          "bytes": 483399540,
+          "bytes": 483399762,
           "savedTarBytes": 119893504
         },
         "ppanel-web:0.9.0-rc.1": {
-          "bytes": 331707671,
-          "savedTarBytes": 80764416
+          "bytes": 331707193,
+          "savedTarBytes": 80763904
         },
         "ppanel-mcp:0.9.0-rc.1": {
-          "bytes": 255867945,
+          "bytes": 255867938,
           "savedTarBytes": 63462912
         }
       }
@@ -58,7 +58,7 @@
     {
       "step": "install.sh: prerequisites, secrets generated, stack healthy, setup token printed once, MCP server healthy (service secret never printed)",
       "ok": true,
-      "installSec": 45,
+      "installSec": 40,
       "envFile": "600 root",
       "services": [
         "api healthy",
@@ -74,22 +74,19 @@
       "step": "images pinned by tag + digest in .env; 5 secrets generated; PPANEL_ENABLE_MCP=1, COMPOSE_PROFILES=mcp",
       "ok": true,
       "pins": [
-        "PPANEL_API_IMAGE=ppanel-api:0.9.0-rc.1@sha256:2ed98a8307b31e9cfe91ca0952e46578b9ac65b54083fb1c08cd1760729d9620",
-        "PPANEL_WEB_IMAGE=ppanel-web:0.9.0-rc.1@sha256:a266d1df88b7a53f1c5990308ecd30777dc1e65161bfd421572e02f895b1e1ec",
-        "PPANEL_MCP_IMAGE=ppanel-mcp:0.9.0-rc.1@sha256:89b260c6a919361d206f5457f65a32f96b82f221f438f04c6344ec0ac9639a2e"
+        "PPANEL_API_IMAGE=ppanel-api:0.9.0-rc.1@sha256:b2cfb8ee1d33dd25e6058f4fae84d73f2c2e151357ebfd2af2770a2d17ce4f0c",
+        "PPANEL_WEB_IMAGE=ppanel-web:0.9.0-rc.1@sha256:6d7052fb43d5706b3c3d26def6a17df3d50c72f3c9b189718013ce589e188840",
+        "PPANEL_MCP_IMAGE=ppanel-mcp:0.9.0-rc.1@sha256:37cc7a5a9c7635f392cd9385df104160cefb278468df365457257abe1c6c96d8"
       ],
-      "mcpEnv": [
-        "PPANEL_ENABLE_MCP=1",
-        "COMPOSE_PROFILES=mcp"
-      ]
+      "mcpEnv": ["PPANEL_ENABLE_MCP=1", "COMPOSE_PROFILES=mcp"]
     },
     {
       "step": "health + /version through the TLS proxy (verified CA); web UI served; gateway :4443 asks for client certs",
       "ok": true,
       "version": {
         "version": "0.9.0-rc.1",
-        "commit": "60db030",
-        "buildDate": "2026-12-01T05:56:13.000Z",
+        "commit": "8276200",
+        "buildDate": "2026-12-01T09:18:39.000Z",
         "agentProtocol": "1",
         "minAgentVersion": "0.8.0-0",
         "schemaVersion": "20261203100000_p13_mcp"
@@ -120,14 +117,14 @@
     {
       "step": "install-agent.sh on ppanel-lab-ubuntu-node-1: signature + checksum OK, enrolled, service active",
       "ok": true,
-      "serverId": "01a2302f-6c04-7ac4-94a8-4e84fb88b4e1",
+      "serverId": "01a230e9-4692-7521-b679-214575baec5a",
       "modes": "700 750 600",
       "tail": null
     },
     {
       "step": "install-agent.sh on ppanel-lab-ubuntu-node-2: signature + checksum OK, enrolled, service active",
       "ok": true,
-      "serverId": "01a2302f-7505-73da-923c-541af3d30456",
+      "serverId": "01a230e9-4fc0-7cc5-b982-05875c7ac099",
       "modes": "700 750 600",
       "tail": null
     },
@@ -135,16 +132,8 @@
       "step": "both agents online (fresh heartbeats over mTLS)",
       "ok": true,
       "statuses": [
-        [
-          "ubuntu-node-1",
-          "degraded",
-          99.2
-        ],
-        [
-          "ubuntu-node-2",
-          "degraded",
-          99.2
-        ]
+        ["ubuntu-node-1", "degraded", 98.1],
+        ["ubuntu-node-2", "degraded", 98.1]
       ]
     },
     {
@@ -167,10 +156,7 @@
             "kernel": "7.0.14-linuxkit",
             "version": "24.04"
           },
-          "capabilities": [
-            "nginx",
-            "systemd"
-          ],
+          "capabilities": ["nginx", "systemd"],
           "cert": true
         },
         {
@@ -184,10 +170,7 @@
             "kernel": "7.0.14-linuxkit",
             "version": "24.04"
           },
-          "capabilities": [
-            "nginx",
-            "systemd"
-          ],
+          "capabilities": ["nginx", "systemd"],
           "cert": true
         }
       ]
@@ -212,13 +195,8 @@
         },
         "systemdUnits": 70
       },
-      "domains": [
-        "lab-site.example.lab"
-      ],
-      "nginx": [
-        "50fe5cbe28c6377d",
-        "70"
-      ]
+      "domains": ["lab-site.example.lab"],
+      "nginx": ["50fe5cbe28c6377d", "69"]
     },
     {
       "step": "smoke: fleet metrics from heartbeats (DB); Prometheus/Loki reads SKIPPED (observability profile off)",
@@ -254,7 +232,7 @@
       "tokenStatus": 200,
       "aud": "https://center.ppanel.lab/mcp",
       "lifetimeSec": 600,
-      "clientId": "01a2302f-d6d5-72d0-9f05-4cfca5e0b9b3"
+      "clientId": "01a230e9-b13f-7b59-9b6b-93dea2fd4738"
     },
     {
       "step": "MCP: initialize (2025-11-25) \u2192 session; tools/list filtered to the token scope; tools/call w3_servers_list returns the enrolled servers via the Center",
@@ -265,17 +243,10 @@
         "title": "pPanel",
         "version": "0.9.0-rc.1"
       },
-      "tools": [
-        "w3_server_get",
-        "w3_server_health",
-        "w3_servers_list"
-      ],
+      "tools": ["w3_server_get", "w3_server_health", "w3_servers_list"],
       "callStatus": 200,
       "isError": false,
-      "hostnamesFound": [
-        "ubuntu-node-1",
-        "ubuntu-node-2"
-      ]
+      "hostnamesFound": ["ubuntu-node-1", "ubuntu-node-2"]
     },
     {
       "step": "MCP: a foreign browser Origin is refused (403)",
@@ -287,12 +258,8 @@
       "ok": true,
       "user": "1001:1001",
       "readOnly": true,
-      "capDrop": [
-        "ALL"
-      ],
-      "networks": [
-        "ppanel_mcp"
-      ],
+      "capDrop": ["ALL"],
+      "networks": ["ppanel_mcp"],
       "internalNetwork": "true",
       "health": "healthy",
       "stepUpStatus": 200
@@ -319,7 +286,7 @@
       "step": "agent survives `systemctl restart` (new PID, fresh heartbeat, online)",
       "ok": true,
       "pidBefore": "358",
-      "pidAfter": "613"
+      "pidAfter": "608"
     },
     {
       "step": "Restart=always: killed agent is restarted by systemd",

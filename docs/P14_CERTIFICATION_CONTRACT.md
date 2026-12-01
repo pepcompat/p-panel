@@ -168,3 +168,24 @@ This file, `docs/CERTIFICATION.md` (the final verdict), `docs/IMPLEMENTATION_STA
 
 It records the explicit exceptions that need the user's sign-off: real VMs, real DigitalOcean, the production
 catalog and release signing keys, ACME/public DNS, the GitHub App, real Claude Code/Codex, and HA.
+
+## 6. As built (2026-12-01)
+
+- Certified commit `8276200`; verdict and exceptions in `docs/CERTIFICATION.md`.
+- `certify.sh` runs 21 suites (the contract's list plus `chaos-setup-fleet` and p8 install/upgrade as two suites).
+  `--only` accepts a suite inside a group (`--only chaos-no-replay` also brings up the chaos fleet). The journeys
+  evidence uses its own schema (one entry per Playwright test), which `_certify.py` reads.
+- The disk guard prunes the build cache only. A suite that still meets ≥ 90% reports it as an environment problem:
+  J05 and the node preflights return DISK_LOW and are BLOCKED, never a product FAIL. p8-upgrade needs about 5 GB free
+  on top of the base lab.
+- Workstream findings fixed in P14:
+  - P14-B-01: N-1 pre-release agents were flagged outdated.
+  - SEC-P14-01: user and role administration had no step-up.
+  - The P11–P13 migrations had no ROLLBACK.md.
+  - Fixed test defects: the chaos no-replay restart check, the journeys evidence parser and the P9 mock suite timeout.
+- Accepted: SEC-P14-02, SEC-P14-03.
+- API gaps, listed in `KNOWN_LIMITATIONS.md` instead of being built:
+  - no fleet-wide Nginx approvals list;
+  - no `container.runtimeState`;
+  - no backup `lastRun.verifiedAt`;
+  - some audit display names missing.

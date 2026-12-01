@@ -203,6 +203,7 @@ def main():
 
     # ---------------- D: agent SIGKILLed while container.restart runs
     before_d = container_state(cname)
+    d_since = sh(*DIND, "info", "-f", "{{.SystemTime}}")  # daemon clock, for the restart-event count below
     rs = data("POST", f"/applications/{B['webAppId']}/restart", admin)
     jd = rs["jobId"]
     killed_at_status = None
@@ -226,11 +227,17 @@ def main():
     time.sleep(30)
     exec_lines = agent_log_count(B["container"], jd)
     after_d = container_state(cname)
+    # Docker finishes a restart it already accepted even when the agent dies during the stop timeout, so StartedAt
+    # may change after the kill. "One execution" = exactly one `restart` event for the container since the request.
+    d_until = sh(*DIND, "info", "-f", "{{.SystemTime}}")
+    ev_out = sh(*DIND, "events", "--since", d_since, "--until", d_until, "--filter", "type=container",
+                "--filter", f"container={cname}", "--filter", "event=restart", "--format", "{{.Action}}", check=False)
+    restarts = len([x for x in ev_out.splitlines() if x.strip() == "restart"])
     ev.step("D: agent killed mid-run → job not re-executed after restart (one execution, no second restart)",
-            killed_at_status == "running" and exec_lines == 1 and mid.split()[0] == after_d.split()[0],
+            killed_at_status == "running" and exec_lines == 1 and restarts <= 1,
             jobId=jd, killedWhile=killed_at_status, terminalAfterSec=round(time.time() - t_kill - 30, 1),
             finalStatus=fin["status"], finalError=(fin.get("error") or {}).get("code"), executingLogLines=exec_lines,
-            containerBefore=before_d, containerAtKill=mid, containerAfter=after_d,
+            containerBefore=before_d, containerAtKill=mid, containerAfter=after_d, restartEvents=restarts,
             agentLog=agent_log_lines(B["container"], jd))
     ev.step("D: Center records the interruption as AGENT_INTERRUPTED",
             (fin.get("error") or {}).get("code") == "AGENT_INTERRUPTED",

@@ -1,59 +1,70 @@
-# Known limitations — pPanel 0.8.0-rc.1 (MVP-B release candidate)
+# Known limitations — pPanel 0.9.0-rc.1
 
-This list is part of the P8 gate: nothing here is hidden behind a PASS. "BLOCKED" means the work needs
-something outside the lab (credentials, public DNS, real machines) and was not attempted.
+This list is part of the P14 gate (`docs/CERTIFICATION.md`). Nothing here is hidden behind a PASS. "BLOCKED" means
+the work needs something outside the lab (credentials, public DNS, real machines) and was not attempted.
 
 ## Blocked on external inputs
 
-| Item                                     | Needs                                    | Effect today                                                                              |
-| ---------------------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Clean install on a real Ubuntu VM        | a disposable VM                          | P8-T01 ran on an Ubuntu 24.04 systemd container in the lab (reported as lab substitute)   |
-| ACME / HTTPS for managed sites           | public DNS pointing at a test server     | TLS issuance is not available; the wizard shows it as BLOCKED                             |
-| GitHub App integration                   | GitHub App credentials                   | auto-deploy works with signed generic/GitHub webhooks only                                |
-| DigitalOcean VPC verification            | read-only DO API token                   | private IPs are recorded as reported by the agent, not verified against the DO API        |
-| Signed release artifacts                 | `PPANEL_RELEASE_SIGNING_KEY` repo secret | releases ship `SHA256SUMS`; the ed25519 signature is produced only once the secret exists |
-| Network partitions, clock skew, quotas   | real VMs                                 | not tested; container lab cannot model them                                               |
-| systemd `service.restart` job in the lab | lab nodes with systemd as PID 1          | covered by unit tests only                                                                |
+These need an explicit sign-off before a production release (`CERTIFICATION.md` §3).
 
-## Scale and capacity (from `docs/PERFORMANCE_REPORT.md`)
+| Item                                           | Needs                                                     | Effect today                                                                                                    |
+| ---------------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Install, SSH, firewall and plugins on real VMs | disposable Ubuntu VMs                                     | P8, P10–P12 and P14 ran on Ubuntu 24.04 systemd containers and container lab nodes (reported as lab substitute) |
+| DigitalOcean API (VPC verify, cloud firewall)  | a DO token on a throwaway project                         | P9/P11 ran against a fake DO API; VPC membership is shown as reported by the agent, not verified                |
+| ACME / HTTPS for managed sites                 | public DNS pointing at a test server                      | TLS issuance is not available; the wizard shows it as BLOCKED                                                   |
+| GitHub App integration                         | GitHub App credentials                                    | auto-deploy works with signed generic/GitHub webhooks only (P4-T01 BLOCKED, lab pipeline PASS)                  |
+| Signed release artifacts                       | `PPANEL_RELEASE_SIGNING_KEY` repo secret                  | releases ship `SHA256SUMS`; the ed25519 signature is produced only once the secret exists                       |
+| Production plugin catalog signing key          | an offline catalog key and its public half in the release | the lab uses a test catalog key; production Centers trust only keys the operator adds                           |
+| Real Claude Code / Codex as MCP clients        | the operator's client and account                         | P13-T6 passed with the official MCP SDK client (spec-compatible); the named products were not run               |
+| Network partitions, clock skew, quotas         | real VMs                                                  | not tested; the container lab cannot model them                                                                 |
+| Center / Gateway high availability             | a failover ingress design (not built)                     | single Center, single Gateway; see "Behaviour" below                                                            |
 
-- One Center Node process. On an Apple M4 it handled **1 000 agents and 2 000 log lines/s** with heartbeat
-  p95 37 ms; at 2 000 agents every endpoint queued (p95 ≈ 2 s). Running more than one Center process is
-  not supported yet.
-- `log_batches` dedupe rows dominate database growth: about 266 MB/h at 1 000 agents, about 7 GB at
-  steady state with the 24 h dedupe window.
-- The load generator ran on the same machine as the Center, so these numbers are conservative.
+## Scale and capacity (from `docs/PERFORMANCE_REPORT.md` and `docs/SLO.md`)
+
+- One Center process. On an Apple M4 it handled **1 000 agents and 2 000 log lines/s** with heartbeat p95 37 ms; at
+  2 000 agents every endpoint queued (p95 ≈ 2 s). Running more than one Center process is not supported.
+- `log_batches` dedupe rows dominate database growth: about 266 MB/h at 1 000 agents.
+- MCP rate limits, token-exchange caches and MCP sessions are held in memory by one MCP process; restarting it drops
+  open MCP sessions (clients reconnect).
+- SLOs in `docs/SLO.md` were measured in the lab only (one host, container nodes).
 
 ## Behaviour to be aware of
 
-- **Center high availability is not provided.** Managed sites keep serving while the Center is down
-  (P7-T01), but the Center itself and the gateway (:4443) are single instances.
-- Webhook "latest wins" coalescing applies to **image-mode** auto-deploy only. In build mode, a build
-  that finishes while a deployment runs records a deploy error instead of queuing.
-- Auto-deploy for Compose applications is not available.
-- `server_offline` alert rules need `forSec >= 90`; older rules were raised to 90 by a migration.
-- An agent restart after a crash mid nginx apply restores the backup from its journal. If that restore
-  fails, the Center still records the apply as not applied and a later drift scan flags the files.
-- A backup to an unreachable repository fails after the 60 s preflight; slow-but-reachable repositories
-  still follow restic's own retry timing.
-- Agents older than the Center's `minAgentVersion` keep serving but receive no new mutating jobs
-  (`AGENT_OUTDATED`) until upgraded.
+- **No high availability.** Managed sites keep serving while the Center is down (P7-T01, P14-T1), but the Center,
+  the MCP server and the Gateway (:4443/:4444) are single instances. **A Gateway outage is an outage for every
+  gateway-routed domain** (P14-T2); Direct-mode domains are unaffected. Keep critical domains on Direct routing.
+- Server revoke and connection policy `private_only` need step-up 2FA, not a second person (SEC-P14-02, accepted).
+  `private_only` also needs a healthy private probe from the last 5 minutes.
+- A firewall rollout that would cut the SSH or Center path is refused (422). A change that still loses the agent
+  connection is reverted by the host watchdog; only the detached-process watchdog mode is lab-verified.
+- Plugin installs that fail roll back only the packages they newly installed; anything else is reported as
+  `requires_manual_recovery` with the steps. Only built-in, verified adapters can be installed.
+- Webhook "latest wins" coalescing applies to image-mode auto-deploy only. Compose apps have no auto-deploy.
+- `server_offline` alert rules need `forSec >= 90`.
+- Agents older than the Center's `minAgentVersion` (N-1 minor, pre-releases included) keep serving but receive no new
+  mutating jobs (`AGENT_OUTDATED`) until upgraded.
+- The agent's systemd unit keeps `ProtectHome=read-only`; SSH key sync for users under `/home` needs a
+  `ReadWritePaths=` drop-in (`docs/SSH_SECURITY.md`).
+- `POST /ssh/sessions` (ticket mint) writes no audit row of its own; the session is audited when the terminal opens
+  (SEC-P14-03).
 
 ## Not implemented (shown in the UI as proposed or absent)
 
 - Operator-triggered agent certificate rotation (agents renew automatically at 2/3 of the lifetime).
-- Connection policy enforcement, address overrides and network diagnostics.
 - TLS status/expiry per Nginx site.
-- Fleet-wide list of Nginx revision approvals (the Approvals page says so).
-- Server groups and backup repository creation have APIs but no UI.
-- Editing a container app's configuration in the UI.
+- A fleet-wide list of Nginx revision approvals: the API has no such list, so the Approval Inbox shows deploy,
+  restore, firewall, plugin, database and AI approvals, and Nginx approvals stay on each site's page.
+- Display names for some audit actors/targets in older views (IDs are shown), and `container.runtimeState` is not
+  reported by the API (the UI shows the deployment status instead).
+- Backup `lastRun.verifiedAt` is not exposed; the UI shows the latest verification from the verification list.
+- Server groups and backup repository creation have APIs but no UI. Editing a container app's configuration in
+  the UI is not available.
+- Plugins from third-party catalogs (catalog entries are data only; code comes from built-in adapters).
 
 ## Verification gaps
 
-- The P7 chaos scenarios that originally failed (F-3, F-7 … F-10) were fixed and covered by unit and
-  integration tests, but not re-run in the lab against the fixed build.
-- Center disaster recovery is covered by an integration test and the runbook, not by a run on a
-  separate host.
-- UI journeys J03, J04, J06–J10 and J12 are covered by mock-mode Playwright specs plus real-API lab
-  scripts (`scripts/lab/e2e_p3.py` … `e2e_p6.py`), not by UI runs against the real API.
-- The dev seeder's `superadmin` has no 2FA (development only; production first boot enforces TOTP).
+- Center disaster recovery (P6-T05) is covered by an integration test and the runbook, not by a run on a separate
+  host. Locally it fails on macOS Docker Desktop (restic EIO on `/var/folders` bind mounts); CI on Linux passes.
+- UI journeys J03, J04, J06–J10 and J12 are covered by mock-mode Playwright specs plus real-API lab scripts, not by
+  UI runs against the real API.
+- The dev seeder's users have no 2FA (development only; production first boot enforces TOTP).

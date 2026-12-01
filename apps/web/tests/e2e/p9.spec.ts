@@ -150,9 +150,8 @@ test('groups: create, assign, 409 GROUP_NOT_EMPTY, remove, delete', async ({ pag
   const detail = page.getByTestId('group-detail');
   await detail.getByTestId('assign-server').selectOption({ label: 'app-uat-01' });
   await detail.getByRole('button', { name: 'Assign' }).click();
-  await expect(detail.getByTestId('group-members')).toContainText('app-uat-01', {
-    timeout: 15_000,
-  });
+  // the member row's link, not the panel text: the server picker's <option>s also contain the name
+  await expect(detail.getByRole('link', { name: 'app-uat-01' })).toBeVisible({ timeout: 15_000 });
   await detail.getByTestId('delete-group').click();
   await page.getByTestId('confirm-delete-group').click();
   await expect(page.getByTestId('group-not-empty')).toBeVisible();

@@ -1,0 +1,107 @@
+{
+  "certification": "P14 (docs/P14_CERTIFICATION_CONTRACT.md \u00a72)",
+  "lab": "LAB ONLY",
+  "commit": "8276200bdf42f6c36239a17eb7d2b213ce52ee60",
+  "dirty": [
+    "M apps/web/tests/unit/p9-mock.test.ts",
+    " M apps/web/tsconfig.tsbuildinfo",
+    " M docs/KNOWN_LIMITATIONS.md",
+    " M docs/RELEASE_NOTES.md",
+    " M docs/RISKS.md",
+    " M docs/evidence/2026-12-01/certification/chaos/p7-disaster-disk-full.json",
+    " M docs/evidence/2026-12-01/certification/chaos/p7-setup-fleet.json",
+    " M docs/evidence/2026-12-01/certification/chaos/p7-t01-outage-api.json",
+    " M docs/evidence/2026-12-01/certification/chaos/p7-t04-nginx-failsafe.json",
+    " M docs/evidence/2026-12-01/certification/p10-e2e.json",
+    " M docs/evidence/2026-12-01/certification/p11-e2e.json",
+    " M docs/evidence/2026-12-01/certification/p12-e2e.json",
+    " M docs/evidence/2026-12-01/certification/p13-e2e.json",
+    " M docs/evidence/2026-12-01/certification/p14-faults.json",
+    " M docs/evidence/2026-12-01/certification/p14-fleet.json",
+    " M docs/evidence/2026-12-01/certification/p14-privileged.json",
+    " M docs/evidence/2026-12-01/certification/p5-e2e.json",
+    " M docs/evidence/2026-12-01/certification/p6-e2e.json",
+    " M docs/evidence/2026-12-01/certification/p8-t01-install.json",
+    " M docs/evidence/2026-12-01/certification/p8-t02-upgrade.json",
+    " M docs/evidence/2026-12-01/certification/p9-e2e.json",
+    " M docs/evidence/2026-12-01/certification/summary.json",
+    " M scripts/chaos/no_replay.py",
+    " M scripts/lab/_certify.py",
+    "?? docs/evidence/2026-12-01/certification/chaos/p7-t02-no-replay.json",
+    "?? docs/evidence/2026-12-01/certification/p3-e2e.json",
+    "?? docs/evidence/2026-12-01/certification/p4-e2e.json",
+    "?? docs/evidence/2026-12-01/certification/p4b-e2e.json",
+    "?? docs/evidence/2026-12-01/certification/p8-journeys/",
+    "?? docs/evidence/2026-12-01/certification/p8-t03-journeys.json",
+    "?? docs/evidence/2026-12-01/certification/rerun/"
+  ],
+  "version": "0.9.0-rc.1",
+  "startedAt": "2026-12-01T09:27:40Z",
+  "finishedAt": "2026-12-01T09:34:40Z",
+  "durationSec": 421,
+  "verdict": "FAIL",
+  "suiteStatus": {
+    "FAIL": 1,
+    "PASS": 1
+  },
+  "totals": {
+    "steps": 12,
+    "pass": 11,
+    "fail": 1,
+    "blocked": 0
+  },
+  "journeys": "included (--with-journeys)",
+  "suites": [
+    {
+      "suite": "p8-upgrade",
+      "kind": "phase",
+      "status": "FAIL",
+      "steps": 8,
+      "pass": 7,
+      "fail": 1,
+      "blocked": 0,
+      "exitCode": 1,
+      "durationSec": 183,
+      "startedAt": "2026-12-01T09:28:36Z",
+      "finishedAt": "2026-12-01T09:31:39Z",
+      "evidence": ["docs/evidence/2026-12-01/certification/rerun/p8-t02-upgrade.json"],
+      "log": ".lab/certification/logs/p8-upgrade.log",
+      "failedSteps": [
+        {
+          "step": "forced failures (api/web tag missing; MCP requested but its image missing) stop upgrade.sh BEFORE stopping, dumping or migrating; 0.8.0-rc.1 keeps running untou",
+          "error": null
+        }
+      ],
+      "logHighlights": [
+        "FAIL forced failures (api/web tag missing; MCP requested but its image missing) stop upgrade.sh BEFORE stopping, dumping or migrating; 0.8.0-rc.1 keeps running untouched  {\"cases\": [{\"case\": \"api/web tag missing\", \"exit\": 1, \"error\": \"[upgrade] ERROR: not enough free space in /opt/ppanel/backups for"
+      ]
+    },
+    {
+      "suite": "journeys",
+      "kind": "journeys",
+      "status": "PASS",
+      "steps": 4,
+      "pass": 4,
+      "fail": 0,
+      "blocked": 0,
+      "exitCode": 0,
+      "durationSec": 175,
+      "startedAt": "2026-12-01T09:31:44Z",
+      "finishedAt": "2026-12-01T09:34:39Z",
+      "evidence": ["docs/evidence/2026-12-01/certification/rerun/p8-t03-journeys.json"],
+      "log": ".lab/certification/logs/journeys.log"
+    }
+  ],
+  "environmentNotes": [
+    {
+      "id": "P6-T05 center-recovery (apps/api/test/integration/center-recovery.spec.ts)",
+      "status": "ENVIRONMENT_NOTE",
+      "note": "Known local-only issue: on Docker Desktop for macOS restic fails with EIO reading /var/folders bind mounts, so this integration test cannot pass on this Mac. It is not part of the lab E2E run; CI (Linux) is the evidence for it."
+    },
+    {
+      "id": "lab",
+      "status": "ENVIRONMENT_NOTE",
+      "note": "LAB ONLY: every node is a container on one Docker Desktop VM (not a VM / real host); see infra/lab/README.md for the limitations."
+    }
+  ]
+}

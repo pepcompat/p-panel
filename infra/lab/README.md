@@ -340,11 +340,11 @@ volumes) and writes `docs/evidence/<date>/certification/<suite>.json` + `summary
 `.lab/certification/logs/`, not committed). The P14 suites share `scripts/lab/_p14.py` (PASS / FAIL / BLOCKED per
 step; a failing section marks its dependents BLOCKED, the run never stops early):
 
-| Script                              | What one Center + real agents prove                                                                                   |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `e2e_p14_fleet.py` (P14-03)         | private-path enrollment (`private_preferred`, TCP to `lab-center-private:4444`) → discovery + import Observe → UAT deploy → production deploy with approval → logs searchable + metrics visible → backup → `restore_test` |
-| `e2e_p14_privileged.py` (P14-04)    | SSH key / host key / production grant / terminal with step-up (node-s) → shared firewall policy with canary + approval (f1/f2) → fail2ban install with approval (p1) → AI UAT deploy over MCP, production request → human approval → deploy |
-| `e2e_p14_faults.py` (P14-05, T1, T2) | Center down, agents down, job redelivery, gateway down (recorded as an outage, no HA claim), revoked MCP client, host-key mismatch, firewall lockout + watchdog, storage full |
+| Script                               | What one Center + real agents prove                                                                                                                                                                                                         |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `e2e_p14_fleet.py` (P14-03)          | private-path enrollment (`private_preferred`, TCP to `lab-center-private:4444`) → discovery + import Observe → UAT deploy → production deploy with approval → logs searchable + metrics visible → backup → `restore_test`                   |
+| `e2e_p14_privileged.py` (P14-04)     | SSH key / host key / production grant / terminal with step-up (node-s) → shared firewall policy with canary + approval (f1/f2) → fail2ban install with approval (p1) → AI UAT deploy over MCP, production request → human approval → deploy |
+| `e2e_p14_faults.py` (P14-05, T1, T2) | Center down, agents down, job redelivery, gateway down (recorded as an outage, no HA claim), revoked MCP client, host-key mismatch, firewall lockout + watchdog, storage full                                                               |
 
 `lab-node-d` (profile `p14`, started and removed by `e2e_p14_faults.py`): the node-a image with one extra capability,
 `SYS_CHROOT`, and a 48 MiB tmpfs at `/p14root` (`exec`). The agent binary, `/etc/hosts` and `/etc/resolv.conf` are

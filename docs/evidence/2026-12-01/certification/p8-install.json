@@ -78,10 +78,7 @@
         "PPANEL_WEB_IMAGE=ppanel-web:0.9.0-rc.1@sha256:019ec630e626e16d04c7c935b89ac1f65ccaa403cbb85c9f33056598d53ea046",
         "PPANEL_MCP_IMAGE=ppanel-mcp:0.9.0-rc.1@sha256:95258a283697e1e052ed1128b714b4b3bd0fbf3064d7c105421ccd6382efc191"
       ],
-      "mcpEnv": [
-        "PPANEL_ENABLE_MCP=1",
-        "COMPOSE_PROFILES=mcp"
-      ]
+      "mcpEnv": ["PPANEL_ENABLE_MCP=1", "COMPOSE_PROFILES=mcp"]
     },
     {
       "step": "health + /version through the TLS proxy (verified CA); web UI served; gateway :4443 asks for client certs",
@@ -135,16 +132,8 @@
       "step": "both agents online (fresh heartbeats over mTLS)",
       "ok": true,
       "statuses": [
-        [
-          "ubuntu-node-1",
-          "online",
-          87.9
-        ],
-        [
-          "ubuntu-node-2",
-          "online",
-          87.9
-        ]
+        ["ubuntu-node-1", "online", 87.9],
+        ["ubuntu-node-2", "online", 87.9]
       ]
     },
     {
@@ -167,10 +156,7 @@
             "kernel": "7.0.14-linuxkit",
             "version": "24.04"
           },
-          "capabilities": [
-            "nginx",
-            "systemd"
-          ],
+          "capabilities": ["nginx", "systemd"],
           "cert": true
         },
         {
@@ -184,10 +170,7 @@
             "kernel": "7.0.14-linuxkit",
             "version": "24.04"
           },
-          "capabilities": [
-            "nginx",
-            "systemd"
-          ],
+          "capabilities": ["nginx", "systemd"],
           "cert": true
         }
       ]
@@ -212,13 +195,8 @@
         },
         "systemdUnits": 70
       },
-      "domains": [
-        "lab-site.example.lab"
-      ],
-      "nginx": [
-        "50fe5cbe28c6377d",
-        "70"
-      ]
+      "domains": ["lab-site.example.lab"],
+      "nginx": ["50fe5cbe28c6377d", "70"]
     },
     {
       "step": "smoke: fleet metrics from heartbeats (DB); Prometheus/Loki reads SKIPPED (observability profile off)",
@@ -265,17 +243,10 @@
         "title": "pPanel",
         "version": "0.9.0-rc.1"
       },
-      "tools": [
-        "w3_server_get",
-        "w3_server_health",
-        "w3_servers_list"
-      ],
+      "tools": ["w3_server_get", "w3_server_health", "w3_servers_list"],
       "callStatus": 200,
       "isError": false,
-      "hostnamesFound": [
-        "ubuntu-node-1",
-        "ubuntu-node-2"
-      ]
+      "hostnamesFound": ["ubuntu-node-1", "ubuntu-node-2"]
     },
     {
       "step": "MCP: a foreign browser Origin is refused (403)",
@@ -287,12 +258,8 @@
       "ok": true,
       "user": "1001:1001",
       "readOnly": true,
-      "capDrop": [
-        "ALL"
-      ],
-      "networks": [
-        "ppanel_mcp"
-      ],
+      "capDrop": ["ALL"],
+      "networks": ["ppanel_mcp"],
       "internalNetwork": "true",
       "health": "healthy",
       "stepUpStatus": 200

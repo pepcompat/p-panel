@@ -42,6 +42,8 @@ flowchart TB
   stateless/local and does not query the Center per request (brief §13.1).
 - **Gateway is a separate process on a separate (recommended) droplet** — a single ingress and
   therefore a potential outage point (risk R-05). HA is **not** claimed without a working failover design (P14-T2).
+  Verified in P14 (`docs/evidence/2026-12-01/certification/p14-faults.json`): with the Gateway paused, its routed
+  domain fails and Direct-mode origins keep serving.
 - Per-domain mode: **Direct** (existing, default), **Gateway** (opt-in), **Hybrid**. Cutover requires
   shadow test via Host/SNI override, TLS readiness, backend health, DNS change by the operator, and a
   rollback plan. No zero-downtime promise for DNS cutover.

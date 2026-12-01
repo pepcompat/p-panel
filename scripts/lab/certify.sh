@@ -58,7 +58,10 @@ export PPANEL_CHAOS_EVIDENCE_DIR="${OUT}/chaos"   # scripts/chaos/_lib.py
 
 want() { # suite selected by --only / --skip? (a group name also matches: chaos -> chaos-*, p14 -> p14-*, p8 -> p8-*)
   local s="$1" g="${1%%-*}"
-  if [[ -n "${ONLY}" && "${ONLY}" != *",${s},"* && "${ONLY}" != *",${g},"* ]]; then return 1; fi
+  # a bare group name ("chaos") is wanted when any of its suites is selected (--only chaos-no-replay)
+  if [[ -n "${ONLY}" && "${ONLY}" != *",${s},"* && "${ONLY}" != *",${g},"* && "${ONLY}" != *",${s}-"* ]]; then
+    return 1
+  fi
   if [[ -n "${SKIP}" && ( "${SKIP}" == *",${s},"* || "${SKIP}" == *",${g},"* ) ]]; then return 1; fi
   return 0
 }

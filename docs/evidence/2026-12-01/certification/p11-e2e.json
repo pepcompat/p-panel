@@ -1,5 +1,5 @@
 {
-  "ranAt": "2026-12-01T05:40:55Z",
+  "ranAt": "2026-12-01T09:00:55Z",
   "suite": "p11-e2e",
   "contract": "docs/P11_FIREWALL_CONTRACT.md \u00a78",
   "labnetGateway": "172.20.0.1",
@@ -49,20 +49,14 @@
       "step": "T1 inbound default drop without SSH from the Center -> 422 MANAGEMENT_LOCKOUT/LOCKOUT_SSH; validate shows LOCKOUT_SSH; no rollout row, no firewall job, table unchanged",
       "ok": true,
       "status": 422,
-      "codes": [
-        "LOCKOUT_SSH",
-        "MANAGEMENT_LOCKOUT"
-      ],
+      "codes": ["LOCKOUT_SSH", "MANAGEMENT_LOCKOUT"],
       "validateRisk": "critical"
     },
     {
       "step": "T1 egress default drop cutting the Center gateway -> 422 LOCKOUT_CENTER_PATH; nothing queued, table unchanged",
       "ok": true,
       "status": 422,
-      "codes": [
-        "LOCKOUT_CENTER_PATH",
-        "MANAGEMENT_LOCKOUT"
-      ]
+      "codes": ["LOCKOUT_CENTER_PATH", "MANAGEMENT_LOCKOUT"]
     },
     {
       "step": "T2 first apply on f1 (uat, no approval): canary committed, verification recorded, `inet ppanel` holds the policy, SSH banner still reachable",
@@ -72,7 +66,7 @@
         "stage": "batch",
         "position": 0,
         "status": "committed",
-        "applyId": "01a2301b-4faf-7cab-8ade-3e806e56ccdc",
+        "applyId": "01a230d2-690e-731d-855c-2dedf64f4b39",
         "errorCode": null,
         "error": null,
         "verification": {
@@ -84,15 +78,12 @@
             }
           ],
           "probeOk": true,
-          "checkedAt": "2026-12-01T05:37:17.209Z",
+          "checkedAt": "2026-12-01T08:57:16.870Z",
           "heartbeatAfterApply": true
         },
-        "deadline": "2026-12-01T05:37:51.000Z"
+        "deadline": "2026-12-01T08:57:50.000Z"
       },
-      "nftRules": [
-        "ssh-center",
-        "web"
-      ]
+      "nftRules": ["ssh-center", "web"]
     },
     {
       "step": "T2 apply v2 + `p11-fw.sh cut node-f1` right after pending_confirm -> no confirm -> watchdog restored the previous `inet ppanel` at the deadline (nft in the node) -> restore -> agent reported rolled_back -> target rolled_back",
@@ -101,7 +92,7 @@
         "stage": "batch",
         "position": 0,
         "status": "verifying",
-        "applyId": "01a2301b-8182-74f6-8378-95cbbde9bc9b",
+        "applyId": "01a230d2-9973-70c3-b176-993bcfc3f87b",
         "errorCode": null,
         "error": null,
         "verification": {
@@ -110,19 +101,15 @@
           "checkedAt": null,
           "heartbeatAfterApply": null
         },
-        "deadline": "2026-12-01T05:37:48.000Z"
+        "deadline": "2026-12-01T08:57:48.000Z"
       },
-      "appliedRules": [
-        "ssh-center",
-        "t2-marker",
-        "web"
-      ],
+      "appliedRules": ["ssh-center", "t2-marker", "web"],
       "restoredAfterSec": 31.1,
       "outcome": {
-        "applyId": "01a2301b-8182-74f6-8378-95cbbde9bc9b",
+        "applyId": "01a230d2-9973-70c3-b176-993bcfc3f87b",
         "status": "rolled_back",
         "reason": "WATCHDOG_DEADLINE",
-        "at": "2026-12-01T05:37:48.878Z",
+        "at": "2026-12-01T08:57:48.030Z",
         "restoredSha256": "493c51bdc633d7959ca280927e3c2f03345c580f935a2a17392f25c22cf40b81",
         "verified": true
       },
@@ -131,16 +118,16 @@
         "stage": "batch",
         "position": 0,
         "status": "rolled_back",
-        "applyId": "01a2301b-8182-74f6-8378-95cbbde9bc9b",
+        "applyId": "01a230d2-9973-70c3-b176-993bcfc3f87b",
         "errorCode": "WATCHDOG_DEADLINE",
         "error": null,
         "verification": {
           "sshTcp": [],
           "probeOk": true,
-          "checkedAt": "2026-12-01T05:37:33.077Z",
+          "checkedAt": "2026-12-01T08:57:34.492Z",
           "heartbeatAfterApply": false
         },
-        "deadline": "2026-12-01T05:37:48.000Z"
+        "deadline": "2026-12-01T08:57:48.000Z"
       }
     },
     {
@@ -150,7 +137,7 @@
         "stage": "batch",
         "position": 0,
         "status": "verifying",
-        "applyId": "01a2301c-0d98-7adb-a13b-a7c5903b34ef",
+        "applyId": "01a230d3-2dc5-7ef4-9f06-390f0e5d7c07",
         "errorCode": null,
         "error": null,
         "verification": {
@@ -159,17 +146,17 @@
           "checkedAt": null,
           "heartbeatAfterApply": null
         },
-        "deadline": "2026-12-01T05:39:07.000Z"
+        "deadline": "2026-12-01T08:59:05.000Z"
       },
       "watchdogAfterKill": [
-        "569 /opt/ppanel-agent/ppanel-agent-linux-arm64 firewall-watchdog --state-dir /var/lib/ppanel-agent --apply-id 01a2301c-0d98-7adb-a13b-a7c5903b34ef"
+        "607 /opt/ppanel-agent/ppanel-agent-linux-arm64 firewall-watchdog --state-dir /var/lib/ppanel-agent --apply-id 01a230d3-2dc5-7ef4-9f06-390f0e5d7c07"
       ],
-      "restoredAfterSec": 30.9,
+      "restoredAfterSec": 31.3,
       "outcome": {
-        "applyId": "01a2301c-0d98-7adb-a13b-a7c5903b34ef",
+        "applyId": "01a230d3-2dc5-7ef4-9f06-390f0e5d7c07",
         "status": "rolled_back",
         "reason": "WATCHDOG_DEADLINE",
-        "at": "2026-12-01T05:39:07.972Z",
+        "at": "2026-12-01T08:59:05.940Z",
         "restoredSha256": "493c51bdc633d7959ca280927e3c2f03345c580f935a2a17392f25c22cf40b81",
         "verified": true
       },
@@ -178,30 +165,24 @@
         "stage": "batch",
         "position": 0,
         "status": "rolled_back",
-        "applyId": "01a2301c-0d98-7adb-a13b-a7c5903b34ef",
+        "applyId": "01a230d3-2dc5-7ef4-9f06-390f0e5d7c07",
         "errorCode": "VERIFY_TIMEOUT",
         "error": null,
         "verification": {
           "sshTcp": [],
           "probeOk": true,
-          "checkedAt": "2026-12-01T05:38:52.106Z",
+          "checkedAt": "2026-12-01T08:58:50.534Z",
           "heartbeatAfterApply": false
         },
-        "deadline": "2026-12-01T05:39:07.000Z"
+        "deadline": "2026-12-01T08:59:05.000Z"
       }
     },
     {
       "step": "T3 production shared policy -> awaiting_approval; start before approval refused; self-approval 403 SELF_APPROVAL_FORBIDDEN; second person approves with step-up",
       "ok": true,
       "created": "awaiting_approval",
-      "earlyStart": [
-        409,
-        "APPROVAL_REQUIRED"
-      ],
-      "selfApproval": [
-        403,
-        "SELF_APPROVAL_FORBIDDEN"
-      ],
+      "earlyStart": [409, "APPROVAL_REQUIRED"],
+      "selfApproval": [403, "SELF_APPROVAL_FORBIDDEN"],
       "approve": 200
     },
     {
@@ -212,7 +193,7 @@
         "stage": "canary",
         "position": 0,
         "status": "committed",
-        "applyId": "01a2301d-39b1-7cd5-b416-559a41dea9d4",
+        "applyId": "01a230d4-4f33-7ea3-a58e-ca3a9bc74269",
         "errorCode": null,
         "error": null,
         "verification": {
@@ -224,16 +205,16 @@
             }
           ],
           "probeOk": true,
-          "checkedAt": "2026-12-01T05:39:24.337Z",
+          "checkedAt": "2026-12-01T08:59:22.910Z",
           "heartbeatAfterApply": true
         },
-        "deadline": "2026-12-01T05:39:56.000Z"
+        "deadline": "2026-12-01T08:59:55.000Z"
       },
       "other": {
         "stage": "batch",
         "position": 1,
         "status": "committed",
-        "applyId": "01a2301d-6c5d-71e7-8677-2b335a757d42",
+        "applyId": "01a230d4-81db-76cc-8d61-2cf7b334ec83",
         "errorCode": null,
         "error": null,
         "verification": {
@@ -245,10 +226,10 @@
             }
           ],
           "probeOk": true,
-          "checkedAt": "2026-12-01T05:39:32.799Z",
+          "checkedAt": "2026-12-01T08:59:32.616Z",
           "heartbeatAfterApply": true
         },
-        "deadline": "2026-12-01T05:40:09.000Z"
+        "deadline": "2026-12-01T09:00:08.000Z"
       },
       "transitions": [
         "('applying', 'pending')",
@@ -257,16 +238,8 @@
         "('committed', 'verifying')",
         "('verifying', 'pending')"
       ],
-      "f1Rules": [
-        "deny-telnet",
-        "ssh-center",
-        "web"
-      ],
-      "f2Tagged": [
-        "deny-telnet",
-        "ssh-center",
-        "web"
-      ]
+      "f1Rules": ["deny-telnet", "ssh-center", "web"],
+      "f2Tagged": ["deny-telnet", "ssh-center", "web"]
     },
     {
       "step": "T3 failing second target (backend) -> partially_applied (never completed with a non-committed target)",
@@ -276,7 +249,7 @@
         "stage": "canary",
         "position": 0,
         "status": "committed",
-        "applyId": "01a2301d-9231-7f56-b349-84b85130db80",
+        "applyId": "01a230d4-ac8a-7d05-ae10-2c998715569c",
         "errorCode": null,
         "error": null,
         "verification": {
@@ -288,16 +261,16 @@
             }
           ],
           "probeOk": true,
-          "checkedAt": "2026-12-01T05:39:39.377Z",
+          "checkedAt": "2026-12-01T08:59:37.999Z",
           "heartbeatAfterApply": true
         },
-        "deadline": "2026-12-01T05:40:19.000Z"
+        "deadline": "2026-12-01T09:00:18.000Z"
       },
       "other": {
         "stage": "batch",
         "position": 1,
         "status": "failed",
-        "applyId": "01a2301d-a716-77f4-8679-d7fdd59daf85",
+        "applyId": "01a230d4-bcca-7787-9250-2c06dc62c28f",
         "errorCode": "BACKEND_UNAVAILABLE",
         "error": "ufw is not installed or not active on this host",
         "verification": null,
@@ -314,7 +287,7 @@
           "stage": "canary",
           "position": 0,
           "status": "committed",
-          "applyId": "01a2301d-9231-7f56-b349-84b85130db80",
+          "applyId": "01a230d4-ac8a-7d05-ae10-2c998715569c",
           "errorCode": null,
           "error": null,
           "verification": {
@@ -326,16 +299,16 @@
               }
             ],
             "probeOk": true,
-            "checkedAt": "2026-12-01T05:39:39.377Z",
+            "checkedAt": "2026-12-01T08:59:37.999Z",
             "heartbeatAfterApply": true
           },
-          "deadline": "2026-12-01T05:40:19.000Z"
+          "deadline": "2026-12-01T09:00:18.000Z"
         },
         {
           "stage": "batch",
           "position": 1,
           "status": "committed",
-          "applyId": "01a2301d-b646-722e-9fb7-6ed3e99c3a75",
+          "applyId": "01a230d4-c923-72ec-b85c-279e43f16de0",
           "errorCode": null,
           "error": null,
           "verification": {
@@ -347,10 +320,10 @@
               }
             ],
             "probeOk": true,
-            "checkedAt": "2026-12-01T05:39:47.828Z",
+            "checkedAt": "2026-12-01T08:59:47.660Z",
             "heartbeatAfterApply": true
           },
-          "deadline": "2026-12-01T05:40:28.000Z"
+          "deadline": "2026-12-01T09:00:26.000Z"
         }
       ]
     },
@@ -414,61 +387,46 @@
         "ppanelSha256": "ec439e802db652d76090d2ef711e910ebf6969cfdb6b1819421447c6c8b6a6cf"
       },
       "status": 422,
-      "codes": [
-        "DRIFT_UNREVIEWED"
-      ]
+      "codes": ["DRIFT_UNREVIEWED"]
     },
     {
       "step": "T4 after review the apply replaced only pPanel's table: hand edit gone, external nft table and untagged UFW rules (operator SSH, 7777) still present",
       "ok": true,
       "rollout": "completed",
-      "f1Rules": [
-        "deny-telnet",
-        "metrics",
-        "ssh-center",
-        "web"
-      ],
-      "f2Tagged": [
-        "deny-telnet",
-        "metrics",
-        "ssh-center",
-        "web"
-      ]
+      "f1Rules": ["deny-telnet", "metrics", "ssh-center", "web"],
+      "f2Tagged": ["deny-telnet", "metrics", "ssh-center", "web"]
     },
     {
       "step": "DO cloud firewalls listed from lab-do-fake (paginated), droplets 910011/910012 mapped to f1/f2, read-only",
       "ok": true,
       "firewall": {
-        "backendId": "01a2301e-3f80-7913-9f9d-de2509cb08f2",
+        "backendId": "01a230d5-5bbb-767b-bbd9-a46d89eb6ff2",
         "name": "lab-p11-web",
-        "dropletIds": [
-          "910011",
-          "910012"
-        ],
+        "dropletIds": ["910011", "910012"],
         "servers": [
           {
-            "serverId": "01a22ff6-2b02-7fa7-a0c5-eace9a78b898",
-            "serverName": "p14-priv-node-f1-905",
-            "dropletId": "910011"
-          },
-          {
-            "serverId": "01a22ff6-2c96-7db5-9150-ca1e3de3ff18",
-            "serverName": "p14-priv-node-f2-905",
+            "serverId": "01a2301f-d1a0-7cee-abf5-25c721f96aa5",
+            "serverName": "p14-priv-node-f2-3659",
             "dropletId": "910012"
           },
           {
-            "serverId": "01a2301b-3f65-73f3-8740-835cad5e213d",
-            "serverName": "p11-node-f1-3393",
+            "serverId": "01a230d2-598f-7f1b-a0ad-9993b0e2f5fa",
+            "serverName": "p11-node-f1-15366",
             "dropletId": "910011"
           },
           {
-            "serverId": "01a2301b-4141-7d4b-bf8f-be9d0f5e08ea",
-            "serverName": "p11-node-f2-3393",
+            "serverId": "01a230cd-f253-7bf4-a729-4c9e545c3dc1",
+            "serverName": "p14-faults-node-f1-14578",
+            "dropletId": "910011"
+          },
+          {
+            "serverId": "01a230d2-5af9-791c-b3d2-cefde20eb320",
+            "serverName": "p11-node-f2-15366",
             "dropletId": "910012"
           },
           {
-            "serverId": "01a23017-9ba0-7a0e-a381-9bafeb6beaa6",
-            "serverName": "p14-faults-node-f1-2663",
+            "serverId": "01a2301f-d077-7bf6-97c1-9af9b95eb878",
+            "serverName": "p14-priv-node-f1-3659",
             "dropletId": "910011"
           }
         ],
@@ -478,14 +436,8 @@
     {
       "step": "DO write refused until firewallWrite (CLOUD_WRITE_DISABLED); no PUT reached the fake",
       "ok": true,
-      "create": [
-        409,
-        "CLOUD_WRITE_DISABLED"
-      ],
-      "start": [
-        null,
-        null
-      ]
+      "create": [409, "CLOUD_WRITE_DISABLED"],
+      "start": [null, null]
     },
     {
       "step": "DO apply (PUT rendered rules, droplets/tags preserved) + Center-side rollback (PUT previous rules) when verification fails (agents stopped: no heartbeats)",
@@ -496,7 +448,7 @@
         "stage": "batch",
         "position": 0,
         "status": "rolled_back",
-        "applyId": "01a2301e-4bec-7d44-830f-4bd5ffbf6f6b",
+        "applyId": "01a230d5-68a7-7250-a630-3607f493a447",
         "errorCode": "VERIFY_TIMEOUT",
         "error": null,
         "verification": {
@@ -504,77 +456,65 @@
           "probeOk": null,
           "servers": [
             {
-              "serverId": "01a23017-9ba0-7a0e-a381-9bafeb6beaa6",
+              "serverId": "01a230d2-598f-7f1b-a0ad-9993b0e2f5fa",
               "heartbeatAfterApply": false
             },
             {
-              "serverId": "01a2301b-3f65-73f3-8740-835cad5e213d",
+              "serverId": "01a230cd-f253-7bf4-a729-4c9e545c3dc1",
               "heartbeatAfterApply": false
             },
             {
-              "serverId": "01a2301b-4141-7d4b-bf8f-be9d0f5e08ea",
+              "serverId": "01a2301f-d077-7bf6-97c1-9af9b95eb878",
               "heartbeatAfterApply": false
             },
             {
-              "serverId": "01a22ff6-2c96-7db5-9150-ca1e3de3ff18",
+              "serverId": "01a2301f-d1a0-7cee-abf5-25c721f96aa5",
               "heartbeatAfterApply": false
             },
             {
-              "serverId": "01a22ff6-2b02-7fa7-a0c5-eace9a78b898",
+              "serverId": "01a230d2-5af9-791c-b3d2-cefde20eb320",
               "heartbeatAfterApply": false
             }
           ],
-          "checkedAt": "2026-12-01T05:40:52.100Z",
+          "checkedAt": "2026-12-01T09:00:52.635Z",
           "heartbeatAfterApply": false
         },
-        "deadline": "2026-12-01T05:41:06.618Z"
+        "deadline": "2026-12-01T09:01:07.062Z"
       },
       "appliedInbound": [
         {
           "protocol": "tcp",
           "ports": "22",
           "sources": {
-            "addresses": [
-              "172.20.0.1/32"
-            ]
+            "addresses": ["172.20.0.1/32"]
           }
         },
         {
           "protocol": "tcp",
           "ports": "52231",
           "sources": {
-            "addresses": [
-              "172.20.0.1/32"
-            ]
+            "addresses": ["172.20.0.1/32"]
           }
         },
         {
           "protocol": "tcp",
           "ports": "52232",
           "sources": {
-            "addresses": [
-              "172.20.0.1/32"
-            ]
+            "addresses": ["172.20.0.1/32"]
           }
         },
         {
           "protocol": "tcp",
           "ports": "80",
           "sources": {
-            "addresses": [
-              "0.0.0.0/0",
-              "::/0"
-            ]
+            "addresses": ["0.0.0.0/0", "::/0"]
           }
         },
         {
           "protocol": "tcp",
           "ports": "443",
           "sources": {
-            "addresses": [
-              "0.0.0.0/0",
-              "::/0"
-            ]
+            "addresses": ["0.0.0.0/0", "::/0"]
           }
         }
       ]

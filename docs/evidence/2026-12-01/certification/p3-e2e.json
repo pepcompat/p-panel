@@ -1,15 +1,15 @@
 {
-  "ranAt": "2026-12-01T06:06:10Z",
+  "ranAt": "2026-12-01T08:03:10Z",
   "steps": [
     {
       "step": "approver user with TOTP",
       "ok": true,
-      "email": "e2e-approver-1796105129@ppanel.local"
+      "email": "e2e-approver-1796112140@ppanel.local"
     },
     {
       "step": "enroll + online",
       "ok": true,
-      "serverId": "01a23035-5957-779f-9a1c-ceb0909afaea"
+      "serverId": "01a230a0-7950-7b50-a7d4-21f4f3a98b8a"
     },
     {
       "step": "P3-T01 scan completed, nginx config + master PID unchanged",
@@ -44,15 +44,12 @@
       "step": "P3-T02 findings incl. duplicate conflict",
       "ok": true,
       "target": "example.lab",
-      "conflicts": [
-        "dup.example.lab",
-        "dup.example.lab"
-      ]
+      "conflicts": ["dup.example.lab", "dup.example.lab"]
     },
     {
       "step": "import Observe; managed via import refused; host unchanged",
       "ok": true,
-      "appId": "01a23035-6ca6-703b-828e-a3b95ec491ce",
+      "appId": "01a230a0-8c9c-7f6c-87e7-1ae1a6ef9b3d",
       "refusedCode": "IMPORT_MODE_NOT_ALLOWED"
     },
     {
@@ -73,7 +70,7 @@
     {
       "step": "P3-T03 broken config: validate invalid, apply refused, host unchanged",
       "ok": true,
-      "nginxTest": "71#20471: unknown directive \"p3_broken_directive\" in /etc/nginx/sites-enabled/01-static-multi.conf:7\nnginx: configuration file /etc/nginx/nginx.conf test failed",
+      "nginxTest": " 225#225: unknown directive \"p3_broken_directive\" in /etc/nginx/sites-enabled/01-static-multi.conf:7\nnginx: configuration file /etc/nginx/nginx.conf test failed",
       "applyCode": "REVISION_STATE_INVALID"
     },
     {
@@ -99,7 +96,7 @@
     {
       "step": "second user approves with step-up (planHash-bound)",
       "ok": true,
-      "planHash": "accf5f1082677117"
+      "planHash": "5d249d0e3dc5a721"
     },
     {
       "step": "apply: nginx -t + reload + postchecks, master PID kept",

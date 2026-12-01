@@ -1,29 +1,452 @@
 {
   "scenario": "t01-outage-api",
-  "startedAt": "2026-12-01T05:15:06.929Z",
+  "startedAt": "2026-12-01T08:25:36.865Z",
   "meta": {
     "variant": "api",
     "outageSec": 120,
     "ratePerSite": 5,
     "center": {
-      "sourceCommit": "60db030f43123565f4756df5effa9b22c3ada198",
-      "sourceDirty": true,
-      "distMtime": "2026-12-01T05:11:36.249Z",
-      "snapshotAt": "2026-12-01T05:11:52.910Z",
-      "sha256": "f068201ae482f72db6536f9f7f8a5e40fa5442e3eeb3248a4c238c818dfcdf70"
+      "sourceCommit": "8276200bdf42f6c36239a17eb7d2b213ce52ee60",
+      "sourceDirty": false,
+      "distMtime": "2026-12-01T08:15:02.277Z",
+      "snapshotAt": "2026-12-01T08:15:17.318Z",
+      "sha256": "fac2c15c0d8f4327e37e702665de3128790e0394dc4f29f3e11f08eb465c34f5"
     },
-    "agentSha256": "efa00cf4eb3f1e3cc63da8556e8096b99d0bcab7fc19064d1cb123c387e1066a"
+    "agentSha256": "66cccebecd3e5eff4509c7c8766e3a85c84b7a2a50ae5c1bc938c52a8568fe16"
   },
   "steps": [
     {
       "step": "precondition: both agents online",
       "result": "PASS",
-      "at": "2026-12-01T05:15:07.010Z",
+      "at": "2026-12-01T08:25:36.959Z",
       "status": {
         "node-a": "online",
         "node-b": "online"
       }
+    },
+    {
+      "step": "server_offline rules active for both servers",
+      "result": "PASS",
+      "at": "2026-12-01T08:25:36.978Z",
+      "rules": {
+        "node-a": "01a230b5-97c3-725b-95a2-796363b978c9",
+        "node-b": "01a230b5-97c9-7342-90f0-3d38d7951a1b"
+      },
+      "allServerOfflineRules": [
+        ["node-b offline 20927", "server", 90],
+        ["node-b offline 21050", "server", 90],
+        ["node-b offline 26474", "server", 90],
+        ["node-b offline 95894", "server", 90],
+        ["p14-faults node-b offline 99711", "server", 90],
+        ["node-b offline 1671", "server", 90],
+        ["p14-faults node-b offline 2663", "server", 90],
+        ["node-b offline 11175", "server", 90],
+        ["node-b offline 12677", "server", 90],
+        ["p7-offline-node-a-12916-api", "server", 90],
+        ["p7-offline-node-b-12916-api", "server", 90]
+      ]
+    },
+    {
+      "step": "Center stopped",
+      "result": "PASS",
+      "at": "2026-12-01T08:26:07.647Z",
+      "stopSec": 0.92
+    },
+    {
+      "step": "agents kept running during the whole outage (same PID, no restart)",
+      "result": "PASS",
+      "at": "2026-12-01T08:28:08.769Z",
+      "samples": 4,
+      "pidsBefore": {
+        "node-a": "3790\n3796",
+        "node-b": "2641\n2647"
+      },
+      "pidsLast": {
+        "node-a": "3790\n3796",
+        "node-b": "2641\n2647"
+      }
+    },
+    {
+      "step": "Center back",
+      "result": "PASS",
+      "at": "2026-12-01T08:28:08.769Z",
+      "actualOutageSec": 121.1,
+      "centerStartSec": 1.03,
+      "dbRestartSec": null
+    },
+    {
+      "step": "immediately after restart: servers shown stale/offline with metrics flagged stale (never zeroed)",
+      "result": "PASS",
+      "at": "2026-12-01T08:28:08.904Z",
+      "view": {
+        "node-a": {
+          "status": "offline",
+          "metricsStale": true,
+          "cpuPct": 8.8,
+          "fleetStale": true,
+          "fleetSample": {
+            "cpuPct": 8.8,
+            "memPct": 24.8,
+            "diskPct": 76.4,
+            "load1": 0.38,
+            "sampledAt": "2026-12-01T08:26:04.089Z"
+          }
+        },
+        "node-b": {
+          "status": "offline",
+          "metricsStale": true,
+          "cpuPct": 7.9,
+          "fleetStale": true,
+          "fleetSample": {
+            "cpuPct": 7.9,
+            "memPct": 24,
+            "diskPct": 76.4,
+            "load1": 0.41,
+            "sampledAt": "2026-12-01T08:25:57.975Z"
+          }
+        }
+      }
+    },
+    {
+      "step": "agents reconnected after Center restart",
+      "result": "PASS",
+      "at": "2026-12-01T08:28:37.733Z",
+      "reconnectSec": {
+        "node-b": {
+          "sec": 5.5,
+          "lastHeartbeatAt": "2026-12-01T08:28:13.761Z",
+          "status": "online"
+        },
+        "node-a": {
+          "sec": 28.5,
+          "lastHeartbeatAt": "2026-12-01T08:28:36.828Z",
+          "status": "online"
+        }
+      }
+    },
+    {
+      "step": "server_offline did NOT fire merely because the Center was down",
+      "result": "PASS",
+      "at": "2026-12-01T08:31:44.352Z",
+      "incidents": [],
+      "alertStatesWhilePending": [],
+      "note": "pending\u2192firing needs offline for forSec=90 s after the first post-restart evaluation"
+    },
+    {
+      "step": "status reconciled: online (derived) and no offline persisted",
+      "result": "PASS",
+      "at": "2026-12-01T08:31:44.464Z",
+      "derived": {
+        "node-a": "online",
+        "node-b": "online"
+      },
+      "persisted": {
+        "01a230ac-6000-70d6-9f87-5be546022079": "online",
+        "01a230ac-712e-7427-8438-930284693b91": "online"
+      }
+    },
+    {
+      "step": "P7-T01 workloads served 100% during the Center outage",
+      "result": "PASS",
+      "at": "2026-12-01T08:31:45.139Z",
+      "availability": {
+        "node-a/static.example.lab": {
+          "outagePct": 100.0,
+          "requests": 561,
+          "p95ms": 2.6,
+          "overallPct": 100.0
+        },
+        "node-a/api.example.lab": {
+          "outagePct": 100.0,
+          "requests": 561,
+          "p95ms": 6.5,
+          "overallPct": 100.0
+        },
+        "node-a/php.example.lab": {
+          "outagePct": 100.0,
+          "requests": 561,
+          "p95ms": 3.8,
+          "overallPct": 100.0
+        },
+        "node-b/p7web-12916.lab.test": {
+          "outagePct": 100.0,
+          "requests": 561,
+          "p95ms": 5.6,
+          "overallPct": 100.0
+        },
+        "node-b/p7stack-12916.lab.test": {
+          "outagePct": 100.0,
+          "requests": 561,
+          "p95ms": 5.4,
+          "overallPct": 100.0
+        },
+        "node-b/shop.b.lab": {
+          "outagePct": 100.0,
+          "requests": 561,
+          "p95ms": 6.7,
+          "overallPct": 100.0
+        }
+      }
+    },
+    {
+      "step": "log lines produced during the outage delivered after reconnect (>= 99%)",
+      "result": "PASS",
+      "at": "2026-12-01T08:32:05.491Z",
+      "logs": {
+        "node-a": {
+          "inFile": 1496,
+          "inLoki": 1496,
+          "deliveredPct": 100.0,
+          "timelineSecAfterRestart": [[237, 100.0]],
+          "logShipping": {
+            "bufferedBytes": 0,
+            "bufferCapBytes": 67108864,
+            "droppedEntries": 0,
+            "lastShippedAt": "2026-12-01T08:31:46.021634959Z"
+          },
+          "logDroppedTotal": 0
+        },
+        "node-b": {
+          "inFile": 1446,
+          "inLoki": 1446,
+          "deliveredPct": 100.0,
+          "timelineSecAfterRestart": [[237, 100.0]],
+          "logShipping": {
+            "bufferedBytes": 0,
+            "bufferCapBytes": 67108864,
+            "droppedEntries": 0,
+            "lastShippedAt": "2026-12-01T08:31:46.120135001Z"
+          },
+          "logDroppedTotal": 0
+        }
+      }
     }
   ],
-  "updatedAt": "2026-12-01T05:15:07.010Z"
+  "updatedAt": "2026-12-01T08:32:05.619Z",
+  "availability": {
+    "node-a/static.example.lab": {
+      "duringOutage": {
+        "requests": 561,
+        "ok": 561,
+        "availabilityPct": 100.0,
+        "statuses": {
+          "200": 561
+        },
+        "latencyMs": {
+          "p50": 0.6,
+          "p95": 2.6,
+          "p99": 4.5,
+          "max": 9.8
+        },
+        "ratePerSec": 4.64
+      },
+      "overall": {
+        "requests": 1708,
+        "ok": 1708,
+        "availabilityPct": 100.0,
+        "statuses": {
+          "200": 1708
+        },
+        "latencyMs": {
+          "p50": 0.5,
+          "p95": 2.4,
+          "p99": 3.9,
+          "max": 9.8
+        },
+        "ratePerSec": 4.65
+      }
+    },
+    "node-a/api.example.lab": {
+      "duringOutage": {
+        "requests": 561,
+        "ok": 561,
+        "availabilityPct": 100.0,
+        "statuses": {
+          "200": 561
+        },
+        "latencyMs": {
+          "p50": 2.3,
+          "p95": 6.5,
+          "p99": 7.6,
+          "max": 11.0
+        },
+        "ratePerSec": 4.64
+      },
+      "overall": {
+        "requests": 1708,
+        "ok": 1708,
+        "availabilityPct": 100.0,
+        "statuses": {
+          "200": 1708
+        },
+        "latencyMs": {
+          "p50": 2.1,
+          "p95": 6.3,
+          "p99": 7.8,
+          "max": 11.5
+        },
+        "ratePerSec": 4.65
+      }
+    },
+    "node-a/php.example.lab": {
+      "duringOutage": {
+        "requests": 561,
+        "ok": 561,
+        "availabilityPct": 100.0,
+        "statuses": {
+          "200": 561
+        },
+        "latencyMs": {
+          "p50": 1.1,
+          "p95": 3.8,
+          "p99": 5.8,
+          "max": 6.7
+        },
+        "ratePerSec": 4.64
+      },
+      "overall": {
+        "requests": 1707,
+        "ok": 1707,
+        "availabilityPct": 100.0,
+        "statuses": {
+          "200": 1707
+        },
+        "latencyMs": {
+          "p50": 1.0,
+          "p95": 3.6,
+          "p99": 5.4,
+          "max": 9.3
+        },
+        "ratePerSec": 4.65
+      }
+    },
+    "node-b/p7web-12916.lab.test": {
+      "duringOutage": {
+        "requests": 561,
+        "ok": 561,
+        "availabilityPct": 100.0,
+        "statuses": {
+          "200": 561
+        },
+        "latencyMs": {
+          "p50": 2.2,
+          "p95": 5.6,
+          "p99": 6.7,
+          "max": 11.4
+        },
+        "ratePerSec": 4.64
+      },
+      "overall": {
+        "requests": 1708,
+        "ok": 1708,
+        "availabilityPct": 100.0,
+        "statuses": {
+          "200": 1708
+        },
+        "latencyMs": {
+          "p50": 2.0,
+          "p95": 5.1,
+          "p99": 6.6,
+          "max": 11.4
+        },
+        "ratePerSec": 4.65
+      }
+    },
+    "node-b/p7stack-12916.lab.test": {
+      "duringOutage": {
+        "requests": 561,
+        "ok": 561,
+        "availabilityPct": 100.0,
+        "statuses": {
+          "200": 561
+        },
+        "latencyMs": {
+          "p50": 2.1,
+          "p95": 5.4,
+          "p99": 6.3,
+          "max": 8.9
+        },
+        "ratePerSec": 4.64
+      },
+      "overall": {
+        "requests": 1707,
+        "ok": 1707,
+        "availabilityPct": 100.0,
+        "statuses": {
+          "200": 1707
+        },
+        "latencyMs": {
+          "p50": 1.9,
+          "p95": 5.2,
+          "p99": 6.6,
+          "max": 13.0
+        },
+        "ratePerSec": 4.65
+      }
+    },
+    "node-b/shop.b.lab": {
+      "duringOutage": {
+        "requests": 561,
+        "ok": 561,
+        "availabilityPct": 100.0,
+        "statuses": {
+          "200": 561
+        },
+        "latencyMs": {
+          "p50": 2.5,
+          "p95": 6.7,
+          "p99": 8.3,
+          "max": 10.1
+        },
+        "ratePerSec": 4.64
+      },
+      "overall": {
+        "requests": 1707,
+        "ok": 1707,
+        "availabilityPct": 100.0,
+        "statuses": {
+          "200": 1707
+        },
+        "latencyMs": {
+          "p50": 2.2,
+          "p95": 6.2,
+          "p99": 7.8,
+          "max": 11.8
+        },
+        "ratePerSec": 4.65
+      }
+    }
+  },
+  "lokiDiscardedDelta": {},
+  "centerLogBatchesAfterRestart": {
+    "statusCounts": {
+      "200": 222
+    },
+    "batchesPer10s": {
+      "0": 14,
+      "10": 10,
+      "20": 10,
+      "30": 10,
+      "40": 10,
+      "50": 10,
+      "60": 10,
+      "70": 10,
+      "80": 10,
+      "90": 10,
+      "100": 10,
+      "110": 10
+    }
+  },
+  "agentLogFailureLines": {
+    "node-a": "19",
+    "node-b": "17"
+  },
+  "centerAfter": {
+    "rssMb": 141.4,
+    "cpuPct": 3.8,
+    "cpuTime": "0:09.79"
+  },
+  "summary": {
+    "PASS": 11
+  }
 }

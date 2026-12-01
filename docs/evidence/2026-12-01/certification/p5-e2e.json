@@ -1,16 +1,16 @@
 {
-  "ranAt": "2026-12-01T05:11:46Z",
+  "ranAt": "2026-12-01T08:15:13Z",
   "steps": [
     {
       "step": "two agents with P5 telemetry online",
       "ok": true,
-      "serverA": "01a23000-991e-71f8-bc54-61566dc2a1a4",
-      "serverB": "01a23000-99ad-7a4b-ac42-e866e6c332f4"
+      "serverA": "01a230a8-939a-7437-a208-8faac4885e54",
+      "serverB": "01a230a8-9c14-7f9d-9cc3-728918e8e426"
     },
     {
       "step": "P5-T03 api_key and JWT redacted in API result AND in Loki storage",
       "ok": true,
-      "line": "127.0.0.1 - - [01/Dec/2026:05:07:58 +0000] \"GET /p5probe1671?api_key=[REDACTED]&token=[REDACTED] HTTP/1.1\" 404 146 \"-\" \"curl/8.5.0\""
+      "line": "127.0.0.1 - - [01/Dec/2026:08:11:29 +0000] \"GET /p5probe12677?api_key=[REDACTED]&token=[REDACTED] HTTP/1.1\" 404 146 \"-\" \"curl/8.5.0\""
     },
     {
       "step": "metrics: Prometheus scrapes the Center; series has real points",
@@ -32,31 +32,25 @@
       "ok": true,
       "email": {
         "delivered": true,
-        "deliveryId": "01a23000-ed96-772a-89ff-f0de33a62e0e"
+        "deliveryId": "01a230a9-2ac3-7ffa-a923-f3abaa7d2de6"
       },
       "telegram": {
         "delivered": true,
-        "deliveryId": "01a23000-ee09-7a88-8bf0-637eb6d2f175"
+        "deliveryId": "01a230a9-2b35-7aee-b21e-f7bbe2d320e8"
       }
     },
     {
       "step": "P5-T01 node-b agent loss -> incident -> HMAC-signed webhook -> ack recorded -> auto-resolved",
       "ok": true,
-      "firedAfterSec": 175,
+      "firedAfterSec": 155,
       "signatureValid": true,
       "viewerAck": 403,
-      "timeline": [
-        "fired",
-        "notified",
-        "acknowledged",
-        "resolved",
-        "notified"
-      ]
+      "timeline": ["fired", "notified", "acknowledged", "resolved", "notified"]
     },
     {
       "step": "P5-T04 Center down: site kept serving, agent buffered within cap, all lines delivered after reconnect",
       "ok": true,
-      "bufferedDuringOutageBytes": 92162,
+      "bufferedDuringOutageBytes": 93325,
       "cap": 67108864,
       "delivered": 300,
       "dropped": 0

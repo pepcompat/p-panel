@@ -1,0 +1,143 @@
+{
+  "scenario": "t02-no-replay",
+  "startedAt": "2026-12-01T08:15:56.910Z",
+  "meta": {
+    "leaseSec": 60,
+    "runningLeaseSec": 120,
+    "sweepMs": 5000,
+    "center": {
+      "sourceCommit": "8276200bdf42f6c36239a17eb7d2b213ce52ee60",
+      "sourceDirty": false,
+      "distMtime": "2026-12-01T08:15:02.277Z",
+      "snapshotAt": "2026-12-01T08:15:17.318Z",
+      "sha256": "fac2c15c0d8f4327e37e702665de3128790e0394dc4f29f3e11f08eb465c34f5"
+    },
+    "agentSha256": "66cccebecd3e5eff4509c7c8766e3a85c84b7a2a50ae5c1bc938c52a8568fe16"
+  },
+  "steps": [
+    {
+      "step": "A: mutating jobs created while both agents are down \u2192 queued",
+      "result": "PASS",
+      "at": "2026-12-01T08:17:00.780Z",
+      "jobs": {
+        "nginx.apply": "01a230ad-b746-7ae6-a49f-5711a7292a07",
+        "service.restart": "01a230ad-b753-7e7b-914c-75abdf103c4d",
+        "container.restart": "01a230ad-b75c-76b7-80c2-b34b8eefc25f"
+      },
+      "status": {
+        "nginx.apply": "queued",
+        "service.restart": "queued",
+        "container.restart": "queued"
+      }
+    },
+    {
+      "step": "A: TTL elapsed \u2192 all three expired (service.restart naturally after 30 s; workflow jobs via expires_at=now())",
+      "result": "PASS",
+      "at": "2026-12-01T08:17:44.018Z",
+      "status": {
+        "nginx.apply": ["expired", "TTL_EXPIRED"],
+        "service.restart": ["expired", "TTL_EXPIRED"],
+        "container.restart": ["expired", "TTL_EXPIRED"]
+      }
+    },
+    {
+      "step": "A: after reconnect: still expired, never delivered, host state unchanged",
+      "result": "PASS",
+      "at": "2026-12-01T08:18:28.723Z",
+      "before": {
+        "nodeA": {
+          "nginx": "ecb855f79c1addb3",
+          "pid": "7"
+        },
+        "nodeB": "2026-12-01T08:15:45.823435459Z 0 running"
+      },
+      "after": {
+        "nodeA": {
+          "nginx": "ecb855f79c1addb3",
+          "pid": "7"
+        },
+        "nodeB": "2026-12-01T08:15:45.823435459Z 0 running"
+      },
+      "agentLogLinesForJobs": {
+        "nginx.apply": "",
+        "service.restart": "",
+        "container.restart": ""
+      },
+      "revisionStatus": "awaiting_approval",
+      "revisionError": {
+        "errorCode": "TTL_EXPIRED",
+        "operation": "apply"
+      },
+      "downSec": 88
+    },
+    {
+      "step": "B: grant leased by the (partitioned) agent identity, never acked",
+      "result": "PASS",
+      "at": "2026-12-01T08:18:28.931Z",
+      "jobId": "01a230af-0fb2-7f75-9b6c-e42dd821563d",
+      "status": "leased",
+      "leaseUntil": "2026-12-01T08:19:28.923Z",
+      "grantExpiresAt": "2026-12-01T08:28:28.914Z"
+    },
+    {
+      "step": "B: lease expired \u2192 expired; late ack and late result rejected 409, nothing stored",
+      "result": "PASS",
+      "at": "2026-12-01T08:19:33.574Z",
+      "expiredAfterSec": 64.6,
+      "error": "LEASE_EXPIRED",
+      "lateAck": [409, "TASK_EXPIRED"],
+      "lateResult": [409, "TASK_EXPIRED"]
+    },
+    {
+      "step": "C: acked job whose agent vanished \u2192 running lease expires \u2192 expired; late success rejected",
+      "result": "PASS",
+      "at": "2026-12-01T08:21:39.339Z",
+      "ackStatus": 200,
+      "expiredAfterSec": 125.7,
+      "error": "LEASE_EXPIRED",
+      "lateResult": [409, "TASK_EXPIRED"]
+    },
+    {
+      "step": "B/C: real agent back \u2192 expired jobs never re-delivered, container never restarted",
+      "result": "PASS",
+      "at": "2026-12-01T08:22:23.769Z",
+      "before": "2026-12-01T08:15:45.823435459Z 0 running",
+      "after": "2026-12-01T08:15:45.823435459Z 0 running"
+    },
+    {
+      "step": "D: agent killed mid-run \u2192 job not re-executed after restart (one execution, no second restart)",
+      "result": "FAIL",
+      "at": "2026-12-01T08:22:58.314Z",
+      "jobId": "01a230b2-a54d-7e41-9f36-9d9bc9b320b8",
+      "killedWhile": "running",
+      "terminalAfterSec": 4.3,
+      "finalStatus": "failed",
+      "finalError": "AGENT_INTERRUPTED",
+      "executingLogLines": 1,
+      "containerBefore": "2026-12-01T08:15:45.823435459Z 0 running",
+      "containerAtKill": "2026-12-01T08:15:45.823435459Z 0 running",
+      "containerAfter": "2026-12-01T08:22:33.940789885Z 0 running",
+      "agentLog": "{\"timestamp\":\"2026-12-01T08:22:23.832827546Z\",\"level\":\"info\",\"message\":\"executing job\",\"jobId\":\"01a230b2-a54d-7e41-9f36-9d9bc9b320b8\",\"type\":\"container.restart\",\"mutating\":true}\n{\"timestamp\":\"2026-12-01T08:22:24.084328297Z\",\"level\":\"warn\",\"message\":\"reporting job interrupted by an agent restart\",\"jobId\":\"01a230b2-a54d-7e41-9f36-9d9bc9b320b8\",\"startedAt\":\"2026-12-01T08:22:23.83205638Z\"}"
+    },
+    {
+      "step": "D: Center records the interruption as AGENT_INTERRUPTED",
+      "result": "PASS",
+      "at": "2026-12-01T08:22:58.317Z",
+      "finalStatus": "failed",
+      "finalError": {
+        "code": "AGENT_INTERRUPTED",
+        "message": "the agent stopped while this job was running (started 2026-12-01T08:22:23Z); it did not complete and will not be re-executed"
+      },
+      "note": "protocol: agent reports AGENT_INTERRUPTED only if the grant is re-delivered; mutating jobs are never re-delivered, so the Center can only expire it"
+    }
+  ],
+  "updatedAt": "2026-12-01T08:22:58.402Z",
+  "siteCodes": {
+    "static.example.lab": "200",
+    "p7web-12916.lab.test": "200"
+  },
+  "summary": {
+    "PASS": 8,
+    "FAIL": 1
+  }
+}

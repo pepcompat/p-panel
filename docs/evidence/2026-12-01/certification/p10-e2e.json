@@ -1,12 +1,12 @@
 {
-  "ranAt": "2026-12-01T05:36:28Z",
+  "ranAt": "2026-12-01T08:56:04Z",
   "suite": "p10-e2e",
   "contract": "docs/P10_SSH_CONTRACT.md \u00a78",
   "steps": [
     {
       "step": "Center up with PPANEL_SSH_LAB_ENDPOINTS; operator (ops_admin, TOTP) created",
       "ok": true,
-      "operator": "p10-operator-3279@ppanel.local",
+      "operator": "p10-operator-15227@ppanel.local",
       "retired": {
         "credentials": 1,
         "servers": 1
@@ -15,8 +15,8 @@
     {
       "step": "T1 node-s enrolled (uat) and online; engineer scoped to this server only",
       "ok": true,
-      "serverId": "01a23019-6872-7ca0-a0b5-966b795810bd",
-      "engineer": "p10-engineer-3279@ppanel.local"
+      "serverId": "01a230d0-0f27-7907-b276-f4698573e668",
+      "engineer": "p10-engineer-15227@ppanel.local"
     },
     {
       "step": "T1 endpoint 127.0.0.1:52222 accepted via PPANEL_SSH_LAB_ENDPOINTS; root -> SSH_ROOT_FORBIDDEN; unknown address -> SSH_ENDPOINT_UNVERIFIED",
@@ -26,58 +26,50 @@
           "path": "public",
           "host": "127.0.0.1",
           "port": 52222,
-          "allowedUsers": [
-            "ops"
-          ],
-          "updatedAt": "2026-12-01T05:35:04.389Z"
+          "allowedUsers": ["ops"],
+          "updatedAt": "2026-12-01T08:54:34.668Z"
         }
       ],
-      "root": [
-        422,
-        "SSH_ROOT_FORBIDDEN"
-      ],
-      "unverified": [
-        422,
-        "SSH_ENDPOINT_UNVERIFIED"
-      ]
+      "root": [422, "SSH_ROOT_FORBIDDEN"],
+      "unverified": [422, "SSH_ENDPOINT_UNVERIFIED"]
     },
     {
       "step": "T1 ed25519 credential generated (metadata only) and deployed to ops by the agent (ssh.keys.sync)",
       "ok": true,
       "credential": {
-        "id": "01a23019-74cb-79e5-a942-640bbe5cbd77",
+        "id": "01a230d0-1bb3-78e2-86ea-72b7a8a94b6a",
         "kind": "generated",
         "algorithm": "ssh-ed25519",
-        "fingerprintSha256": "SHA256:R2Z4E21DGC6zm8jESne98I1QEo/+lHwzwtjOqSe7bi4",
+        "fingerprintSha256": "SHA256:DmLVOw5B5WC53raPJK7a9v0E4xLdxJm/nPK65NtWjto",
         "status": "active"
       },
-      "jobId": "01a23019-74d5-781b-b9d3-e648823d5cbc",
+      "jobId": "01a230d0-1bbe-7282-a10d-90ace4b4dd45",
       "deployment": {
-        "id": "01a23019-74d2-70a8-89c1-997773835192",
-        "serverId": "01a23019-6872-7ca0-a0b5-966b795810bd",
-        "serverName": "p10-node-s-3279",
+        "id": "01a230d0-1bbb-7cf5-826e-238301617adc",
+        "serverId": "01a230d0-0f27-7907-b276-f4698573e668",
+        "serverName": "p10-node-s-15227",
         "sshUser": "ops",
         "status": "installed",
-        "jobId": "01a23019-74d5-781b-b9d3-e648823d5cbc",
+        "jobId": "01a230d0-1bbe-7282-a10d-90ace4b4dd45",
         "lastError": null,
-        "updatedAt": "2026-12-01T05:35:04.438Z"
+        "updatedAt": "2026-12-01T08:54:34.708Z"
       },
       "managedBlock": [
-        "restrict,pty ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIBfEBB9UhsAktD5Nz73CffByQsY9Lo03B1P54JEBJlc ppanel:SHA256:R2Z4E21DGC6zm8jESne98I1QEo/+lHwzwtjOqSe7bi4"
+        "restrict,pty ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIP0Hs9Ccb2T+EB8rPe4VRGroNAbvFLqS7qTze0d9M+3 ppanel:SHA256:DmLVOw5B5WC53raPJK7a9v0E4xLdxJm/nPK65NtWjto"
       ]
     },
     {
       "step": "T1 host keys scanned (no auth), agentMatch true via agent facts, trusted with step-up",
       "ok": true,
       "nodeFingerprints": [
-        "SHA256:0wod/hjgvX5M6iXkooEGbGI7+HtTUjXhc8O8SCQR9wE",
-        "SHA256:67TUShEC+l6mlr2ocvGxWD6+RwCPxLtfeEj5Umx6AtQ",
-        "SHA256:sWC0wvrQr7qjKItYa3caicqcR2YjLAPi1Tl7vxcR3rI"
+        "SHA256:4SgwN25BcfCCw7GrzdtveOEv1C5asdZGs3a6vno/lc4",
+        "SHA256:ZK2MreaM8aD3+jVSWeTCO1Y64n3hOMk+BDuyb+sm/0o",
+        "SHA256:jlmgb3ku0YZtHRcssdl3xHaqfTeTyL6vPNW+HEozDM0"
       ],
       "trusted": [
         {
           "algorithm": "ssh-ed25519",
-          "fingerprintSha256": "SHA256:0wod/hjgvX5M6iXkooEGbGI7+HtTUjXhc8O8SCQR9wE",
+          "fingerprintSha256": "SHA256:jlmgb3ku0YZtHRcssdl3xHaqfTeTyL6vPNW+HEozDM0",
           "agentMatch": true
         }
       ]
@@ -91,12 +83,12 @@
         "closeReason": "server_closed",
         "closedBy": "server",
         "error": null,
-        "stdoutBytes": 858,
+        "stdoutBytes": 887,
         "messages": [
           {
             "type": "ready",
-            "sessionId": "01a23019-8126-7fe3-afa8-eb7960239200",
-            "hostKeyFingerprint": "SHA256:0wod/hjgvX5M6iXkooEGbGI7+HtTUjXhc8O8SCQR9wE",
+            "sessionId": "01a230d0-280c-7c27-87d5-38321a20cb70",
+            "hostKeyFingerprint": "SHA256:jlmgb3ku0YZtHRcssdl3xHaqfTeTyL6vPNW+HEozDM0",
             "endpoint": {
               "path": "public",
               "host": "127.0.0.1",
@@ -116,8 +108,8 @@
       },
       "ready": {
         "type": "ready",
-        "sessionId": "01a23019-8126-7fe3-afa8-eb7960239200",
-        "hostKeyFingerprint": "SHA256:0wod/hjgvX5M6iXkooEGbGI7+HtTUjXhc8O8SCQR9wE",
+        "sessionId": "01a230d0-280c-7c27-87d5-38321a20cb70",
+        "hostKeyFingerprint": "SHA256:jlmgb3ku0YZtHRcssdl3xHaqfTeTyL6vPNW+HEozDM0",
         "endpoint": {
           "path": "public",
           "host": "127.0.0.1",
@@ -129,10 +121,10 @@
         "status": "closed",
         "endReason": "server_closed",
         "exitCode": 0,
-        "bytesIn": 42,
-        "bytesOut": 858,
-        "hostKeyFingerprint": "SHA256:0wod/hjgvX5M6iXkooEGbGI7+HtTUjXhc8O8SCQR9wE",
-        "credentialFingerprint": "SHA256:R2Z4E21DGC6zm8jESne98I1QEo/+lHwzwtjOqSe7bi4"
+        "bytesIn": 43,
+        "bytesOut": 887,
+        "hostKeyFingerprint": "SHA256:jlmgb3ku0YZtHRcssdl3xHaqfTeTyL6vPNW+HEozDM0",
+        "credentialFingerprint": "SHA256:DmLVOw5B5WC53raPJK7a9v0E4xLdxJm/nPK65NtWjto"
       }
     },
     {
@@ -140,7 +132,7 @@
       "ok": true,
       "status": 404,
       "code": "NOT_FOUND",
-      "otherServer": "01a23018-7417-7588-a0e9-677e0290759b"
+      "otherServer": "01a230ce-c4bc-732b-bd09-3226e6d812f7"
     },
     {
       "step": "T2 expired grant (expires_at shortened in DB) -> session refused 403 SSH_GRANT_INVALID",
@@ -152,40 +144,31 @@
       "step": "T2 production: grant awaits approval and cannot open a session; self-approval -> 403 SELF_APPROVAL_FORBIDDEN",
       "ok": true,
       "grantStatus": "awaiting_approval",
-      "sessionBeforeApproval": [
-        403,
-        "SSH_GRANT_INVALID"
-      ],
-      "selfApproval": [
-        403,
-        "SELF_APPROVAL_FORBIDDEN"
-      ]
+      "sessionBeforeApproval": [403, "SSH_GRANT_INVALID"],
+      "selfApproval": [403, "SELF_APPROVAL_FORBIDDEN"]
     },
     {
       "step": "T2 production: second person approves (step-up) -> session needs a fresh step-up -> terminal works",
       "ok": true,
       "approval": {
         "status": "active",
-        "approvedBy": "01a23019-1b6b-7922-b4da-e13143dfd5b1",
-        "startsAt": "2026-12-01T05:35:08.134Z",
-        "expiresAt": "2026-12-01T05:50:08.134Z"
+        "approvedBy": "01a230cf-95e1-7460-933f-9fb3d938c4ab",
+        "startsAt": "2026-12-01T08:54:38.464Z",
+        "expiresAt": "2026-12-01T09:09:38.464Z"
       },
-      "sessionWithoutStepUp": [
-        403,
-        "STEP_UP_REQUIRED"
-      ],
+      "sessionWithoutStepUp": [403, "STEP_UP_REQUIRED"],
       "ws": {
         "upgradeStatus": 101,
         "closeCode": 1000,
         "closeReason": "client_closed",
         "closedBy": "server",
         "error": null,
-        "stdoutBytes": 533,
+        "stdoutBytes": 558,
         "messages": [
           {
             "type": "ready",
-            "sessionId": "01a23019-dcdb-7c08-8a84-ae0984947123",
-            "hostKeyFingerprint": "SHA256:0wod/hjgvX5M6iXkooEGbGI7+HtTUjXhc8O8SCQR9wE",
+            "sessionId": "01a230d0-82ab-7c2c-9a81-f1869e768721",
+            "hostKeyFingerprint": "SHA256:jlmgb3ku0YZtHRcssdl3xHaqfTeTyL6vPNW+HEozDM0",
             "endpoint": {
               "path": "public",
               "host": "127.0.0.1",
@@ -209,8 +192,8 @@
         "messages": [
           {
             "type": "ready",
-            "sessionId": "01a23019-de06-7049-82ed-144074d72579",
-            "hostKeyFingerprint": "SHA256:0wod/hjgvX5M6iXkooEGbGI7+HtTUjXhc8O8SCQR9wE",
+            "sessionId": "01a230d0-839f-75c4-b4c1-6214be665218",
+            "hostKeyFingerprint": "SHA256:jlmgb3ku0YZtHRcssdl3xHaqfTeTyL6vPNW+HEozDM0",
             "endpoint": {
               "path": "public",
               "host": "127.0.0.1",
@@ -226,22 +209,17 @@
       },
       "sessionEndReason": "credential_revoked",
       "deployment": {
-        "id": "01a23019-74d2-70a8-89c1-997773835192",
-        "serverId": "01a23019-6872-7ca0-a0b5-966b795810bd",
-        "serverName": "p10-node-s-3279",
+        "id": "01a230d0-1bbb-7cf5-826e-238301617adc",
+        "serverId": "01a230d0-0f27-7907-b276-f4698573e668",
+        "serverName": "p10-node-s-15227",
         "sshUser": "ops",
         "status": "removed",
-        "jobId": "01a23019-e34c-798b-bfbf-be4679e5c696",
+        "jobId": "01a230d0-87d6-716c-b991-dbf3154f3460",
         "lastError": null,
-        "updatedAt": "2026-12-01T05:35:32.741Z"
+        "updatedAt": "2026-12-01T08:55:02.389Z"
       },
-      "authorizedKeys": [
-        "# p10-e2e foreign line: must survive every ssh.keys.sync byte-for-byte"
-      ],
-      "newGrant": [
-        422,
-        "SSH_NO_CREDENTIAL"
-      ]
+      "authorizedKeys": ["# p10-e2e foreign line: must survive every ssh.keys.sync byte-for-byte"],
+      "newGrant": [422, "SSH_NO_CREDENTIAL"]
     },
     {
       "step": "T2 host key changed (p10-ssh.sh rekey): close 4409 SSH_HOST_KEY_MISMATCH before any authentication; observed key stored pending (seenVia connect)",
@@ -269,28 +247,28 @@
       "pendingKeys": [
         {
           "algorithm": "ssh-ed25519",
-          "fingerprintSha256": "SHA256:Xahpj6kDDrmNEcunsFikK0Qe9HrwADV6US0S9b5g2Ds",
+          "fingerprintSha256": "SHA256:TfKDtpH2YNTVlbW+5Dx6GybcM+usXxj40HfWllA1pIo",
           "seenVia": "connect",
           "agentMatch": false
         }
       ],
       "oldFingerprints": [
-        "SHA256:0wod/hjgvX5M6iXkooEGbGI7+HtTUjXhc8O8SCQR9wE",
-        "SHA256:67TUShEC+l6mlr2ocvGxWD6+RwCPxLtfeEj5Umx6AtQ",
-        "SHA256:sWC0wvrQr7qjKItYa3caicqcR2YjLAPi1Tl7vxcR3rI"
+        "SHA256:4SgwN25BcfCCw7GrzdtveOEv1C5asdZGs3a6vno/lc4",
+        "SHA256:ZK2MreaM8aD3+jVSWeTCO1Y64n3hOMk+BDuyb+sm/0o",
+        "SHA256:jlmgb3ku0YZtHRcssdl3xHaqfTeTyL6vPNW+HEozDM0"
       ],
       "newFingerprints": [
-        "SHA256:92r2m1efnWqv7UGrVXpirwVe8nYek8/QGWM7v8GCjuA",
-        "SHA256:Xahpj6kDDrmNEcunsFikK0Qe9HrwADV6US0S9b5g2Ds",
-        "SHA256:jVuSEKcm1CDY/g14pIyMujnshIkJgts+OauoRMt/kbY"
+        "SHA256:A0sUODvSvZUCV9lmavlmL/jK4iWLHL6QyOuMLqg4lKE",
+        "SHA256:D7QyuD2sL0h2OZc7GHkJ+fUTvrFMdUAjV20ldIPs6sw",
+        "SHA256:TfKDtpH2YNTVlbW+5Dx6GybcM+usXxj40HfWllA1pIo"
       ]
     },
     {
       "step": "T2 new host keys re-scanned (agentMatch true after the agent's next heartbeat) and trusted; old -> superseded",
       "ok": true,
       "statuses": {
-        "SHA256:Xahpj6kDDrmNEcunsFikK0Qe9HrwADV6US0S9b5g2Ds": "trusted",
-        "SHA256:0wod/hjgvX5M6iXkooEGbGI7+HtTUjXhc8O8SCQR9wE": "superseded"
+        "SHA256:TfKDtpH2YNTVlbW+5Dx6GybcM+usXxj40HfWllA1pIo": "trusted",
+        "SHA256:jlmgb3ku0YZtHRcssdl3xHaqfTeTyL6vPNW+HEozDM0": "superseded"
       }
     },
     {
@@ -346,12 +324,12 @@
         "closeReason": "client_closed",
         "closedBy": "server",
         "error": null,
-        "stdoutBytes": 459,
+        "stdoutBytes": 533,
         "messages": [
           {
             "type": "ready",
-            "sessionId": "01a2301a-1a5a-70b3-b553-5daee3d7c1d9",
-            "hostKeyFingerprint": "SHA256:Xahpj6kDDrmNEcunsFikK0Qe9HrwADV6US0S9b5g2Ds",
+            "sessionId": "01a230d0-d3aa-7875-a0ee-b805224c70b6",
+            "hostKeyFingerprint": "SHA256:TfKDtpH2YNTVlbW+5Dx6GybcM+usXxj40HfWllA1pIo",
             "endpoint": {
               "path": "public",
               "host": "127.0.0.1",
@@ -388,22 +366,16 @@
     {
       "step": "T3 import: response is metadata only (no key echo); encrypted key without passphrase -> 422 SSH_KEY_ENCRYPTED",
       "ok": true,
-      "imported": [
-        201,
-        "SHA256:7p3daVln6ONSbMlc9A7WVWdhS7BW9fD/LgeKwfaowmQ"
-      ],
-      "encrypted": [
-        422,
-        "SSH_KEY_ENCRYPTED"
-      ]
+      "imported": [201, "SHA256:60B3kusy/5qrqqFRh7eHbvGsnt3Z0gTmgfKo11r24pM"],
+      "encrypted": [422, "SSH_KEY_ENCRYPTED"]
     },
     {
       "step": "T3 no API response / WebSocket frame of the run contains private key material; managed block = only `restrict,pty` public keys; foreign line preserved",
       "ok": true,
-      "scannedPayloads": 96,
+      "scannedPayloads": 98,
       "leaks": [],
       "managedBlock": [
-        "restrict,pty ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPBIND5YTRMZGDhuKOwF8o/4SQivuVPM9aDFwpu5tnI4 ppanel:SHA256:xKMsoEllrLbo4SBdfAdrQF8ml+MI2sOSXiZ6TZyincE"
+        "restrict,pty ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILNpR8LkGAtL9X7AlKfVVfBfELDN2S09+NmKOmbAuvMD ppanel:SHA256:pxZlnmn6CgZLUe/ojKpdgPpeviHXxvpZ4+oNF5qgjzA"
       ]
     },
     {
@@ -419,8 +391,8 @@
         "messages": [
           {
             "type": "ready",
-            "sessionId": "01a2301a-309e-7dcd-afe6-3a10a9474c23",
-            "hostKeyFingerprint": "SHA256:Xahpj6kDDrmNEcunsFikK0Qe9HrwADV6US0S9b5g2Ds",
+            "sessionId": "01a230d0-eb6b-7a03-95a4-5c9798c32004",
+            "hostKeyFingerprint": "SHA256:TfKDtpH2YNTVlbW+5Dx6GybcM+usXxj40HfWllA1pIo",
             "endpoint": {
               "path": "public",
               "host": "127.0.0.1",
@@ -449,8 +421,8 @@
         "messages": [
           {
             "type": "ready",
-            "sessionId": "01a2301a-5261-79c9-a862-e8277b3c9aa3",
-            "hostKeyFingerprint": "SHA256:Xahpj6kDDrmNEcunsFikK0Qe9HrwADV6US0S9b5g2Ds",
+            "sessionId": "01a230d0-f8d8-7a7c-b79e-bf4f71803387",
+            "hostKeyFingerprint": "SHA256:TfKDtpH2YNTVlbW+5Dx6GybcM+usXxj40HfWllA1pIo",
             "endpoint": {
               "path": "public",
               "host": "127.0.0.1",
@@ -476,12 +448,12 @@
         "closeReason": "grant expired",
         "closedBy": "server",
         "error": null,
-        "stdoutBytes": 1385,
+        "stdoutBytes": 1638,
         "messages": [
           {
             "type": "ready",
-            "sessionId": "01a2301a-66d2-7341-ab80-343ede3a649e",
-            "hostKeyFingerprint": "SHA256:Xahpj6kDDrmNEcunsFikK0Qe9HrwADV6US0S9b5g2Ds",
+            "sessionId": "01a230d1-0d3e-7f5b-baa2-989d14805f1c",
+            "hostKeyFingerprint": "SHA256:TfKDtpH2YNTVlbW+5Dx6GybcM+usXxj40HfWllA1pIo",
             "endpoint": {
               "path": "public",
               "host": "127.0.0.1",
@@ -502,7 +474,7 @@
       "ok": true,
       "sessions": 10,
       "withoutEndReason": [],
-      "scannedPayloads": 117,
+      "scannedPayloads": 119,
       "leaks": [],
       "endReasons": [
         "center_shutdown",

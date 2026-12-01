@@ -1,20 +1,20 @@
 {
-  "ranAt": "2026-12-01T05:24:05Z",
+  "ranAt": "2026-12-01T08:42:05Z",
   "suite": "p9-e2e",
   "steps": [
     {
       "step": "Center up with public :4443 + private :4444 listeners; operator with TOTP",
       "ok": true,
-      "operator": "p9-operator-2370@ppanel.local",
+      "operator": "p9-operator-14246@ppanel.local",
       "retiredPreviousServers": 3
     },
     {
       "step": "three agents enrolled + online; enrollment advertised public + private endpoints (connection.json 0600)",
       "ok": true,
       "servers": {
-        "node-a": "01a2300b-acdc-746b-935a-d72cf509839d",
-        "node-b": "01a2300b-adbc-71aa-a94e-64fe4e6d403f",
-        "gateway": "01a2300b-ae92-70aa-8d07-9167c47f623b"
+        "node-a": "01a230c0-f38f-7a69-b515-a0fa541679be",
+        "node-b": "01a230c0-f448-7dbc-a36a-8faca6e5750a",
+        "gateway": "01a230c0-f51a-710d-b401-1908247db002"
       },
       "endpoints": [
         {
@@ -37,14 +37,14 @@
             {
               "path": "public",
               "ok": true,
-              "latencyMs": 7,
-              "checkedAt": "2026-12-01T05:20:01.325Z"
+              "latencyMs": 6,
+              "checkedAt": "2026-12-01T08:38:01.425Z"
             },
             {
               "path": "private",
               "ok": true,
-              "latencyMs": 8,
-              "checkedAt": "2026-12-01T05:20:01.325Z"
+              "latencyMs": 7,
+              "checkedAt": "2026-12-01T08:38:01.425Z"
             }
           ]
         },
@@ -54,14 +54,14 @@
             {
               "path": "public",
               "ok": true,
-              "latencyMs": 6,
-              "checkedAt": "2026-12-01T05:20:01.532Z"
+              "latencyMs": 5,
+              "checkedAt": "2026-12-01T08:38:01.603Z"
             },
             {
               "path": "private",
               "ok": true,
-              "latencyMs": 8,
-              "checkedAt": "2026-12-01T05:20:01.532Z"
+              "latencyMs": 6,
+              "checkedAt": "2026-12-01T08:38:01.603Z"
             }
           ]
         },
@@ -71,14 +71,14 @@
             {
               "path": "public",
               "ok": true,
-              "latencyMs": 4,
-              "checkedAt": "2026-12-01T05:20:01.757Z"
+              "latencyMs": 5,
+              "checkedAt": "2026-12-01T08:38:01.811Z"
             },
             {
               "path": "private",
               "ok": true,
-              "latencyMs": 5,
-              "checkedAt": "2026-12-01T05:20:01.757Z"
+              "latencyMs": 6,
+              "checkedAt": "2026-12-01T08:38:01.811Z"
             }
           ]
         }
@@ -137,7 +137,7 @@
       "ok": true,
       "badStatus": 422,
       "badCode": "PROVIDER_AUTH_FAILED",
-      "integration": "01a2300c-9664-7b59-a79c-19f42357a7d9"
+      "integration": "01a230c1-dcad-7418-972e-6d01d2215ce3"
     },
     {
       "step": "P9-T1 provider sync: one region lab1, node-a + gateway in vpc-a, node-b in vpc-b; finding SAME_REGION_DIFFERENT_VPC",
@@ -156,13 +156,11 @@
       "finding": {
         "code": "SAME_REGION_DIFFERENT_VPC",
         "serverIds": [
-          "01a22b4a-7bc0-7a46-bec3-16144db17c6b",
-          "01a22b4a-7cb0-7a34-b9ba-1d6c5cb1beb0",
-          "01a22ff6-2b02-7fa7-a0c5-eace9a78b898",
-          "01a22ff6-2c96-7db5-9150-ca1e3de3ff18",
-          "01a2300b-acdc-746b-935a-d72cf509839d",
-          "01a2300b-adbc-71aa-a94e-64fe4e6d403f",
-          "01a2300b-ae92-70aa-8d07-9167c47f623b"
+          "01a2301f-d077-7bf6-97c1-9af9b95eb878",
+          "01a2301f-d1a0-7cee-abf5-25c721f96aa5",
+          "01a230c0-f38f-7a69-b515-a0fa541679be",
+          "01a230c0-f448-7dbc-a36a-8faca6e5750a",
+          "01a230c0-f51a-710d-b401-1908247db002"
         ],
         "message": "Region lab1 has 2 VPCs (ppanel-lab-vpc-a, ppanel-lab-vpc-b); private traffic does not cross VPCs without peering."
       }
@@ -203,7 +201,7 @@
     {
       "step": "P9-T2 private network cut: agent never dials public (no new socket to :4443 in 75 s, no public URL in its log)",
       "ok": true,
-      "samples": 49,
+      "samples": 48,
       "publicSockets": [],
       "privateRetriesLogged": true,
       "serverStatus": "stale"
@@ -219,11 +217,11 @@
             "path": "private",
             "ok": false,
             "latencyMs": null,
-            "checkedAt": "2026-12-01T05:22:24.363Z",
+            "checkedAt": "2026-12-01T08:40:24.482Z",
             "error": "DNS_FAILED"
           }
         ],
-        "reportedAt": "2026-12-01T05:22:49.302Z"
+        "reportedAt": "2026-12-01T08:40:46.090Z"
       }
     },
     {
@@ -264,14 +262,8 @@
     {
       "step": "P9-T4 production gateway: apply before approval refused, creator cannot approve, second person approves (step-up)",
       "ok": true,
-      "applyBefore": [
-        403,
-        "STEP_UP_REQUIRED"
-      ],
-      "creatorApprove": [
-        403,
-        "APPROVER_IS_CREATOR"
-      ]
+      "applyBefore": [403, "STEP_UP_REQUIRED"],
+      "creatorApprove": [403, "APPROVER_IS_CREATOR"]
     },
     {
       "step": "P9-T4 apply: nginx revision applied with postchecks; gateway serves the hybrid route like the origin",
@@ -320,7 +312,7 @@
         "rollback": [
           "Point each changed DNS record back to its directTarget (the app server).",
           "Keep the direct origin serving the domain (do not stop or reconfigure its Nginx) until the old TTL has expired everywhere.",
-          "Then remove the gateway config: POST /api/v1/gateway-plans/01a2300e-4596-7884-b4cc-5d65618fce96/rollback (reverts the Nginx revision on the gateway)."
+          "Then remove the gateway config: POST /api/v1/gateway-plans/01a230c3-8978-7ad6-bf27-b63779e8fc29/rollback (reverts the Nginx revision on the gateway)."
         ],
         "note": "pPanel never edits DNS. Make the DNS changes by hand at your DNS provider."
       }
@@ -336,7 +328,7 @@
         "200 30d387c499780ef840deb82f51230303c0312ece6c48321043fec55d673bcbc1"
       ],
       "gateway": {
-        "files": "static.example.lab.conf\n6b0e0a3b10c812f9",
+        "files": "static.example.lab.conf\n3b9998cfeec50164",
         "masterPid": "7"
       }
     },

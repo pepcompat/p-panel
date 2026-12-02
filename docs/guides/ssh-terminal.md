@@ -8,20 +8,21 @@ manages its own block in a user's `authorized_keys`.
 
 ## 1. Set up a server for SSH (once per server)
 
-1. **Endpoint** — **Server → SSH → Endpoints**: set the private and/or public endpoint (`host` is the server's
+1. **Endpoint** — **SSH & Credentials → Host keys → Edit endpoints** (the server's **Terminal** tab shows the endpoints
+   read-only and links there): set the private and/or public endpoint (`host` is the server's
    known private or public IPv4, default port 22) and the allowed SSH users. `root` is refused. A host that isn't a
    known address of the server is refused with `SSH_ENDPOINT_UNVERIFIED`.
-2. **Credential** — **SSH & Credentials → Credentials → Generate** (ed25519, step-up). You can also import an
-   existing private key, unencrypted or with its passphrase. The key is stored encrypted and is never shown again;
+2. **Credential** — **SSH & Credentials → Credentials → Generate key** (ed25519, step-up), or **Import private key**
+   for an existing key, unencrypted or with its passphrase. The key is stored encrypted and is never shown again;
    only the public key and fingerprint are shown.
-3. **Deploy** the credential to the server and SSH user. The agent writes the public key into a managed block of
+3. **Deploy…** the credential to the server and SSH user. The agent writes the public key into a managed block of
    `~user/.ssh/authorized_keys` with `restrict,pty` and leaves the user's other keys untouched.
 4. **Host key** — **Host keys → Scan**, compare the fingerprint (✓ when it matches what the agent reported), then
-   **Trust** (step-up). Without a trusted host key no session opens.
+   **Trust…** (step-up). Without a trusted host key no session opens.
 
 ## 2. Get access
 
-- **Access grants → Request**: server, SSH user, path (private/public), duration (15 min – 8 h) and reason.
+- **Access grants → Request access**: server, SSH user, path (private/public), duration (15 min – 8 h) and reason.
   - Development/UAT: active immediately.
   - Production: waits for another person with `approvals.decide` to approve with step-up. You can't approve your
     own request.
@@ -30,7 +31,7 @@ manages its own block in a user's `authorized_keys`.
 ## 3. Use the terminal
 
 **Open Terminal** on the server card, or **SSH & Credentials → Terminal**, then pick an active grant. Production
-asks for step-up if you haven't done it in the last 10 minutes. The header shows the server, path, `host:port`, SSH
+asks for a 2FA code unless you hold a step-up token from the last 5 minutes (the standard step-up validity). The header shows the server, path, `host:port`, SSH
 user and host-key fingerprint. Sessions close on `exit`, after 15 minutes idle, when the grant expires, or after
 8 hours. Up to 3 sessions per user and 5 per server.
 
@@ -45,9 +46,9 @@ user and host-key fingerprint. Sessions close on `exit`, after 15 minutes idle, 
 
 ## 4. Rotate and revoke
 
-- **Rotate** generates a new key, installs it wherever the old one was installed, and removes the old one in the
+- **Rotate…** generates a new key, installs it wherever the old one was installed, and removes the old one in the
   same write. The old key stops working at the Center immediately.
-- **Revoke** stops the key at the Center immediately, closes its sessions, and removes it from every host the next
+- **Revoke…** stops the key at the Center immediately, closes its sessions, and removes it from every host the next
   time that host's agent is online.
 
 ## Audit

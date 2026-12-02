@@ -37,6 +37,8 @@ export interface AuthUser {
   /** the owner's live bindings for an MCP principal */
   bindings: BindingRow[];
   mcp?: McpPrincipal;
+  /** 0.9.0-rc.4: user session without a confirmed MFA factor while PPANEL_REQUIRE_MFA is on */
+  mfaEnrollmentRequired?: boolean;
 }
 
 export function toRoleBinding(b: BindingRow) {

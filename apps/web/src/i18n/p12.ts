@@ -311,7 +311,7 @@ export const p12En = {
   'p12.rt.change': 'Change…',
   'p12.rt.bindTitle': 'Runtime for {app}',
   'p12.rt.bindBody': 'Recorded for the next deploy and for impact lists. The host is not changed.',
-  'p12.rt.bindRuntime': 'Node.js runtime',
+  'p12.rt.bindRuntime': 'Runtime',
 
   // databases
   'p12.db.subtitle': 'PostgreSQL instances installed by pPanel · databases, roles and backups',
@@ -748,7 +748,7 @@ export const p12Th: Record<P12Key, string> = {
   'p12.rt.change': 'เปลี่ยน…',
   'p12.rt.bindTitle': 'รันไทม์ของ {app}',
   'p12.rt.bindBody': 'บันทึกไว้สำหรับการ deploy ครั้งถัดไปและรายการผลกระทบ เครื่องไม่ถูกเปลี่ยน',
-  'p12.rt.bindRuntime': 'รันไทม์ Node.js',
+  'p12.rt.bindRuntime': 'รันไทม์',
 
   'p12.db.subtitle': 'อินสแตนซ์ PostgreSQL ที่ pPanel ติดตั้ง · ฐานข้อมูล role และการสำรองข้อมูล',
   'p12.db.principle':

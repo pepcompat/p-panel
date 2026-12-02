@@ -13,6 +13,8 @@ import { p12En } from './p12';
 import { p13En } from './p13';
 import { p14En } from './p14';
 import { p14bEn } from './p14b';
+import { p14cMfaEn } from './p14c-mfa';
+import { p14cUsersEn } from './p14c-users';
 
 export const en = {
   ...p4bEn,
@@ -25,6 +27,8 @@ export const en = {
   ...p13En,
   ...p14En,
   ...p14bEn,
+  ...p14cMfaEn,
+  ...p14cUsersEn,
   'app.name': 'pPanel',
   'app.tagline': 'center v0.1',
   'app.skipToContent': 'Skip to content',

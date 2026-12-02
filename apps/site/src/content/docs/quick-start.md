@@ -28,7 +28,7 @@ You need:
 On the Center host, run:
 
 ```bash
-curl -fsSLO https://github.com/pepcompat/p-panel/releases/download/v0.9.0-rc.3/get-ppanel.sh && sudo bash get-ppanel.sh --domain panel.example.com --tls ops@example.com --install-docker
+curl -fsSLO https://github.com/pepcompat/p-panel/releases/download/v0.9.0-rc.4/get-ppanel.sh && sudo bash get-ppanel.sh --domain panel.example.com --tls ops@example.com --install-docker
 ```
 
 Replace `panel.example.com` with your DNS name and `ops@example.com` with the email for the ACME
@@ -40,7 +40,7 @@ the end it prints a summary like this:
 
 ```text
 ================================================================================
- pPanel 0.9.0-rc.3 is running at https://panel.example.com
+ pPanel 0.9.0-rc.4 is running at https://panel.example.com
    agent gateway (mTLS): panel.example.com:4443 — allow it ONLY from managed hosts
    config + secrets:     /opt/ppanel/.env (0600 root)
 
@@ -65,8 +65,8 @@ shows how.
 
 1. Open `https://panel.example.com/login` in your browser.
 
-   > **Note** The installer prints `https://<domain>/setup` as the first-boot address. In 0.9.0-rc.3 that
-   > path shows a 404 page. Use `/login`: until the first account exists, it shows the setup form.
+   > **Note** Until the first account exists, the sign-in page shows the setup form. (`/setup`, printed by
+   > installers before 0.9.0-rc.4, redirects here.)
 
 2. On **Create the first administrator**, fill in **Display name**, **Email**, **Password** (at least 12
    characters) and the **Setup token** from step 1.
@@ -75,16 +75,15 @@ shows how.
 
 The first account gets the Platform Owner role.
 
-## 4. Turn on two-factor authentication
+## 4. Set up two-factor authentication
 
-1. Open the account menu (top right) and select **Enable 2FA**. You can also go to
-   **Settings → Security → Set up 2FA**.
-2. Select **Generate QR code** and scan it with your authenticator app.
-3. Enter the 6-digit code and select **Confirm and enable**.
-4. Save the recovery codes somewhere safe, tick **I have stored these codes somewhere safe**, then
+After you sign in, pPanel opens **Set up two-factor authentication**. 2FA is required since 0.9.0-rc.4:
+until you confirm a code, every other page brings you back here.
+
+1. Select **Generate QR code** and scan it with your authenticator app.
+2. Enter the 6-digit code and select **Confirm and enable**.
+3. Save the recovery codes somewhere safe, tick **I have stored these codes somewhere safe**, then
    select **Continue to pPanel**.
-
-Without 2FA you cannot approve changes or do anything privileged on production servers.
 
 ## 5. Enroll your first server
 
@@ -96,7 +95,7 @@ Without 2FA you cannot approve changes or do anything privileged on production s
 4. On the server, run the copied command as root. It looks like this:
 
    ```bash
-   curl -fsSLO https://github.com/pepcompat/p-panel/releases/download/v0.9.0-rc.3/install-agent.sh && sudo bash install-agent.sh --center-url https://panel.example.com --token <one-time token> --version 0.9.0-rc.3
+   curl -fsSLO https://github.com/pepcompat/p-panel/releases/download/v0.9.0-rc.4/install-agent.sh && sudo bash install-agent.sh --center-url https://panel.example.com --token <one-time token> --version 0.9.0-rc.4
    ```
 
    If you installed the Center with `--tls internal`, copy `/opt/ppanel/secrets/caddy-root.crt` from the

@@ -1,4 +1,4 @@
-# pPanel — Upgrade and rollback runbook (P8.04, updated for 0.9.0-rc.1 / P14-06)
+# pPanel — Upgrade and rollback runbook (P8.04, updated for 0.9.0-rc.4)
 
 How to move an installed Center (`/opt/ppanel`, `docs/INSTALL.md`) and its agents to a new release, and
 how to go back. Policies: `docs/RELEASE_CONTRACT.md` §2 (mixed versions) and §4 (scripts). Version
@@ -76,9 +76,36 @@ lab); heartbeats during the window are simply missing.
 
 ## 3. Upgrade the Center
 
+### 3.1 Get the bundle of the target version
+
+Either download and verify it yourself (any directory; the GitHub release of `<new>` is
+`https://github.com/pepcompat/p-panel/releases/download/v<new>/`):
+
 ```bash
-# on the Center host, as root
+base=https://github.com/pepcompat/p-panel/releases/download/v<new>
+curl -fsSLO "$base/ppanel-center-<new>.tar.gz" -O "$base/SHA256SUMS"
+curl -fsSLO "$base/SHA256SUMS.sig" -O "$base/ppanel-release.pub"   # signed releases only
+sha256sum -c --ignore-missing SHA256SUMS
+openssl pkeyutl -verify -pubin -inkey ppanel-release.pub -rawin -in SHA256SUMS -sigfile SHA256SUMS.sig
 tar xzf ppanel-center-<new>.tar.gz && cd ppanel-center-<new>
+```
+
+Compare `ppanel-release.pub` with a copy you obtained over a trusted channel: a key downloaded next to the
+signature proves nothing on its own.
+
+Or run the **new** release's `get-ppanel.sh` without install options:
+`sudo bash get-ppanel.sh --version <new>`. It downloads and verifies the same files, unpacks the bundle to
+`/opt/ppanel-installer/ppanel-center-<new>` and then hands over to that bundle's `install.sh`. On a host that
+already has a Center, `install.sh` stops before touching anything with
+`pPanel <installed> is installed in /opt/ppanel; use upgrade.sh <new> to change versions` (exit code 1): that
+error is expected here, and the verified bundle stays in place. Then
+`cd /opt/ppanel-installer/ppanel-center-<new>`. (`get-ppanel.sh --dry-run` is not a substitute: it unpacks into a
+temporary directory that is removed when it exits.)
+
+### 3.2 Run upgrade.sh
+
+```bash
+# on the Center host, as root, inside the unpacked bundle of <new>
 sudo ./upgrade.sh <new>                               # images from the registry (PPANEL_IMAGE_PREFIX)
 sudo ./upgrade.sh <new> --images-dir /path/to/images  # offline: docker load the *.tar first
 sudo ./upgrade.sh <new> --with-mcp                    # also enable the MCP server (0.9.0+), see §0
@@ -153,9 +180,10 @@ The script verifies the checksum (always) and the signature (when a key is given
 the binary and restarts `ppanel-agent.service`; it prints `already enrolled …; not re-enrolling`. Do a
 canary host first (one `uat` server), check it is `online` with the new `agentVersion`, then the rest in
 batches. Agents still on N-1 keep working, including mutating jobs (`docs/COMPATIBILITY.md` §2); finish
-the fleet before the **next** Center upgrade, which will mark them `outdated`. For a 0.8.0-rc.1 fleet under
-a 0.9.0-rc.1 Center this needs the `PPANEL_MIN_AGENT_VERSION=0.8.0-rc.1` override of §0 (P14-B-01); clear it
-when the last agent is upgraded.
+the fleet before the **next** Center upgrade, which will mark them `outdated`. No override is needed for N-1
+agents: the default `minAgentVersion` is `<major>.<minor-1>.0-0`, so 0.8.0-rc.1 agents count as N-1 under a
+0.9.x Center (P14-B-01 is fixed). If you set `PPANEL_MIN_AGENT_VERSION` in `.env` earlier as a workaround,
+clear it (empty = default) and run `docker compose up -d --wait api proxy` in `/opt/ppanel`.
 
 ## 6. Rollback window
 
@@ -206,20 +234,21 @@ enrolled after the dump must be re-enrolled (their server rows are gone).
 
 ## 8. Troubleshooting
 
-| Symptom                                                         | Meaning / action                                                                                                                   |
-| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `this bundle is 'X', not Y`                                     | you ran another release's `upgrade.sh`; unpack `ppanel-center-<Y>.tar.gz`                                                          |
-| `cannot get image … nothing changed`                            | wrong version/prefix or no registry access; use `--images-dir`. The old Center is untouched                                        |
-| `image … is labelled version 'X', expected Y … nothing changed` | the tag points at another build (retagged image, mirror mistake); fix the registry/tar                                             |
-| `pending or failed migrations` in pre-flight                    | the **current** install is not clean — `docs/MIGRATION_RUNBOOK.md` §5 before upgrading                                             |
-| `refusing to downgrade`                                         | use `rollback.sh` with the pre-upgrade dump                                                                                        |
-| `database migration failed`                                     | run the printed `rollback.sh` command (restores the dump), then `docs/MIGRATION_RUNBOOK.md` §5 with the logs                       |
-| `stack did not become healthy`                                  | `docker compose logs api` (config error? new required env key?) — fix and re-run `upgrade.sh <new>` (resumes), or roll back        |
-| agents `outdated` after the upgrade                             | they are older than N-1 (`docs/COMPATIBILITY.md`); upgrade them (§5). Workloads keep running; only mutating jobs are refused (409) |
-| `PPANEL_MASTER_KEY differs …` in rollback                       | `.env` was edited or replaced; put back the escrowed key used when the dump was taken                                              |
-| 0.8.0-rc.1 agents `outdated` on 0.9.0-rc.1                      | known issue P14-B-01: set `PPANEL_MIN_AGENT_VERSION=0.8.0-rc.1` (§0), then upgrade the agents                                      |
-| `cannot get image …ppanel-mcp…` with `--with-mcp`               | the MCP image was not loaded/pushed; copy `images/ppanel-mcp-<v>.tar` to `--images-dir`. Nothing changed                           |
-| `mcp` unhealthy / `/mcp` answers 502                            | `docker compose logs mcp`: missing `PPANEL_MCP_SERVICE_SECRET` (re-run `install.sh --with-mcp`) or the API is not healthy          |
+| Symptom                                                         | Meaning / action                                                                                                                      |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `this bundle is 'X', not Y`                                     | you ran another release's `upgrade.sh`; unpack `ppanel-center-<Y>.tar.gz`                                                             |
+| `cannot get image … nothing changed`                            | wrong version/prefix or no registry access; use `--images-dir`. The old Center is untouched                                           |
+| `image … is labelled version 'X', expected Y … nothing changed` | the tag points at another build (retagged image, mirror mistake); fix the registry/tar                                                |
+| `pending or failed migrations` in pre-flight                    | the **current** install is not clean — `docs/MIGRATION_RUNBOOK.md` §5 before upgrading                                                |
+| `refusing to downgrade`                                         | use `rollback.sh` with the pre-upgrade dump                                                                                           |
+| `database migration failed`                                     | run the printed `rollback.sh` command (restores the dump), then `docs/MIGRATION_RUNBOOK.md` §5 with the logs                          |
+| `stack did not become healthy`                                  | `docker compose logs api` (config error? new required env key?) — fix and re-run `upgrade.sh <new>` (resumes), or roll back           |
+| agents `outdated` after the upgrade                             | they are older than N-1 (`docs/COMPATIBILITY.md`); upgrade them (§5). Workloads keep running; only mutating jobs are refused (409)    |
+| `PPANEL_MASTER_KEY differs …` in rollback                       | `.env` was edited or replaced; put back the escrowed key used when the dump was taken                                                 |
+| 0.8.0-rc.1 agents `outdated` on 0.9.x                           | not expected (P14-B-01 is fixed): check `minAgentVersion` in `GET /api/v1/version` and clear any `PPANEL_MIN_AGENT_VERSION` in `.env` |
+| `pPanel X is installed …; use upgrade.sh Y` from get-ppanel.sh  | expected on an existing Center: nothing changed; run `upgrade.sh Y` from `/opt/ppanel-installer/ppanel-center-Y` (§3.1)               |
+| `cannot get image …ppanel-mcp…` with `--with-mcp`               | the MCP image was not loaded/pushed; copy `images/ppanel-mcp-<v>.tar` to `--images-dir`. Nothing changed                              |
+| `mcp` unhealthy / `/mcp` answers 502                            | `docker compose logs mcp`: missing `PPANEL_MCP_SERVICE_SECRET` (re-run `install.sh --with-mcp`) or the API is not healthy             |
 
 ## 9. Lab substitute (P8-T02)
 
@@ -246,7 +275,8 @@ seeds the same data as P8-T02 (2FA users, imported nginx application, alert rule
 policies + run), forces two failures that must change nothing (missing api/web tag; `--with-mcp` without the
 MCP image), upgrades with `upgrade.sh 0.9.0-rc.1 --with-mcp`, checks the five P9–P13 migrations and their
 tables, the 16 key-table checksums and 8 API listings, 2FA login, agent reconnection, the agent-version policy
-(records P14-B-01 and applies the §0 override), a mutating job on a 0.8.0-rc.1 agent, the MCP smoke on the
+(if the build still flags 0.8.0-rc.1 agents outdated it records P14-B-01 and applies a
+`PPANEL_MIN_AGENT_VERSION` override), a mutating job on a 0.8.0-rc.1 agent, the MCP smoke on the
 upgraded Center (metadata, client_credentials, initialize, tools/list, tools/call), re-run no-op, downgrade
 refusal, an agent upgrade without re-enrollment, and finally `rollback.sh` back to 0.8.0-rc.1: database equal to
 the pre-upgrade snapshot (P9–P13 tables gone), MCP container removed and route gone, 2FA login, both agents

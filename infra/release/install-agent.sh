@@ -14,7 +14,7 @@
 # Options:
 #   --center-url URL     Center base URL (https://…, the web/API origin) — required to enroll
 #   --token TOKEN        one-time enrollment token (ppe_…); or env PPANEL_ENROLL_TOKEN
-#   --version V          release to install (default: latest release)
+#   --version V          release to install (default: the newest GitHub release, pre-releases included; use the Center version)
 #   --from-dir DIR       take ppanel-agent-linux-<arch>, SHA256SUMS[, SHA256SUMS.sig] from DIR (offline/lab)
 #   --download-base URL  release download base (default https://github.com/pepcompat/p-panel/releases/…)
 #   --pubkey FILE        ed25519 public key (PEM) — makes the signature check mandatory
@@ -31,6 +31,7 @@ umask 022
 EMBEDDED_PUBKEY=''
 
 REPO_RELEASES="https://github.com/pepcompat/p-panel/releases"
+REPO_API="https://api.github.com/repos/pepcompat/p-panel"
 BIN=/usr/local/bin/ppanel-agent
 STATE=/var/lib/ppanel-agent
 ETC=/etc/ppanel-agent
@@ -202,7 +203,15 @@ if [ -n "$FROM_DIR" ]; then
 else
   command -v curl >/dev/null 2>&1 || die "missing prerequisite: curl"
   if [ -z "$BASE" ]; then
-    if [ -n "$VERSION" ]; then BASE="$REPO_RELEASES/download/v${VERSION#v}"; else BASE="$REPO_RELEASES/latest/download"; fi
+    if [ -z "$VERSION" ]; then
+      # GitHub's /releases/latest skips pre-releases (every -rc), so ask the API for the newest release of any kind
+      VERSION="$(curl -fsSL --proto '=https' --tlsv1.2 -H 'Accept: application/vnd.github+json' \
+        "$REPO_API/releases?per_page=1" 2>/dev/null |
+        sed -n 's/^ *"tag_name": *"v\{0,1\}\([^"]*\)".*/\1/p' | head -1)" || true
+      [ -n "$VERSION" ] || die "could not find the latest release; pass --version <center version>"
+      log "latest release: $VERSION"
+    fi
+    BASE="$REPO_RELEASES/download/v${VERSION#v}"
   fi
   case "$BASE" in https://*) ;; *) die "--download-base must be https://" ;; esac
   for f in "$NAME" SHA256SUMS; do

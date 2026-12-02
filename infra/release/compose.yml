@@ -60,6 +60,8 @@ services:
       PPANEL_SMTP_URL: ${PPANEL_SMTP_URL:-}
       PPANEL_SMTP_FROM: ${PPANEL_SMTP_FROM:-pPanel <alerts@localhost>}
       PPANEL_BACKUP_REPORT_TOKEN: ${PPANEL_BACKUP_REPORT_TOKEN:-}
+      # 0.9.0-rc.4: empty = enforced (production default); false = users without TOTP get full sessions
+      PPANEL_REQUIRE_MFA: ${PPANEL_REQUIRE_MFA:-}
       PPANEL_METRICS_SCRAPE_TOKEN: ${PPANEL_METRICS_SCRAPE_TOKEN:-}
       PPANEL_PROMETHEUS_URL: http://prometheus:9090
       PPANEL_LOKI_URL: http://loki:3100

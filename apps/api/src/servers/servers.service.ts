@@ -158,6 +158,27 @@ export class ServersService {
       // it needs proof that the private path works right now
       if (row.environment === 'production' || input.environment === 'production')
         this.auth.assertStepUp(user, stepUpHeader);
+      // 0.9.0-rc.4: without a private-labelled gateway listener every agent request arrives as `public`, so
+      // private_only would refuse all of them and take the server offline
+      if (
+        input.connectionPolicy === 'private_only' &&
+        !this.config.gatewayListeners.some((l) => l.label === 'private')
+      ) {
+        await this.audit.record({
+          actorId: user.id,
+          action: 'servers.connection_policy',
+          targetType: 'server',
+          targetId: id,
+          result: 'denied',
+          metadata: { reason: 'no_private_listener', to: input.connectionPolicy },
+        });
+        throw new AppError(
+          422,
+          ERROR_CODES.PRIVATE_PATH_UNVERIFIED,
+          'private_only needs a private gateway listener on this Center (PPANEL_GATEWAY_LISTENERS with private=…); none is configured',
+          { reason: 'no_private_listener' },
+        );
+      }
       if (input.connectionPolicy === 'private_only' && !hasHealthyPrivateProbe(row.connection)) {
         await this.audit.record({
           actorId: user.id,

@@ -6,7 +6,7 @@
 #
 # The script is downloaded and then run (never `curl | bash`), so it can be read first. It installs the release it
 # was published with (stamped by scripts/release/build.sh), or --version. Steps:
-#   1. checks root, Linux amd64/arm64, curl, sha256sum, tar, openssl;
+#   1. checks root, Linux amd64/arm64, sha256sum, tar, openssl, awk (and curl unless --from-dir);
 #   2. Docker Engine ≥ 24 + Compose v2 ≥ 2.20 must be present; with --install-docker it installs Ubuntu's own
 #      packages (docker.io, docker-compose-v2) on Ubuntu 22.04/24.04 (no third-party script);
 #   3. downloads ppanel-center-<v>.tar.gz + SHA256SUMS (+ SHA256SUMS.sig) over HTTPS and verifies the checksum
@@ -22,7 +22,7 @@
 #   --pubkey FILE         release public key (PEM) to verify SHA256SUMS.sig with (default: embedded key, if any)
 #   --install-docker      install Docker Engine + Compose v2 from the Ubuntu archive when missing
 #   --workdir DIR         where the bundle is unpacked (default /opt/ppanel-installer)
-#   --dry-run             verify and unpack, print the install.sh command, change nothing else
+#   --dry-run             download, verify and unpack into a temp dir, print the install.sh command; installs nothing
 #   -h | --help
 set -euo pipefail
 umask 022
@@ -157,6 +157,8 @@ top="ppanel-center-$VERSION"
 if tar -tzf "$work/$TARBALL" | awk -v t="$top" '$0 !~ "^" t "(/|$)" || $0 ~ /(^|\/)\.\.(\/|$)/ { bad=1 } END { exit !bad }'; then
   die "$TARBALL has entries outside $top/ — refusing to unpack"
 fi
+WORKDIR_REAL="$WORKDIR"
+if [ "$DRY_RUN" -eq 1 ]; then WORKDIR="$work/unpacked"; fi # --dry-run changes nothing outside a temp dir
 mkdir -p "$WORKDIR"
 chmod 0750 "$WORKDIR"
 dest="$WORKDIR/$top"
@@ -173,7 +175,8 @@ log "bundle unpacked to $dest"
 
 # ---------------------------------------------------------------- hand over to install.sh
 if [ "$DRY_RUN" -eq 1 ]; then
-  printf 'would run: bash %q' "$dest/install.sh"
+  log "dry run: verified and unpacked to a temporary directory (removed on exit); nothing installed"
+  printf 'would run: bash %q' "$WORKDIR_REAL/$top/install.sh"
   [ ${#FORWARD[@]} -eq 0 ] || printf ' %q' "${FORWARD[@]}"
   printf '\n'
   exit 0

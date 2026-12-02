@@ -23,6 +23,7 @@ export function meWithRole(role: RoleKey, mfaEnabled = false): MeResponse {
     permissions: [...BUILTIN_ROLES[role]],
     bindings: [{ id: 'b1', userId: 'u1', roleKey: role, scopeType: 'global' }],
     mfaEnabled,
+    mfaEnrollmentRequired: false,
   };
 }
 

@@ -9,7 +9,7 @@ import {
 } from '@ppanel/shared-contracts';
 import type { CookieOptions, Request, Response } from 'express';
 import { AppError } from '../common/app-error';
-import { CurrentUser, Public } from '../common/decorators';
+import { AllowWithoutMfa, CurrentUser, Public } from '../common/decorators';
 import type { AuthUser } from '../common/principal';
 import { ZodPipe } from '../common/zod.pipe';
 import { APP_CONFIG, type AppConfig } from '../config/config';
@@ -114,17 +114,20 @@ export class AuthController {
     res.clearCookie(REFRESH_COOKIE_NAME, this.cookieOpts());
   }
 
+  @AllowWithoutMfa()
   @Get('me')
   me(@CurrentUser() user: AuthUser) {
     return this.auth.me(user);
   }
 
+  @AllowWithoutMfa()
   @Post('mfa/totp/setup')
   @HttpCode(200)
   setupTotp(@CurrentUser() user: AuthUser) {
     return this.mfa.setup(user.id, user.email);
   }
 
+  @AllowWithoutMfa()
   @Post('mfa/totp/confirm')
   @HttpCode(200)
   confirmTotp(

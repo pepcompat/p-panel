@@ -24,7 +24,10 @@ Managed servers open **no** inbound port for pPanel.
 ## Accounts and access
 
 - Passwords are hashed with argon2id. Sign-in is rate limited per IP and per IP and email.
-- TOTP 2FA, with single-use recovery codes. 2FA is required for approvals, privileged production actions,
+- TOTP 2FA, with single-use recovery codes. Since 0.9.0-rc.4 every user must set up 2FA before using
+  pPanel: until a TOTP code is confirmed, a session can only reach the 2FA setup and sign-out, and the API
+  answers everything else with `403 MFA_ENROLLMENT_REQUIRED`. `PPANEL_REQUIRE_MFA` controls this (empty =
+  enforced in production). 2FA codes are also asked again for approvals, privileged production actions,
   revoking servers and user or role administration.
 - **Step-up**: privileged actions ask for a fresh code, valid for 5 minutes.
 - **Role-based access** with scopes (global, environment, project, server), checked on the server for every
@@ -68,7 +71,7 @@ It never creates privileged containers. Restarts are limited to the units you li
 1. **Escrow the master key offline**, separately from database backups
    ([Install the Center](/docs/install-center)).
 2. **Restrict port 4443** to your managed servers ([Network and ports](/docs/network-and-ports)).
-3. **Enable 2FA** for every user and use the smallest role and scope that works
+3. **Keep 2FA enforced** (leave `PPANEL_REQUIRE_MFA` empty) and use the smallest role and scope that works
    ([First login](/docs/first-login)).
 4. **Keep at least two approvers** so production changes can be approved without sharing accounts.
 5. **Back up the Center** and rehearse a recovery ([Center backup](/docs/center-backup)).
@@ -84,7 +87,7 @@ It never creates privileged containers. Restarts are limited to the units you li
 | Center compromise means fleet control                     | the Center can send privileged jobs to every server             | typed jobs only, approvals, step-up, audit; a minimal, isolated Center |
 | Docker socket access equals root                          | the agent needs it for container management                     | only enable Docker features on servers you trust pPanel with           |
 | CA key protected by software encryption                   | no hardware security module in this version                     | master key escrowed offline, never backed up with the database         |
-| Releases are not signed yet                               | the signing key is not configured for releases up to 0.9.0-rc.3 | verify checksums against the release page                              |
+| Releases are not signed yet                               | the signing key is not configured for releases up to 0.9.0-rc.4 | verify checksums against the release page                              |
 | Step-up tokens can be reused for 5 minutes                | within the same session, by design                              | sign out of shared machines                                            |
 | Rate limits are per process, in memory                    | a single Center process                                         | put the Center behind your own network controls                        |
 | Revoke and Private-only need step-up, not a second person | accepted design decision                                        | restrict the `servers.revoke` permission                               |

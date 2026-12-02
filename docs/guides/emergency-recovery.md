@@ -115,9 +115,9 @@ and the app may be stopped. The safety snapshot run is shown on the restore.
 
 Losing the Center (API + database) is covered step by step in
 [RECOVERY_RUNBOOK.md](../RECOVERY_RUNBOOK.md): separate Center backups with
-`scripts/backup/center-backup.sh`, restore into a fresh database with
-`scripts/backup/center-restore.sh <snapshot> <target-db-url>`, start the **same version** with the
-**same master key**, verify login + TOTP, CA key and agent reconnect. Agents reconnect with their current
+`/opt/ppanel/backup-center.sh restic` (or a local `backup-center.sh dump`), restore on a host with the **same
+version** installed and the **same master key** (`/opt/ppanel/lib/center-restore.sh` for a restic snapshot,
+`rollback.sh` for a plain dump), then verify login + TOTP, CA key and agent reconnect. Agents reconnect with their current
 certificates; agents that renewed or enrolled after the snapshot must be re-enrolled, and servers revoked
 after the snapshot must be revoked again before the gateway is opened.
 
@@ -137,7 +137,7 @@ still be restored directly on a server with restic and the escrowed password
 ## Limitations
 
 - Rotating the master key is manual in v1 (procedure in [RECOVERY_RUNBOOK.md](../RECOVERY_RUNBOOK.md) §6).
-- Center recovery is proven by an integration test, not on a separate host; real-VM network partitions,
+- Center recovery is proven by an integration test in a source checkout, not on an installed or separate host; real-VM network partitions,
   clock skew and kernel disk quotas are not covered (container lab only).
 - Several P7 chaos scenarios were fixed afterwards and covered by unit/integration tests but **not re-run**
   in the lab (F-3, F-7, F-8, F-9, F-10; see the fix status in [RESILIENCE_REPORT.md](../RESILIENCE_REPORT.md)).

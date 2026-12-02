@@ -11,6 +11,11 @@ export interface AccessClaims {
   sub: string;
   sid: string;
   amr: string[];
+  /**
+   * 0.9.0-rc.4: set at issue time when PPANEL_REQUIRE_MFA is on and the user had no confirmed MFA
+   * factor. Only these tokens cost the guard an extra factor lookup; refresh re-evaluates it.
+   */
+  mfe?: true;
 }
 export interface MfaClaims {
   sub: string;

@@ -14,7 +14,7 @@ change anything when a check fails.
 - **Center first, then agents.** A Center supports agents of its own minor release and the previous one.
   Never upgrade agents past the Center.
 - **One minor at a time**, for example 0.8 to 0.9, then 0.9 to 0.10. Release candidates of the same minor
-  (0.9.0-rc.1 to 0.9.0-rc.3) and patch releases are fine.
+  (0.9.0-rc.1 to 0.9.0-rc.4) and patch releases are fine.
 - **No downgrade through `upgrade.sh`.** Going back means `rollback.sh` with the pre-upgrade dump.
 - **The master key never changes** during an upgrade or a rollback.
 
@@ -124,7 +124,11 @@ No re-enrollment: the script keeps the identity and prints `already enrolled …
 that the server comes back Online with the new agent version, then do the rest in batches. Agents on the
 previous minor keep working, but finish the fleet before the next Center upgrade.
 
-## Upgrading from 0.9.0-rc.1 or rc.2
+## Upgrading from 0.9.0-rc.1, rc.2 or rc.3
+
+0.9.0-rc.4 has no database migration and no agent change. After the upgrade, production users without 2FA must
+set it up at their next sign-in (`PPANEL_REQUIRE_MFA`, see [First login](/docs/first-login)), and servers on
+**Private-only** without a private listener should be moved to **Private preferred** first.
 
 0.9.0-rc.3 has no database migration and no agent change. It fixes release download URLs that pointed to
 a repository name that does not exist. If you stay on rc.1 or rc.2 for now, set this in

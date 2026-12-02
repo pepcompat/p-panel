@@ -786,7 +786,11 @@ const SCENARIOS: Record<string, () => Promise<Outcome>> = {
 };
 
 beforeAll(async () => {
-  w = await buildWorld(undefined, { PPANEL_NGINX_READ_WAIT_MS: '10000' });
+  w = await buildWorld(undefined, {
+    PPANEL_NGINX_READ_WAIT_MS: '10000',
+    // private_only is refused on a Center without a private agent gateway listener (0.9.0-rc.4)
+    PPANEL_GATEWAY_LISTENERS: 'public=127.0.0.1:4443,private=127.0.0.1:4444',
+  });
   const db = w.t.prisma;
   ownerId = (await db.user.findUniqueOrThrow({ where: { email: 'superadmin@ppanel.local' } })).id;
   // server A (and everything on it) becomes production; deploy preflight prerequisites are met

@@ -8,7 +8,7 @@ Model and safety rules: [FIREWALL_POLICY.md](../FIREWALL_POLICY.md); contract:
 
 ## 1. See what a server has
 
-**Firewall → Servers** (or **Server → Firewall**) shows:
+**Firewall Policies → Servers** (or **Server → Firewall**) shows:
 
 - the backend (nftables or UFW) and its capability badges;
 - the rules by origin: `baseline` (always on), `policy` (from pPanel) and `external` (already on the host, never
@@ -19,7 +19,7 @@ Model and safety rules: [FIREWALL_POLICY.md](../FIREWALL_POLICY.md); contract:
 
 ## 2. Write a policy
 
-1. **Firewall → Policies → New policy**: choose host or cloud.
+1. **Firewall Policies → Policies → + New policy**: choose host or cloud.
 2. Add rules with the rule editor (direction, allow/deny, protocol, ports, sources/destinations, optional
    interface and comment). Addresses can be a CIDR, a server, a group, or the Center.
 3. Set the defaults (inbound/outbound accept or drop; host nftables only).
@@ -57,8 +57,10 @@ Open the server, check the observed rules, and use **Review drift** (2FA) to all
 
 ## 5. DigitalOcean Cloud Firewalls
 
-**Firewall → Cloud** lists the DigitalOcean firewalls your provider integrations can see, with their droplets
-mapped to servers. They are read-only until **Enable write** (2FA) is turned on for that integration. Cloud
+**Firewall Policies → DigitalOcean** lists the DigitalOcean firewalls your provider integrations (added under
+**Network → Providers**) can see, with their droplets mapped to servers. They are read-only until **Enable
+firewall writes…** → **Enable writes** (2FA) is turned on for that integration; **Disable writes** turns it off
+again. Cloud
 firewalls are allow-only (no deny rules) and have no interfaces or defaults; rules that need those are refused.
 Changes are rolled back from the Center if verification fails.
 

@@ -27,6 +27,9 @@ beforeAll(async () => {
   t = await bootApp({
     PPANEL_PUBLIC_GATEWAY_URL: 'https://localhost:4443',
     PPANEL_PRIVATE_GATEWAY_URL: 'https://10.10.0.2:4444',
+    // the Center refuses private_only unless a private listener is configured (0.9.0-rc.4); the listeners
+    // themselves are started below on ephemeral ports
+    PPANEL_GATEWAY_LISTENERS: 'public=127.0.0.1:4443,private=127.0.0.1:4444',
   });
   const ports = await t.gateway.startAll([
     { label: 'public', host: '127.0.0.1', port: 0 },

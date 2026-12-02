@@ -9,6 +9,8 @@ import { p12Th } from './p12';
 import { p13Th } from './p13';
 import { p14Th } from './p14';
 import { p14bTh } from './p14b';
+import { p14cMfaTh } from './p14c-mfa';
+import { p14cUsersTh } from './p14c-users';
 
 /**
  * Thai messages. Partial by type so a missing key falls back to English at runtime;
@@ -26,6 +28,8 @@ export const th: Partial<Record<MessageKey, string>> = {
   ...p13Th,
   ...p14Th,
   ...p14bTh,
+  ...p14cMfaTh,
+  ...p14cUsersTh,
   'app.name': 'pPanel',
   'app.tagline': 'center v0.1',
   'app.skipToContent': 'ข้ามไปยังเนื้อหา',

@@ -1,5 +1,6 @@
 import type {
   CreateEnrollmentInput,
+  CreateUserInput,
   EnrollmentCreated,
   Job,
   NginxRevisionListItem,
@@ -86,6 +87,9 @@ export const enrollmentsApi = {
 
 export const usersApi = {
   list: (query?: Query) => api.list<UserRecord>('/users', { query }),
+  /** 0.9.0-rc.4: creating a user also needs a fresh step-up (SEC-P14-01); the password is sent once, never stored */
+  create: (input: CreateUserInput, stepUpToken: string) =>
+    api.post<{ user: UserRecord }>('/users', input, { headers: { 'X-Step-Up': stepUpToken } }),
   /** P14: role changes need a fresh 2FA confirmation (X-Step-Up) in every environment */
   addBinding: (userId: string, input: CreateRoleBindingInput, stepUpToken: string) =>
     api.post<unknown>(`/users/${encodeURIComponent(userId)}/role-bindings`, input, {

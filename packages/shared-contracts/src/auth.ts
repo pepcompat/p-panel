@@ -73,6 +73,12 @@ export interface MeResponse {
   permissions: Permission[];
   bindings: RoleBinding[];
   mfaEnabled: boolean;
+  /**
+   * 0.9.0-rc.4: true when the Center requires MFA (PPANEL_REQUIRE_MFA) and this user has no
+   * confirmed TOTP factor. Every other user route answers 403 MFA_ENROLLMENT_REQUIRED until the
+   * user enrols; clients route to TOTP setup.
+   */
+  mfaEnrollmentRequired: boolean;
 }
 
 export interface TotpSetupResponse {

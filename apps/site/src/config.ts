@@ -1,5 +1,5 @@
 /** Single source of truth for release-specific strings on the site. Bump VERSION on each release. */
-export const VERSION = '0.9.0-rc.3';
+export const VERSION = '0.9.0-rc.4';
 export const RELEASE_LABEL = 'release candidate';
 export const REPO_URL = 'https://github.com/pepcompat/p-panel';
 export const RELEASES_URL = `${REPO_URL}/releases`;

@@ -1,6 +1,6 @@
 # pPanel — Architecture
 
-Status: v1 baseline (2026-11-17). Source: brief §2, §13–15; ADRs in `docs/adr/`.
+Status: v1 baseline (2026-11-17), updated for 0.9.0-rc.4. Source: brief §2, §13–15; ADRs in `docs/adr/`.
 
 ## 1. Principles
 
@@ -13,12 +13,12 @@ Status: v1 baseline (2026-11-17). Source: brief §2, §13–15; ADRs in `docs/ad
 ## 2. Components
 
 ```text
-Browser ──HTTPS──> apps/web (Next.js, :3100)            AI client (Claude Code / Codex / SDK)
+Browser ──HTTPS :443──> apps/web (Next.js, :3100)       AI client (Claude Code / Codex / SDK)
    │                                                        │ Streamable HTTP + OAuth bearer (aud = MCP)
    │                                                        ▼
    │                                        apps/mcp (:4200) — adapter only: no DB, no host access;
    │                                          RFC 8693 exchange → 60 s Center token bound to one tool
-   └──────HTTPS (same origin /api/v1)──────────────┐        │
+   └──────HTTPS :443 (same origin /api/v1)─────────┐        │
                                                   ▼        ▼
                          apps/api (NestJS modular monolith, :4000, /api/v1)
                            ├─ auth/RBAC/step-up, OAuth 2.1 AS for MCP clients, audit
@@ -28,10 +28,9 @@ Browser ──HTTPS──> apps/web (Next.js, :3100)            AI client (Claud
                            ├─ network (paths, VPC inventory, gateways), ssh gateway (WebSocket ↔ sshd)
                            ├─ firewall (policies, rollouts, watchdog verification), plugins/runtimes/databases
                            ├─ approvals (one engine), MCP admin + invocation audit
-                           ├─ agent gateway: https :4443 (public) / :4444 (private), mTLS
-                           ├─ PostgreSQL 16 (Prisma) — durable state, job leases, audit
-                           └─ Redis 7 — rate limits / scheduling, non-authoritative
-apps/agent (Go, one per managed host) ──outbound mTLS long-poll──> :4443 / :4444
+                           ├─ agent gateway: https :4443, mTLS (published directly, not via Caddy)
+                           └─ PostgreSQL 16 (Prisma) — durable state, job leases, audit
+apps/agent (Go, one per managed host) ──outbound mTLS long-poll──> :4443
    └─ typed handlers only (no shell): inventory, discovery, nginx, containers, builds, backups,
       network.diagnose, http.probe, ssh.keys.sync, firewall.* (+ host watchdog), plugin.* (built-in
       adapters, transient systemd units), db.postgres.*
@@ -39,6 +38,18 @@ packages/shared-contracts — Zod schemas/types shared by API, web, MCP (incl. t
 optional Gateway (P9) — an enrolled server running Nginx with pPanel-rendered routes; keeps serving
   without the Center, but is a single ingress for gateway-routed domains (no HA claimed)
 ```
+
+Notes on the diagram:
+
+- In the release (`infra/release/compose.yml`) only Caddy (80/443) and the agent gateway (4443) are published;
+  the API (:4000), web (:3100) and MCP server (:4200) are reached through Caddy, PostgreSQL only on
+  `127.0.0.1`. There is **no Redis**: rate limits, log byte budgets and provider sync state are kept in memory
+  in the single API process. Redis exists only in the development compose (`infra/compose/dev.yml`).
+- The release runs **one** gateway listener (:4443). A private management path is advertised with
+  `PPANEL_PRIVATE_GATEWAY_URL` and reaches the same listener over the private network (`NETWORK_TOPOLOGY.md` §4).
+  A second listener (for example `private=…:4444`) through `PPANEL_GATEWAY_LISTENERS` is a lab/dev option; the
+  release compose does not pass that variable.
+- The MCP server runs only with the compose profile `mcp` (`install.sh --with-mcp`).
 
 ## 3. Repository layout (as built)
 
@@ -59,9 +70,10 @@ optional Gateway (P9) — an enrolled server running Nginx with pPanel-rendered 
 
 ## 4. Key flows
 
-**Enrollment:** operator `POST /enrollments` → one-time token (shown once) → agent generates key + CSR
-locally → `POST /api/v1/agent/enroll` → Center marks token used + creates server + issues 7-day cert
-in one transaction → agent switches to mTLS on `:4443`.
+**Enrollment:** operator `POST /enrollments` → one-time token (shown once) plus the `install-agent.sh`
+command → agent generates key + CSR locally → `POST /api/v1/agent/enroll` over HTTPS (in production through
+Caddy on 443, like the rest of `/api`) → Center marks token used + creates server + issues 7-day cert in one
+transaction → agent switches to mTLS on `:4443`.
 
 **Heartbeat & tasks:** agent `POST /agent/v1/heartbeat` every 15 s; `GET /agent/v1/tasks?waitSec=25`
 long-poll; `ack` with lease token; `result` idempotent per jobId. Status: `stale` > 45 s, `offline` > 120 s;
@@ -90,5 +102,8 @@ Per brief §2.4 (server, legacy app, deploy job, backup, restore) and `API_CONTR
 
 ## 7. Deployment topologies
 
-See `NETWORK_TOPOLOGY.md`. v1 dev: everything on the Mac; lab nodes are containers.
-Production install (single-host Center via docker compose + agents via systemd) is **P8 — TODO**.
+See `NETWORK_TOPOLOGY.md`. Development: everything on the Mac; lab nodes are containers.
+Production (P8, done): a single-host Center via docker compose in `/opt/ppanel`, installed with `get-ppanel.sh`
+(download, verify, unpack) or the bundle's `install.sh`, upgraded with `upgrade.sh` and rolled back with
+`rollback.sh`; agents run as a systemd service installed by `install-agent.sh`. See `INSTALL.md` and
+`UPGRADE_RUNBOOK.md`.

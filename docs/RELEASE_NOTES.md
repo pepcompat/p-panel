@@ -1,5 +1,30 @@
 # pPanel release notes
 
+## 0.9.0-rc.4 — first-install fixes (2026-12-02)
+
+Fixes found while writing the public documentation (`apps/site`). No migration; the agent code is unchanged.
+
+- **Fixed: `https://<domain>/setup` showed 404.** The installer now prints `/login`, where the owner bootstrap form
+  appears while no user exists, and `/setup` redirects there.
+- **2FA is now required in production.** A user without TOTP can only set it up or sign out until they do
+  (403 `MFA_ENROLLMENT_REQUIRED` elsewhere); the setup page has no "Not now" in that case. Controlled by
+  `PPANEL_REQUIRE_MFA` (default on when `NODE_ENV=production`). AI clients and agents are not affected.
+- **New: create users in the UI** (Settings → Users & roles → Add user, with 2FA step-up and an optional first
+  role).
+- **Fixed: `private_only` on a standard install** took the server offline, because the single agent gateway
+  listener cannot tell private from public connections. The Center now refuses it unless a private listener is
+  configured.
+- **Fixed: Claude Code snippets on AI agents → Connections.** Browser sign-in clients get `--client-id` and
+  `--callback-port`; client-credentials clients no longer get a header command that bakes a short-lived token
+  into Claude Code's config.
+- **Fixed: `install-agent.sh` without `--version`** found nothing (GitHub's "latest" skips pre-releases); it now
+  resolves the newest release, pre-releases included.
+- **Fixed: `get-ppanel.sh --dry-run`** wrote to `/opt/ppanel-installer`; it now uses a temporary directory only.
+- **Fixed: alert rules** of kind backup_failed showed "reserved for P6" instead of their enabled state; the
+  runtime binding dialog said "Node.js runtime" although it also lists PHP.
+- **Docs:** operator guides, upgrade/recovery runbooks, architecture and topology refreshed to the release as
+  built; public docs site added (`apps/site`).
+
 ## 0.9.0-rc.3 — download URL fix and one-line installer (2026-12-02)
 
 - **Fixed:** release download URLs named `github.com/pepcompat/ppanel`, which does not exist (404). The repository is
@@ -57,7 +82,9 @@ ACME, the GitHub App, production signing keys and real Claude Code/Codex are sti
   per-tool token exchange), rights = scopes ∩ client environments ∩ owner rights, an approval engine where only
   humans approve, and AI deploys to UAT with production behind approval. [`MCP_CLIENT_SETUP.md`](MCP_CLIENT_SETUP.md),
   [`AI_APPROVAL_POLICY.md`](AI_APPROVAL_POLICY.md).
-- **Approval Inbox** for deploy, restore, firewall, plugin, database and AI approvals.
+- **Approval Inbox** (**Approvals**) for deployment approvals requested by people and AI clients, and restores
+  awaiting approval (Nginx revisions are listed there since 0.9.0-rc.2). Firewall rollouts, plugin and database
+  plans, SSH access grants and Gateway plans are approved on their own pages.
 
 ### Install, upgrade and release (P14)
 

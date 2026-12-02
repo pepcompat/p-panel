@@ -14,7 +14,7 @@ from a separate **maintenance identity** that only the operator holds — the Ce
 
 | Task                                                     | Permission                   | Built-in roles            | Extra                       |
 | -------------------------------------------------------- | ---------------------------- | ------------------------- | --------------------------- |
-| Create repositories, per-server access, mark initialized | `policies.manage`            | Platform Owner, Ops Admin | API only                    |
+| Create repositories, per-server access, mark initialized | `policies.manage`            | Platform Owner, Ops Admin | —                           |
 | Recovery export of repository passwords                  | `policies.manage`            | Platform Owner, Ops Admin | step-up, audited            |
 | Policies, manual runs, verify, live snapshot list        | `backups.create`             | Platform Owner, Ops Admin | —                           |
 | Plan, dry-run, execute a restore                         | `backups.restore`            | Platform Owner, Ops Admin | —                           |
@@ -28,7 +28,19 @@ volume and database targets.
 
 ## 1. Repository and per-server access (once)
 
-The **Repositories** tab shows repositories and their state; creating them is API-only:
+**Backups → Repositories** shows repositories and their state. With `policies.manage`:
+
+- **New repository**: **Name**, **Kind** (restic rest-server), the rest-server base URL
+  (`http(s)://host[:port]/`, no credentials or per-server path; https in production) and optionally
+  **Copy offsite to S3** (**S3 endpoint**, **Bucket**) → **Create repository**.
+- **Add server access** on a repository: pick the server, the rest-server user and password (they must match
+  the account on the rest-server, at least 12 characters) and an optional repository password (left empty,
+  the Center generates one) → **Save access**. Passwords are stored encrypted and never shown again.
+- **Rotate credentials** on a server row replaces the rest-server credentials (leave the repository password
+  empty to keep it). A different rest-server user means a different private repository, which must be
+  initialized again.
+
+API equivalent:
 
 ```http
 POST /backup-repositories
@@ -154,7 +166,6 @@ last report per kind (prune, offsite copy, check, unlock). Schedule these with c
 
 ## Limitations
 
-- Repositories and per-server access have no create form in the UI; use the API.
 - Pruning and offsite copy are never triggered from the UI (by design).
 - In-place restores of paths and volumes are covered by unit tests only, not in the lab. A failed volume
   staging restore leaves its new volume behind (agents never delete volumes).

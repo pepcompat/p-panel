@@ -28,13 +28,29 @@ This file is the **coordination contract** between `apps/api`, `apps/web`, `apps
 | POST   | `/auth/mfa/verify`       | `{ mfaToken, code }` or `{ mfaToken, recoveryCode }`                                                                                                      | same as login success · `IMPLEMENTED` (auth.spec MFA)                                                                                                                                                                                      |
 | POST   | `/auth/refresh`          | cookie only; requires header `X-CSRF: 1`                                                                                                                  | `{ accessToken, expiresIn }` (rotates refresh cookie; reuse of old refresh token revokes the session family) · `IMPLEMENTED` (auth.spec: 403 CSRF_REQUIRED, 401 REFRESH_REUSED revokes family)                                             |
 | POST   | `/auth/logout`           |                                                                                                                                                           | 204, clears cookie, revokes session · `IMPLEMENTED` (auth.spec)                                                                                                                                                                            |
-| GET    | `/auth/me`               |                                                                                                                                                           | `{ user, permissions: string[], bindings: RoleBinding[], mfaEnabled }` · `IMPLEMENTED` (auth.spec)                                                                                                                                         |
+| GET    | `/auth/me`               |                                                                                                                                                           | `{ user, permissions: string[], bindings: RoleBinding[], mfaEnabled, mfaEnrollmentRequired }` · `IMPLEMENTED` (auth.spec, p14c-mfa.spec; `mfaEnrollmentRequired` since 0.9.0-rc.4, see below)                                              |
 | POST   | `/auth/mfa/totp/setup`   |                                                                                                                                                           | `{ otpauthUrl, secretMasked }` (secret held server-side pending) · `IMPLEMENTED` (auth.spec MFA)                                                                                                                                           |
 | POST   | `/auth/mfa/totp/confirm` | `{ code }`                                                                                                                                                | `{ recoveryCodes: string[] }` (shown once) · `IMPLEMENTED` (auth.spec MFA)                                                                                                                                                                 |
 | POST   | `/auth/step-up`          | `{ code }`                                                                                                                                                | `{ stepUpToken, expiresAt }` (5 min, required header `X-Step-Up` for privileged prod ops) · `IMPLEMENTED` (auth.spec MFA; 403 MFA_REQUIRED if no TOTP; also required for mutating jobs on production servers)                              |
 
-Access token: JWT HS256/EdDSA, 15 min, claims `sub`, `sid`, `amr` (`pwd`/`mfa`). Refresh: opaque random 32B, stored hashed (sha256) in `sessions`, 7 days, rotating.
+Access token: JWT HS256/EdDSA, 15 min, claims `sub`, `sid`, `amr` (`pwd`/`mfa`), optional `mfe: true` (below). Refresh: opaque random 32B, stored hashed (sha256) in `sessions`, 7 days, rotating.
 Passwords: argon2id. Login rate-limit: 5/min per IP+email → 429.
+
+**Enforced MFA enrolment (0.9.0-rc.4)** · `IMPLEMENTED` (p14c-mfa.spec). Config `PPANEL_REQUIRE_MFA` (`true`/`false`/`1`/`0`;
+unset or empty = `true` when `NODE_ENV=production`, `false` otherwise — the dev seeder users have no TOTP). When on,
+a user session for a user **without a confirmed TOTP factor** is _enrollment-only_: every authenticated user route
+answers **403 `MFA_ENROLLMENT_REQUIRED`** except the `@AllowWithoutMfa()` allowlist — `GET /auth/me`,
+`POST /auth/mfa/totp/setup`, `POST /auth/mfa/totp/confirm` (returns the recovery codes) — plus the public routes
+(`/auth/login`, `/auth/mfa/verify`, `/auth/refresh`, `/auth/logout`, `/setup/*`, `/health`, `/version`, OAuth
+endpoints, agent enrollment, webhooks). `GET /auth/me` returns `mfaEnrollmentRequired: true` so clients route to TOTP
+setup (the web sends every app page to `/setup/2fa` and hides "Not now"). Step-up answers the same 403 while enrolment
+is pending. Not affected: agent mTLS routes, MCP principals (exchanged EdDSA tokens of AI clients / the MCP service),
+webhooks, the metrics scrape and backup report bearers.
+Mechanics: login / refresh put `mfe: true` in the access token when the flag is on and the user has no confirmed
+factor; only such tokens cost the guard one extra factor lookup per request, so the **same token works right after
+`/auth/mfa/totp/confirm`** (no re-login); the next `/auth/refresh` issues a token without `mfe` (the web refreshes
+right after confirming). A login after enrolment goes through the normal MFA challenge. Access tokens issued before
+the flag was turned on carry no `mfe` and keep full access until they expire (≤ 15 min); their refresh re-evaluates.
 
 ## 2. RBAC
 

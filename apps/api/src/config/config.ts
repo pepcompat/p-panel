@@ -202,6 +202,13 @@ const envSchema = z.object({
   PPANEL_MCP_SERVICE_SECRET: emptyAsUnset(
     z.string().min(32, 'PPANEL_MCP_SERVICE_SECRET must be at least 32 characters').optional(),
   ),
+  // ---------------------------------------------------------------- 0.9.0-rc.4 MFA enforcement
+  /**
+   * Users without a confirmed TOTP factor get an enrollment-only session (403
+   * MFA_ENROLLMENT_REQUIRED outside the enrolment routes). Unset/empty = true in production,
+   * false in development/test.
+   */
+  PPANEL_REQUIRE_MFA: emptyAsUnset(z.enum(['0', '1', 'true', 'false']).optional()),
 });
 
 export type AppConfig = z.infer<typeof envSchema> & {
@@ -231,6 +238,8 @@ export type AppConfig = z.infer<typeof envSchema> & {
   centerDestCidrs: string[];
   /** P12: raw 32-byte ed25519 public keys of PPANEL_CATALOG_TRUSTED_KEYS */
   catalogTrustedKeys: Buffer[];
+  /** 0.9.0-rc.4: resolved PPANEL_REQUIRE_MFA (default = isProduction) */
+  requireMfa: boolean;
 };
 
 export interface GatewayListener {
@@ -356,6 +365,10 @@ export function loadConfig(overrides: Record<string, string | undefined> = {}): 
     centerSourceCidrs: parseCidrList('PPANEL_CENTER_SOURCE_CIDRS', c.PPANEL_CENTER_SOURCE_CIDRS),
     centerDestCidrs: parseCidrList('PPANEL_CENTER_DEST_CIDRS', c.PPANEL_CENTER_DEST_CIDRS),
     catalogTrustedKeys: parseCatalogKeys(c.PPANEL_CATALOG_TRUSTED_KEYS),
+    requireMfa:
+      c.PPANEL_REQUIRE_MFA === undefined
+        ? c.NODE_ENV === 'production'
+        : c.PPANEL_REQUIRE_MFA === '1' || c.PPANEL_REQUIRE_MFA === 'true',
   };
 }
 

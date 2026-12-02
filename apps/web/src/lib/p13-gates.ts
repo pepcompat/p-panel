@@ -426,14 +426,20 @@ export function buildSnippets(
 ): Snippets {
   const url = info.endpointUrl;
   const oauthOnly = client ? !client.grantTypes.includes('client_credentials') : false;
+  // pPanel has no dynamic client registration: Claude Code must be given the client id, and the client's
+  // redirect URI must be http://localhost:33418/callback. A client_credentials token lasts ≤ 10 min, so a header
+  // baked into Claude Code's config would stop working; such clients get a pointer instead (0.9.0-rc.4).
   const claudeCode = oauthOnly
     ? [
-        `claude mcp add --transport http ppanel ${url}`,
+        `claude mcp add --transport http ppanel ${url} \\`,
+        `  --client-id "${client?.id ?? '<CLIENT_ID>'}" --callback-port 33418`,
+        `# redirect URI of this client: http://localhost:33418/callback`,
         `# then run /mcp in Claude Code and sign in through the browser (OAuth + PKCE)`,
       ].join('\n')
     : [
-        `claude mcp add --transport http ppanel ${url} \\`,
-        `  --header "Authorization: Bearer ${TOKEN_PLACEHOLDER}"`,
+        `# Claude Code: create a browser sign-in (authorization_code) client for ${url}`,
+        `# client_credentials tokens expire within 10 minutes, so do not paste one into Claude Code's config.`,
+        `# Use the Codex / generic snippets or the token command below for scripts.`,
       ].join('\n');
   const codex = [
     '# ~/.codex/config.toml',

@@ -59,7 +59,11 @@ Software**. A stopped service or a removed package shows as drift.
 - **App-scoped** Node.js versions live side by side under `/opt/ppanel/runtimes/node/` and don't change the
   server's `node`.
 
-Bind an application to a runtime on the application's settings. A runtime that an app uses can't be removed
+Bind an application to a runtime under **Runtime bindings** on the **Runtimes** page (pick the server) or on
+**Server → Runtimes**: **Change…** on the application's row offers the Node.js versions found on that server
+(system or app-scoped) and its PHP versions (host-wide only). It needs `apps.deploy`
+(`POST /applications/:id/runtime-binding { runtime, version, scope }`). A binding is metadata for the next
+deploy and for impact lists; it never changes the host. A runtime that an app uses can't be removed
 (`RUNTIME_IN_USE`).
 
 ## 4. Databases

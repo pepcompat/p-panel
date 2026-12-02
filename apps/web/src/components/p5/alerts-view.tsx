@@ -586,13 +586,9 @@ function RulesTab() {
                 )}
               </Td>
               <Td>
-                {r.kind === 'backup_failed' ? (
-                  <OutlineTag>{t('rule.reserved')}</OutlineTag>
-                ) : (
-                  <ToneBadge tone={r.enabled ? 'ok' : 'off'} size="sm">
-                    {r.enabled ? t('rule.enabled') : t('rule.disabled')}
-                  </ToneBadge>
-                )}
+                <ToneBadge tone={r.enabled ? 'ok' : 'off'} size="sm">
+                  {r.enabled ? t('rule.enabled') : t('rule.disabled')}
+                </ToneBadge>
               </Td>
               <Td className="text-right whitespace-nowrap">
                 <GatedButton size="sm" perm="policies.manage" onClick={() => setEditing(r)}>

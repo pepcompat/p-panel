@@ -4,22 +4,27 @@ Task-oriented guides for operating a pPanel Center and its fleet. Each guide lis
 do it (permissions and roles), the UI steps with the equivalent API call, what you should see, failure
 modes with recovery, and limitations.
 
-These guides describe the product as built in `0.8.0-rc.1` (see [RELEASE_CONTRACT.md](../RELEASE_CONTRACT.md)).
+These guides describe the product as built in `0.9.0-rc.4` (see [RELEASE_CONTRACT.md](../RELEASE_CONTRACT.md)
+and [RELEASE_NOTES.md](../RELEASE_NOTES.md)).
 When a guide and the contract disagree, [API_CONTRACTS.md](../API_CONTRACTS.md) and
 [AGENT_PROTOCOL.md](../AGENT_PROTOCOL.md) are authoritative.
 
-| Guide                                             | Covers                                                                                    |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| [Enroll servers](enroll-servers.md)               | Enrollment token, agent install, revoke, certificate renewal, environments, addresses     |
-| [Import existing Nginx](import-nginx.md)          | Read-only scan, Discover → Observe → Adopt → Managed, drift                               |
-| [Nginx changes and TLS](nginx-changes-and-tls.md) | Revisions, `nginx -t`, approval with step-up, apply, revert, failsafe, TLS                |
-| [Deploy applications](deploy.md)                  | Container apps, secrets, deploy, rollback, Compose apps, Git builds on build nodes        |
-| [Auto-deploy from GitHub](auto-deploy.md)         | Webhook integrations, branch rules, image templates, build mode, "latest wins" coalescing |
-| [Central logs](logs.md)                           | Query, live tail, scoping, redaction, retention, buffering during a Center outage         |
-| [Alerts and incidents](alerts.md)                 | Rules, channels (email, Telegram, signed webhook), acknowledge, auto-resolve              |
-| [Backup and restore](backup-restore.md)           | Repositories, append-only restic, policies, runs, verification, restore wizard            |
-| [Emergency recovery](emergency-recovery.md)       | Center outage, agent offline, manual-recovery states, Center disaster recovery            |
-| [Network and Gateway](network-and-gateway.md)     | Server cards/groups, private/public paths, VPC inventory, diagnostics, Gateway routing    |
+| Guide                                             | Covers                                                                                      |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| [Enroll servers](enroll-servers.md)               | Enrollment token, agent install, revoke, certificate renewal, environments, addresses       |
+| [Import existing Nginx](import-nginx.md)          | Read-only scan, Discover → Observe → Adopt → Managed, drift                                 |
+| [Nginx changes and TLS](nginx-changes-and-tls.md) | Revisions, `nginx -t`, approval with step-up, apply, revert, failsafe, TLS                  |
+| [Deploy applications](deploy.md)                  | Container apps, secrets, deploy, rollback, Compose apps, Git builds on build nodes          |
+| [Auto-deploy from GitHub](auto-deploy.md)         | Webhook integrations, branch rules, image templates, build mode, "latest wins" coalescing   |
+| [Central logs](logs.md)                           | Query, live tail, scoping, redaction, retention, buffering during a Center outage           |
+| [Alerts and incidents](alerts.md)                 | Rules, channels (email, Telegram, signed webhook), acknowledge, auto-resolve                |
+| [Backup and restore](backup-restore.md)           | Repositories, append-only restic, policies, runs, verification, restore wizard              |
+| [Emergency recovery](emergency-recovery.md)       | Center outage, agent offline, manual-recovery states, Center disaster recovery              |
+| [Network and Gateway](network-and-gateway.md)     | Server cards/groups, private/public paths, VPC inventory, diagnostics, Gateway routing      |
+| [SSH keys and the web terminal](ssh-terminal.md)  | SSH credentials, endpoints, host keys, access grants, browser terminal                      |
+| [Firewall policies](firewall.md)                  | Host firewalls (nftables, UFW), DigitalOcean Cloud Firewalls, policies, safe rollouts       |
+| [Plugins, runtimes and databases](plugins.md)     | Signed catalog, install with preflight and approval, runtime bindings, PostgreSQL databases |
+| [MCP clients](../MCP_CLIENT_SETUP.md)             | Registering AI clients, OAuth, Claude Code / Codex / SDK setup                              |
 
 Install, upgrade and compatibility live in their own documents: see [INSTALL.md](../INSTALL.md),
 [UPGRADE_RUNBOOK.md](../UPGRADE_RUNBOOK.md), [MIGRATION_RUNBOOK.md](../MIGRATION_RUNBOOK.md) and

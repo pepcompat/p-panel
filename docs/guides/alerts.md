@@ -102,6 +102,5 @@ Resolved, Comment) and links to server monitoring, the application and **Logs ar
 
 - No acknowledgement or approval from Telegram, email or webhooks (by design).
 - No escalation policies, schedules or silences in this release.
-- The rule form still shows older hints: **For (seconds)** says "default 60" and accepts 0–86400, and
-  **Backup failed** says "Reserved for P6 — accepted but inactive". The Center enforces `forSec >= 90` for
-  `server_offline` (and defaults it to 90), and `backup_failed` rules are active.
+- **For (seconds)** accepts 0–86400 (when omitted in the API: 60, or 90 for `server_offline`); `server_offline`
+  rules need at least 90 s, so agents have time to reconnect after a Center restart.

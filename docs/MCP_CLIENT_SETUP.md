@@ -9,19 +9,24 @@ Architecture: [MCP_ARCHITECTURE.md](MCP_ARCHITECTURE.md). Tools: [MCP_TOOL_CATAL
 
 ## 1. Register the client (admin, in pPanel)
 
-**AI & MCP → AI Agents → New client** (needs `ai.admin` + step-up), or `POST /api/v1/mcp/clients`:
+**AI & MCP → AI agents → New AI client…** (needs `ai.admin` + step-up), or `POST /api/v1/mcp/clients`:
 
 | Field         | Interactive tools (Claude Code, Codex)                                               | Automation (CI, scripts) |
 | ------------- | ------------------------------------------------------------------------------------ | ------------------------ |
-| kind          | `claude_code` / `codex`                                                              | `custom`                 |
+| kind          | `claude_code` / `codex` / `hermes`                                                   | `custom`                 |
 | grant type    | `authorization_code` (PKCE S256)                                                     | `client_credentials`     |
 | redirect URIs | the client's loopback callback, e.g. `http://localhost:33418/callback` (exact match) | —                        |
 | scopes        | the least you need, e.g. `fleet:read deploy:read logs:read`                          | idem                     |
 | environments  | e.g. `development`, `uat`                                                            | idem                     |
 
-A `client_credentials` client gets a secret **once** (rotate it from the same page). Mutations also need an
-**automation policy** per environment (AI & MCP → Policies): `active`, `dry_run` or `disabled`. Without one,
-deploy tools answer `POLICY_DENIED`.
+The kind (`claude_code`, `codex`, `hermes` or `custom`) is a label shown in the UI and the audit; it does not
+change what the client may do. A `client_credentials` client gets a secret **once** (**Rotate secret…** on the
+same page). Mutations also need an **automation policy** per environment (**AI & MCP → Policies &
+automation**): `active`, `dry_run` or `disabled`. Without one, deploy tools answer `POLICY_DENIED`.
+
+**AI & MCP → Connections → Connect a client** shows copy-ready snippets for Claude Code, Codex, a generic
+JSON config and a token request, filled with your endpoint and, if you pick one, a client's id and scopes. They
+never contain a secret (only `$PPANEL_MCP_CLIENT_SECRET` / `$PPANEL_MCP_TOKEN` placeholders).
 
 Discovery for any client:
 
@@ -40,7 +45,12 @@ claude mcp add --transport http ppanel https://mcp.example.com/mcp \
 Then run `/mcp` in Claude Code and choose **Authenticate**: the browser opens the pPanel consent page
 (`/oauth/consent`) where the owner approves the scopes (step-up for `deploy:*`). Register
 `http://localhost:33418/callback` as the client's redirect URI. Flags for pre-registered OAuth clients depend on
-your Claude Code version (`claude mcp add --help`).
+your Claude Code version (`claude mcp add --help`). pPanel has no dynamic client registration, so the client id
+must be passed. The Connections page shows this exact command for browser sign-in clients (since 0.9.0-rc.4).
+
+For a `client_credentials` client the Connections page does not offer a Claude Code command: its access tokens
+expire within 10 minutes, so a token pasted into Claude Code's configuration stops working. Use an
+`authorization_code` client for Claude Code, and `client_credentials` for scripts and headless agents.
 
 ## 3. Codex
 
@@ -56,7 +66,9 @@ bearer_token_env_var = "PPANEL_MCP_TOKEN"
 
 ## 4. Generic / SDK clients
 
-Fetch a token with client credentials (the secret comes from your secret store, not from this file):
+Fetch a token with client credentials (the secret comes from your secret store, not from this file). The
+token endpoint accepts `client_secret_basic` (below) or `client_secret_post` (`client_id` and `client_secret` as
+form fields, as in the Connections page snippet):
 
 ```bash
 curl -s -u "$PPANEL_MCP_CLIENT_ID:$PPANEL_MCP_CLIENT_SECRET" \

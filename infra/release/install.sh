@@ -359,7 +359,7 @@ if [ "${tls_mode:-internal}" = internal ]; then
 fi
 if printf '%s' "$status_json" | grep -q '"bootstrapped":false'; then
   if [ "$existing" -eq 0 ]; then
-    printf '\n First boot: open %s/setup and use this one-time setup token (shown once):\n   %s\n' \
+    printf '\n First boot: open %s/login and use this one-time setup token (shown once):\n   %s\n' \
       "$base" "$(env_get PPANEL_SETUP_TOKEN "$ENV_FILE")" >&2
   else
     printf '\n First boot not completed yet: the setup token is PPANEL_SETUP_TOKEN in %s\n' "$ENV_FILE" >&2

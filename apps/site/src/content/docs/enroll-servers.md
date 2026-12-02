@@ -31,10 +31,10 @@ The page shows the **Install command**, with the token embedded. It is shown onl
 
 ## 2. Run the install command on the server
 
-Paste the command into a root shell on the server. For 0.9.0-rc.3 it looks like this:
+Paste the command into a root shell on the server. For 0.9.0-rc.4 it looks like this:
 
 ```bash
-curl -fsSLO https://github.com/pepcompat/p-panel/releases/download/v0.9.0-rc.3/install-agent.sh && sudo bash install-agent.sh --center-url https://panel.example.com --token <one-time token> --version 0.9.0-rc.3
+curl -fsSLO https://github.com/pepcompat/p-panel/releases/download/v0.9.0-rc.4/install-agent.sh && sudo bash install-agent.sh --center-url https://panel.example.com --token <one-time token> --version 0.9.0-rc.4
 ```
 
 If the Center was installed with `--tls internal`, the agent must trust Caddy's root CA. Copy
@@ -42,7 +42,7 @@ If the Center was installed with `--tls internal`, the agent must trust Caddy's 
 
 ```bash
 sudo bash install-agent.sh --center-url https://panel.example.com --token <one-time token> \
-  --version 0.9.0-rc.3 --ca-file caddy-root.crt
+  --version 0.9.0-rc.4 --ca-file caddy-root.crt
 ```
 
 `install-agent.sh`:
@@ -83,9 +83,9 @@ while heartbeats (every 15 seconds) arrive; it turns Stale after 45 seconds with
 | `--purge`             | with `--uninstall`: also delete `/var/lib/ppanel-agent` and `/etc/ppanel-agent` |
 | `--print-unit`        | print the embedded systemd unit and exit                                        |
 
-> **Warning** Always pass `--version` for release candidates. Without it the script downloads from
-> GitHub's "latest release", which skips pre-releases such as 0.9.0-rc.3. The command shown by the UI
-> already includes `--version`.
+> **Tip** Pass `--version` with your Center's version (the command shown by the UI already does). Without
+> it, since 0.9.0-rc.4 the script asks GitHub for the newest release, pre-releases included, which may be
+> newer than your Center.
 
 ## Optional agent features
 

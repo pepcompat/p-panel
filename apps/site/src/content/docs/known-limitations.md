@@ -1,11 +1,11 @@
 ---
 title: Known limitations
-description: What 0.9.0-rc.3 does not do yet, what has only been verified in the lab, and behaviour to plan around.
+description: What 0.9.0-rc.4 does not do yet, what has only been verified in the lab, and behaviour to plan around.
 section: Reference
 order: 40
 ---
 
-pPanel 0.9.0-rc.3 is a release candidate. Everything listed here is known and tracked; nothing is hidden
+pPanel 0.9.0-rc.4 is a release candidate. Everything listed here is known and tracked; nothing is hidden
 behind a pass mark. Read this page before you use pPanel with production servers.
 
 ## Release status
@@ -43,6 +43,10 @@ need real machines, accounts or a design that the lab does not have:
 
 ## Behaviour to plan around
 
+- Since 0.9.0-rc.4, 2FA is required in production. A user without TOTP, including the owner right after
+  the first login, can only set up 2FA or sign out until a code is confirmed; the API answers everything
+  else with `403 MFA_ENROLLMENT_REQUIRED`. API scripts that sign in as a new user must enrol TOTP first
+  ([First login](/docs/first-login)). Agents and AI clients (MCP) are not affected.
 - Revoking a server and switching a server to **Private-only** need a fresh 2FA code, not a second person.
   Private-only also needs a healthy private-path check from the last 5 minutes.
 - A firewall rollout that would cut the SSH or Center path is refused. A change that still loses the agent
@@ -63,7 +67,7 @@ need real machines, accounts or a design that the lab does not have:
 - Operator-triggered agent certificate rotation (**Rotate certificate…** is shown but disabled). Agents
   renew automatically.
 - TLS status and expiry per Nginx site.
-- Creating users in the UI. Use the API ([First login](/docs/first-login)).
+- Deactivating users and resetting passwords, in the UI or the API.
 - Server groups in the UI. Use the API.
 - Choosing a container image in the container configuration form. A new image is a new deployment, with
   its own checks and approval.
@@ -72,14 +76,15 @@ need real machines, accounts or a design that the lab does not have:
 - Automated master-key rotation (manual re-encryption only).
 - The `fuzzy` filter operator and the `searchBy` / `searchType` query parameters ([API](/docs/api)).
 
-## Known issues in 0.9.0-rc.3
+## Known issues in 0.9.0-rc.4
 
-- The installer prints `https://<domain>/setup` as the first-boot address, which shows a 404 page. Use
-  `https://<domain>/login`.
-- Center recovery is covered by an automated test, not yet by a run on a separate host. The restore
-  helper expects a source checkout for its final migration check.
-- `install-agent.sh` without `--version` looks for GitHub's latest stable release, which skips release
-  candidates. The command shown in the UI includes `--version`.
+- Center recovery is covered by an automated test, not yet by a run on a separate host. On an installed host
+  the restore helper needs `PPANEL_SKIP_MIGRATION_STATUS=1` (it expects a source checkout for its final
+  migration check), and `backup-center.sh` has no restore subcommand. See [Back up the Center](/docs/center-backup).
+- **Private-only** needs a private agent gateway listener, which the standard install does not run; the Center
+  refuses the policy there. Use **Private preferred** ([Network and Gateway](/docs/network-gateway)).
+- With `--tls internal`, agents need `--ca-file` with Caddy's root CA; the enrollment command in the UI does
+  not add it ([Enroll servers](/docs/enroll-servers)).
 
 ## Related pages
 

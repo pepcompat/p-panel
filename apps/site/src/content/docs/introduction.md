@@ -37,7 +37,7 @@ lose management until it is back.
 
 ## Release status
 
-The current release is **0.9.0-rc.3**, a release candidate. It is certified in a lab: every test suite
+The current release is **0.9.0-rc.4**, a release candidate. It is certified in a lab: every test suite
 passes on Ubuntu 24.04 systemd containers and container test nodes. Some things still need real machines or
 outside accounts and have not been verified yet, such as installs on real VMs, public ACME certificates for
 managed sites, the GitHub App integration and DigitalOcean. Releases so far are checksummed but not signed,

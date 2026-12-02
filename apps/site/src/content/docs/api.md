@@ -110,21 +110,21 @@ The OAuth endpoints used by AI clients follow their RFC formats, not this envelo
 
 Match on `code`, not on `message`.
 
-| HTTP | Meaning                                  | Example codes                                                   |
-| ---- | ---------------------------------------- | --------------------------------------------------------------- |
-| 200  | read or update succeeded                 |                                                                 |
-| 201  | created                                  |                                                                 |
-| 202  | accepted, a job was queued               |                                                                 |
-| 204  | no content                               |                                                                 |
-| 400  | bad input or unsupported query parameter | `IDEMPOTENCY_KEY_REQUIRED`                                      |
-| 401  | not signed in or invalid token           | `INVALID_CREDENTIALS`, `ENROLLMENT_TOKEN_INVALID`               |
-| 403  | not allowed, or a step-up is missing     | `STEP_UP_REQUIRED`, `MFA_REQUIRED`, `CSRF_REQUIRED`             |
-| 404  | not found                                |                                                                 |
-| 409  | conflict with the current state          | `VERSION_CONFLICT`, `AGENT_OUTDATED`, `APPROVAL_ALREADY_EXISTS` |
-| 422  | validation failed                        | `VALIDATION_FAILED` (`details` lists the fields)                |
-| 429  | rate limited                             | `RATE_LIMITED`                                                  |
-| 500  | server error                             |                                                                 |
-| 503  | database unreachable; retry              | `SERVICE_UNAVAILABLE` with a `Retry-After` header               |
+| HTTP | Meaning                                  | Example codes                                                                  |
+| ---- | ---------------------------------------- | ------------------------------------------------------------------------------ |
+| 200  | read or update succeeded                 |                                                                                |
+| 201  | created                                  |                                                                                |
+| 202  | accepted, a job was queued               |                                                                                |
+| 204  | no content                               |                                                                                |
+| 400  | bad input or unsupported query parameter | `IDEMPOTENCY_KEY_REQUIRED`                                                     |
+| 401  | not signed in or invalid token           | `INVALID_CREDENTIALS`, `ENROLLMENT_TOKEN_INVALID`                              |
+| 403  | not allowed, or a step-up is missing     | `STEP_UP_REQUIRED`, `MFA_REQUIRED`, `MFA_ENROLLMENT_REQUIRED`, `CSRF_REQUIRED` |
+| 404  | not found                                |                                                                                |
+| 409  | conflict with the current state          | `VERSION_CONFLICT`, `AGENT_OUTDATED`, `APPROVAL_ALREADY_EXISTS`                |
+| 422  | validation failed                        | `VALIDATION_FAILED` (`details` lists the fields)                               |
+| 429  | rate limited                             | `RATE_LIMITED`                                                                 |
+| 500  | server error                             |                                                                                |
+| 503  | database unreachable; retry              | `SERVICE_UNAVAILABLE` with a `Retry-After` header                              |
 
 ## Pagination, sorting and search
 

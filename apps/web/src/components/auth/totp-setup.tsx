@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { useT } from '@/i18n/provider';
 import { useAuth } from '@/lib/auth/auth-provider';
+import { api, tokenStore } from '@/lib/api';
 import { authApi } from '@/lib/api/endpoints';
 import { toApiError, type ApiError } from '@/lib/api/errors';
 import type { TotpSetup } from '@/lib/api/types';
@@ -21,7 +22,9 @@ type Stage =
 export function TotpSetupFlow() {
   const t = useT();
   const router = useRouter();
-  const { status, me, refreshMe } = useAuth();
+  const { status, me, refreshMe, logout } = useAuth();
+  /** PPANEL_REQUIRE_MFA: no way past this page until TOTP is confirmed (the API enforces it too) */
+  const required = !!me?.mfaEnrollmentRequired;
   const [stage, setStage] = useState<Stage>({ s: 'intro' });
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -131,6 +134,12 @@ export function TotpSetupFlow() {
             setError(null);
             try {
               const res = await authApi.totpConfirm(code);
+              if (required) {
+                // new access token without the enrollment-only claim; best-effort — the old one
+                // keeps working (the API re-checks the factor for such tokens), so keep it on failure
+                const prev = tokenStore.get();
+                if (!(await api.refresh())) tokenStore.set(prev);
+              }
               await refreshMe();
               setStage({ s: 'codes', codes: res.recoveryCodes });
             } catch (err) {
@@ -179,6 +188,11 @@ export function TotpSetupFlow() {
   return (
     <AuthCard wide>
       <h1 className="m-0 text-[20px] font-semibold">{t('setup2fa.title')}</h1>
+      {required && (
+        <Notice tone="warn" glyph="▲" role="note">
+          {t('p14cMfa.required')}
+        </Notice>
+      )}
       <p className="m-0 text-[13.5px] text-fg-3">{t('setup2fa.intro')}</p>
       {errorBox}
       <Button
@@ -205,9 +219,15 @@ export function TotpSetupFlow() {
       >
         {busy ? t('common.loading') : t('setup2fa.start')}
       </Button>
-      <Button variant="ghost" onClick={() => router.replace('/overview')}>
-        {t('setup2fa.skip')}
-      </Button>
+      {required ? (
+        <Button variant="ghost" onClick={() => void logout()}>
+          {t('account.signOut')}
+        </Button>
+      ) : (
+        <Button variant="ghost" onClick={() => router.replace('/overview')}>
+          {t('setup2fa.skip')}
+        </Button>
+      )}
     </AuthCard>
   );
 }

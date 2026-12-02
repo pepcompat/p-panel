@@ -56,7 +56,8 @@ Edit, enable/disable or delete with `PATCH` / `DELETE /applications/:id/auto-dep
 
 Every delivery is verified (`X-Hub-Signature-256`, HMAC-SHA256, constant time) and de-duplicated by
 `X-GitHub-Delivery`. Only `push` events act; others are recorded and ignored. History:
-**Settings → Integrations → Delivery history** (`GET /integrations/github/:id/deliveries`).
+**Settings → Integrations → Delivery history** (`GET /integrations/github/:id/deliveries`), where each
+result below has its own badge (including **queued**, **building** and **superseded**).
 
 | Delivery result                 | Meaning                                                                                                                                  |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -97,8 +98,4 @@ webhook storm previously lost every commit but the first.)
   GitHub repository.
 - Coalescing applies to image mode. Build mode deduplicates per commit; if a deployment is still running
   when a build finishes, the build records a `deployError` instead of queuing.
-- The Delivery history badge knows only deployed / awaiting approval / ignored / duplicate / invalid
-  signature / failed. `queued`, `superseded` and `building` deliveries are currently shown as **ignored**
-  with their reason text (for example `(queued_behind_deployment)`); `GET /integrations/github/:id/deliveries`
-  returns the real `result`.
 - No auto-deploy for Compose apps; no test stage in the pipeline.

@@ -42,16 +42,16 @@ Center logs are JSON lines with `level`, `message`, `timestamp` and `requestId`.
 
 ## Opening the UI and signing in
 
-| Symptom                                                       | Cause and fix                                                                                           |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `https://<domain>/setup` shows 404                            | Known issue in 0.9.0-rc.3. Open `https://<domain>/login`; it shows the setup form first.                |
-| Browser certificate warning                                   | `--tls internal` is in use. Trust `/opt/ppanel/secrets/caddy-root.crt`, or switch to ACME.              |
-| Setup token rejected                                          | Re-copy it: `sudo grep '^PPANEL_SETUP_TOKEN=' /opt/ppanel/.env`. It only works before the owner exists. |
-| 2FA codes rejected                                            | Clock drift. Sync time on your phone and on the Center host (NTP).                                      |
-| 429 when signing in                                           | Too many attempts. Wait a minute.                                                                       |
-| Signed out often                                              | Access tokens last 15 minutes and refresh automatically. Check that cookies are allowed for the domain. |
-| Lost authenticator                                            | Use a recovery code. If none are left, another Platform Owner must help.                                |
-| "You cannot approve or perform privileged production actions" | Enable 2FA in **Settings → Security → Set up 2FA**.                                                     |
+| Symptom                                                       | Cause and fix                                                                                                                |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `https://<domain>/setup` shows 404                            | Fixed in 0.9.0-rc.4 (redirects to `/login`). On older releases open `https://<domain>/login`; it shows the setup form first. |
+| Browser certificate warning                                   | `--tls internal` is in use. Trust `/opt/ppanel/secrets/caddy-root.crt`, or switch to ACME.                                   |
+| Setup token rejected                                          | Re-copy it: `sudo grep '^PPANEL_SETUP_TOKEN=' /opt/ppanel/.env`. It only works before the owner exists.                      |
+| 2FA codes rejected                                            | Clock drift. Sync time on your phone and on the Center host (NTP).                                                           |
+| 429 when signing in                                           | Too many attempts. Wait a minute.                                                                                            |
+| Signed out often                                              | Access tokens last 15 minutes and refresh automatically. Check that cookies are allowed for the domain.                      |
+| Lost authenticator                                            | Use a recovery code. If none are left, another Platform Owner must help.                                                     |
+| "You cannot approve or perform privileged production actions" | Enable 2FA in **Settings → Security → Set up 2FA**.                                                                          |
 
 ## Enrolling a server
 
@@ -87,6 +87,7 @@ never replayed; re-run them once the server is back.
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | 403 `STEP_UP_REQUIRED`        | Enter a fresh 2FA code; step-up lasts 5 minutes.                                                           |
 | 403 `MFA_REQUIRED`            | Enable 2FA first.                                                                                          |
+| 403 `MFA_ENROLLMENT_REQUIRED` | This user has no 2FA yet and the Center requires it. Sign in in the browser and finish 2FA setup.          |
 | 409 `VERSION_CONFLICT`        | Someone saved first. Reload and apply your change again.                                                   |
 | 409 `AGENT_OUTDATED`          | The agent is too old for changing jobs. Upgrade it.                                                        |
 | 409 `APPROVAL_ALREADY_EXISTS` | The plan is already approved.                                                                              |

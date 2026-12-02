@@ -253,6 +253,8 @@ describe('copy-safe snippets', () => {
       expect(v).not.toMatch(/eyJ[A-Za-z0-9_-]{8,}/);
     }
     expect(s.claudeCode).toContain(info.endpointUrl);
+    // a client_credentials token must not be baked into Claude Code's config
+    expect(s.claudeCode).not.toMatch(/--header/);
     expect(s.token).toContain(SECRET_PLACEHOLDER);
     expect(s.token).toContain('client_id=mcp-1');
     expect(JSON.parse(s.generic).mcpServers.ppanel.url).toBe(info.endpointUrl);
@@ -266,6 +268,7 @@ describe('copy-safe snippets', () => {
       grantTypes: ['authorization_code'],
     });
     expect(s.claudeCode).not.toContain('Authorization');
+    expect(s.claudeCode).toContain('--client-id "c" --callback-port 33418');
     expect(s.codex).toContain('codex mcp login');
   });
 });

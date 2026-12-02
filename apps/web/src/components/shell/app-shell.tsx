@@ -12,21 +12,24 @@ import { PageEnvProvider } from './page-env';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const t = useT();
-  const { status } = useAuth();
+  const { status, me } = useAuth();
+  // 0.9.0-rc.4: PPANEL_REQUIRE_MFA — an enrollment-only session can only reach /setup/2fa
+  const mustEnrol = status === 'authenticated' && !!me?.mfaEnrollmentRequired;
   const router = useRouter();
   const pathname = usePathname() ?? '/';
   const [drawer, setDrawer] = useState(false);
 
   useEffect(() => {
     if (status === 'anonymous') router.replace(`/login?next=${encodeURIComponent(pathname)}`);
-  }, [status, router, pathname]);
+    else if (mustEnrol) router.replace('/setup/2fa');
+  }, [status, mustEnrol, router, pathname]);
 
-  if (status !== 'authenticated') {
+  if (status !== 'authenticated' || mustEnrol) {
     return (
       <div
         role="status"
         aria-busy="true"
-        aria-label={t('common.loading')}
+        aria-label={mustEnrol ? t('p14cMfa.redirecting') : t('common.loading')}
         className="grid min-h-screen lg:grid-cols-[228px_minmax(0,1fr)]"
       >
         <div className="hidden bg-sidebar lg:block" />

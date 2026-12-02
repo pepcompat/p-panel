@@ -1,10 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ENVIRONMENTS,
   ROLE_KEYS,
+  createUserSchema,
+  passwordSchema,
+  type CreateUserInput,
   type RoleBinding,
   type RoleKey,
   type ScopeType,
@@ -84,9 +87,66 @@ function AddBindingDialog({ user, onClose }: { user: UserRecord; onClose: () => 
         </>
       }
     >
-      <Field label={t('binding.role')} error={fe.roleKey}>
+      <BindingFields
+        roleKey={roleKey}
+        scopeType={scopeType}
+        scopeId={scopeId}
+        onRoleKey={setRoleKey}
+        onScope={(st, sid) => {
+          setScopeType(st);
+          setScopeId(sid);
+        }}
+        onScopeId={setScopeId}
+        errors={fe}
+      />
+      <StepUpField value={otp} onChange={setOtp} hint={t('p14.users.stepUpHint')} />
+      {m.error && Object.keys(fe).length === 0 && <ErrorState error={m.error} />}
+    </Dialog>
+  );
+}
+
+/**
+ * Role + scope picker shared by "Add role binding" and "Add user" (initial binding). `allowNone`
+ * adds a "no role yet" choice (create user only); scope fields are hidden while it is selected.
+ */
+function BindingFields({
+  roleKey,
+  scopeType,
+  scopeId,
+  onRoleKey,
+  onScope,
+  onScopeId,
+  errors,
+  allowNone,
+  roleLabel,
+}: {
+  roleKey: RoleKey | '';
+  scopeType: ScopeType;
+  scopeId: string;
+  onRoleKey: (r: RoleKey) => void;
+  onScope: (scopeType: ScopeType, scopeId: string) => void;
+  onScopeId: (v: string) => void;
+  errors: Record<string, string | undefined>;
+  allowNone?: { onNone: () => void };
+  roleLabel?: string;
+}) {
+  const { t } = useI18n();
+  return (
+    <>
+      <Field
+        label={roleLabel ?? t('binding.role')}
+        hint={allowNone && roleKey === '' ? t('p14c.users.noRoleHint') : undefined}
+        error={errors.roleKey}
+      >
         {(p) => (
-          <Select {...p} value={roleKey} onChange={(e) => setRoleKey(e.target.value as RoleKey)}>
+          <Select
+            {...p}
+            value={roleKey}
+            onChange={(e) =>
+              e.target.value === '' ? allowNone?.onNone() : onRoleKey(e.target.value as RoleKey)
+            }
+          >
+            {allowNone && <option value="">{t('p14c.users.noRole')}</option>}
             {ROLE_KEYS.map((r) => (
               <option key={r} value={r}>
                 {t(`role.${r}`)}
@@ -95,29 +155,30 @@ function AddBindingDialog({ user, onClose }: { user: UserRecord; onClose: () => 
           </Select>
         )}
       </Field>
-      <Field label={t('binding.scope')} error={fe.scopeType}>
-        {(p) => (
-          <Select
-            {...p}
-            value={scopeType}
-            onChange={(e) => {
-              const v = e.target.value as ScopeType;
-              setScopeType(v);
-              setScopeId(v === 'environment' ? 'development' : '');
-            }}
-          >
-            {SCOPES.map((s) => (
-              <option key={s} value={s}>
-                {t(`scope.${s}`)}
-              </option>
-            ))}
-          </Select>
-        )}
-      </Field>
-      {scopeType === 'environment' && (
-        <Field label={t('binding.scopeId')} error={fe.scopeId}>
+      {roleKey !== '' && (
+        <Field label={t('binding.scope')} error={errors.scopeType}>
           {(p) => (
-            <Select {...p} value={scopeId} onChange={(e) => setScopeId(e.target.value)}>
+            <Select
+              {...p}
+              value={scopeType}
+              onChange={(e) => {
+                const v = e.target.value as ScopeType;
+                onScope(v, v === 'environment' ? 'development' : '');
+              }}
+            >
+              {SCOPES.map((s) => (
+                <option key={s} value={s}>
+                  {t(`scope.${s}`)}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+      )}
+      {roleKey !== '' && scopeType === 'environment' && (
+        <Field label={t('binding.scopeId')} error={errors.scopeId}>
+          {(p) => (
+            <Select {...p} value={scopeId} onChange={(e) => onScopeId(e.target.value)}>
               {ENVIRONMENTS.map((e) => (
                 <option key={e} value={e}>
                   {t(envLabelKey(e))}
@@ -127,20 +188,239 @@ function AddBindingDialog({ user, onClose }: { user: UserRecord; onClose: () => 
           )}
         </Field>
       )}
-      {(scopeType === 'project' || scopeType === 'server') && (
-        <Field label={t('binding.scopeId')} hint={t('binding.scopeIdHint')} error={fe.scopeId}>
+      {roleKey !== '' && (scopeType === 'project' || scopeType === 'server') && (
+        <Field label={t('binding.scopeId')} hint={t('binding.scopeIdHint')} error={errors.scopeId}>
           {(p) => (
             <Input
               {...p}
               value={scopeId}
-              onChange={(e) => setScopeId(e.target.value)}
+              onChange={(e) => onScopeId(e.target.value)}
               className="font-mono"
             />
           )}
         </Field>
       )}
-      <StepUpField value={otp} onChange={setOtp} hint={t('p14.users.stepUpHint')} />
-      {m.error && Object.keys(fe).length === 0 && <ErrorState error={m.error} />}
+    </>
+  );
+}
+
+const PASSWORD_MIN = passwordSchema.minLength ?? 12;
+const PASSWORD_MAX = passwordSchema.maxLength ?? 256;
+
+/** Maps API field paths (`bindings.0.scopeId`) onto this form's fields. */
+function createFieldErrors(fe: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(fe)) out[k.replace(/^bindings\.\d+\./, '')] = v;
+  return out;
+}
+
+/**
+ * 0.9.0-rc.4: create a user (POST /users). Like the binding dialogs it asks for a fresh 2FA code and
+ * exchanges it for a step-up token right before the call (SEC-P14-01, every environment). The
+ * password input is uncontrolled: its value is read once on submit, never kept in React state or
+ * mutation variables, and is gone when the dialog unmounts.
+ */
+function CreateUserDialog({ onClose }: { onClose: () => void }) {
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const { me } = useAuth();
+  const [displayName, setDisplayName] = useState('');
+  const [email, setEmail] = useState('');
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const [roleKey, setRoleKey] = useState<RoleKey | ''>('');
+  const [scopeType, setScopeType] = useState<ScopeType>('global');
+  const [scopeId, setScopeId] = useState('');
+  const [otp, setOtp] = useState('');
+  const [local, setLocal] = useState<Record<string, string>>({});
+  const pending = useRef<CreateUserInput | null>(null);
+  const formId = useId();
+  const otpReady = !!me?.mfaEnabled && /^\d{6}$/.test(otp);
+
+  const close = () => {
+    if (passwordRef.current) passwordRef.current.value = '';
+    pending.current = null;
+    onClose();
+  };
+
+  const m = useMutation<{ user: UserRecord }, ApiError>({
+    mutationFn: async () => {
+      const input = pending.current;
+      pending.current = null;
+      if (!input) throw toApiError(new Error('no input'));
+      try {
+        const { stepUpToken } = await authApi.stepUp(otp);
+        return await usersApi.create(input, stepUpToken);
+      } catch (e) {
+        throw toApiError(e);
+      }
+    },
+    onSuccess: (res) => {
+      void qc.invalidateQueries({ queryKey: qk.users });
+      toast(t('p14c.users.created', { email: res.user.email }), 'ok');
+      close();
+    },
+    onError: (e) => {
+      // a refused / stale step-up: the code is spent, ask for a fresh one
+      if (e.code === 'STEP_UP_REQUIRED' || e.code === 'MFA_INVALID') setOtp('');
+    },
+  });
+
+  const submit = () => {
+    const parsed = createUserSchema.safeParse({
+      email,
+      password: passwordRef.current?.value ?? '',
+      displayName,
+      ...(roleKey
+        ? {
+            bindings: [
+              {
+                roleKey,
+                scopeType,
+                ...(scopeType === 'global' ? {} : { scopeId: scopeId.trim() }),
+              },
+            ],
+          }
+        : {}),
+    });
+    if (!parsed.success) {
+      const errs: Record<string, string> = {};
+      for (const issue of parsed.error.issues) {
+        const f = String(issue.path[issue.path.length - 1] ?? '');
+        if (errs[f]) continue;
+        if (f === 'email') errs.email = t('p14c.users.err.email');
+        else if (f === 'displayName') errs.displayName = t('p14c.users.err.displayName');
+        else if (f === 'password')
+          errs.password = t('p14c.users.passwordRule', { min: PASSWORD_MIN, max: PASSWORD_MAX });
+        else if (f === 'scopeId') errs.scopeId = t('p14c.users.err.scopeId');
+        else errs[f] = issue.message;
+      }
+      setLocal(errs);
+      return;
+    }
+    setLocal({});
+    pending.current = parsed.data;
+    m.mutate();
+  };
+
+  const err = m.error;
+  const server = err?.status === 422 ? createFieldErrors(err.fieldErrors) : {};
+  const fe: Record<string, string | undefined> = {
+    ...server,
+    ...(err?.status === 409 ? { email: t('p14c.users.err.emailTaken') } : {}),
+    ...local,
+  };
+  const stepUpRefused = err?.code === 'STEP_UP_REQUIRED' || err?.code === 'MFA_INVALID';
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(o) => !o && close()}
+      closeLabel={t('common.close')}
+      title={t('p14c.users.createTitle')}
+      description={t('p14c.users.createBody')}
+      footer={
+        <>
+          <Button onClick={close}>{t('common.cancel')}</Button>
+          <Button
+            variant="primary"
+            type="submit"
+            form={formId}
+            data-testid="create-user-submit"
+            disabled={m.isPending || !otpReady}
+          >
+            {m.isPending ? t('common.saving') : t('p14c.users.create')}
+          </Button>
+        </>
+      }
+    >
+      <form
+        id={formId}
+        className="flex flex-col gap-3"
+        data-testid="create-user-form"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (otpReady && !m.isPending) submit();
+        }}
+      >
+        <Field label={t('p14c.users.displayName')} error={fe.displayName}>
+          {(p) => (
+            <Input
+              {...p}
+              name="displayName"
+              autoComplete="off"
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+            />
+          )}
+        </Field>
+        <Field label={t('p14c.users.email')} error={fe.email}>
+          {(p) => (
+            <Input
+              {...p}
+              name="email"
+              type="email"
+              autoComplete="off"
+              spellCheck={false}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="font-mono"
+            />
+          )}
+        </Field>
+        <Field
+          label={t('p14c.users.password')}
+          hint={t('p14c.users.passwordRule', { min: PASSWORD_MIN, max: PASSWORD_MAX })}
+          error={fe.password}
+        >
+          {(p) => (
+            <Input
+              {...p}
+              ref={passwordRef}
+              name="new-user-password"
+              type="password"
+              autoComplete="new-password"
+              spellCheck={false}
+              autoCapitalize="off"
+              autoCorrect="off"
+              data-1p-ignore
+              data-lpignore="true"
+              defaultValue=""
+            />
+          )}
+        </Field>
+        <BindingFields
+          roleLabel={t('p14c.users.initialRole')}
+          roleKey={roleKey}
+          scopeType={scopeType}
+          scopeId={scopeId}
+          onRoleKey={setRoleKey}
+          onScope={(st, sid) => {
+            setScopeType(st);
+            setScopeId(sid);
+          }}
+          onScopeId={setScopeId}
+          errors={fe}
+          allowNone={{
+            onNone: () => {
+              setRoleKey('');
+              setScopeType('global');
+              setScopeId('');
+            },
+          }}
+        />
+        <Notice tone="neutral" role="note">
+          {t('p14c.users.mfaNotice')}
+        </Notice>
+        <StepUpField value={otp} onChange={setOtp} hint={t('p14.users.stepUpHint')} />
+      </form>
+      {stepUpRefused && (
+        <Notice tone="warn" role="alert">
+          {t('p14c.users.err.stepUp')}
+        </Notice>
+      )}
+      {err && Object.keys(server).length === 0 && <ErrorState error={err} />}
     </Dialog>
   );
 }
@@ -211,6 +491,7 @@ export function UsersView() {
     enabled: allowed,
   });
   const [adding, setAdding] = useState<UserRecord | null>(null);
+  const [creating, setCreating] = useState(false);
   const [removing, setRemoving] = useState<{ user: UserRecord; binding: RoleBinding } | null>(null);
   const now = Date.now();
 
@@ -225,7 +506,18 @@ export function UsersView() {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="m-0 text-[13px] text-fg-muted">{t('users.subtitle')}</p>
+      <div className="flex flex-wrap items-start gap-3">
+        <p className="m-0 min-w-0 flex-1 text-[13px] text-fg-muted">{t('p14c.users.subtitle')}</p>
+        <GatedButton
+          size="sm"
+          variant="primary"
+          perm="users.manage"
+          data-testid="add-user"
+          onClick={() => setCreating(true)}
+        >
+          {t('p14c.users.add')}
+        </GatedButton>
+      </div>
       <Card className="overflow-x-auto">
         {q.isPending ? (
           <TableSkeleton label={t('common.loading')} />
@@ -260,7 +552,12 @@ export function UsersView() {
             </thead>
             <tbody>
               {q.data.items.map((u) => (
-                <tr key={u.id} className="border-t border-line-subtle align-top">
+                <tr
+                  key={u.id}
+                  className="border-t border-line-subtle align-top"
+                  data-testid="user-row"
+                  data-email={u.email}
+                >
                   <td className="px-4 py-2.5">
                     <div className="font-medium">{u.displayName}</div>
                     <div className="font-mono text-[12px] text-fg-muted">{u.email}</div>
@@ -318,6 +615,7 @@ export function UsersView() {
       <Notice tone="neutral" role="note">
         {t('users.policyNote')}
       </Notice>
+      {creating && <CreateUserDialog onClose={() => setCreating(false)} />}
       {adding && <AddBindingDialog user={adding} onClose={() => setAdding(null)} />}
       {removing && (
         <RemoveBindingDialog

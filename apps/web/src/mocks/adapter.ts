@@ -12,6 +12,7 @@ import {
   PERMISSIONS,
   ROLE_KEYS,
   createEnrollmentSchema,
+  createUserSchema,
   type Permission,
   type RoleBinding,
   type Server,
@@ -38,6 +39,8 @@ import { registerP13Routes, resetP13State } from './p13-routes';
 
 const SESSION_KEY = 'ppanel.mock.session';
 const NOT_BOOTSTRAPPED_KEY = 'ppanel.mock.notBootstrapped';
+/** sessionStorage '1' = behave like PPANEL_REQUIRE_MFA=true (see setMockRequireMfa). */
+const REQUIRE_MFA_KEY = 'ppanel.mock.requireMfa';
 
 interface State {
   users: MockUser[];
@@ -48,6 +51,8 @@ interface State {
   stepUpTokens: Map<string, { userId: string; exp: number }>;
   pendingTotp: Map<string, string>;
   bootstrapped: boolean;
+  /** 0.9.0-rc.4: PPANEL_REQUIRE_MFA (mock default off, like dev/test) */
+  requireMfa: boolean;
 }
 
 let state: State | null = null;
@@ -64,6 +69,7 @@ function db(): State {
       stepUpTokens: new Map(),
       pendingTotp: new Map(),
       bootstrapped: safeSession()?.getItem(NOT_BOOTSTRAPPED_KEY) !== '1',
+      requireMfa: safeSession()?.getItem(REQUIRE_MFA_KEY) === '1',
     };
   }
   return state;
@@ -84,6 +90,19 @@ export function resetMockState() {
   resetP13State();
   safeSession()?.removeItem(SESSION_KEY);
 }
+
+/**
+ * Test hook: behave like a Center with PPANEL_REQUIRE_MFA=true — a user without TOTP may only call
+ * GET /auth/me and the TOTP setup/confirm routes (everything else 403 MFA_ENROLLMENT_REQUIRED).
+ * Survives resetMockState() only through sessionStorage, so call it after a reset.
+ */
+export function setMockRequireMfa(on: boolean) {
+  db().requireMfa = on;
+  if (on) safeSession()?.setItem(REQUIRE_MFA_KEY, '1');
+  else safeSession()?.removeItem(REQUIRE_MFA_KEY);
+}
+
+const enrollmentRequired = (u: MockUser) => db().requireMfa && !u.mfaEnabled;
 
 function safeSession(): Storage | null {
   try {
@@ -185,7 +204,7 @@ function withAllowedActions(u: MockUser, s: Server): Server {
   return { ...decorateP9(s), allowedActions: actions };
 }
 
-function currentUser(req: Request): MockUser {
+function currentUser(req: Request, allowWithoutMfa = false): MockUser {
   const h = req.headers.get('Authorization');
   const token = h?.startsWith('Bearer ') ? h.slice(7) : null;
   const rec = token ? db().accessTokens.get(token) : undefined;
@@ -193,6 +212,12 @@ function currentUser(req: Request): MockUser {
     throw new HttpError(401, 'UNAUTHENTICATED', 'Access token missing or expired');
   const u = db().users.find((x) => x.id === rec.userId);
   if (!u) throw new HttpError(401, 'UNAUTHENTICATED', 'Session user no longer exists');
+  if (!allowWithoutMfa && enrollmentRequired(u))
+    throw new HttpError(
+      403,
+      'MFA_ENROLLMENT_REQUIRED',
+      'Set up two-factor authentication before using pPanel',
+    );
   return u;
 }
 
@@ -348,16 +373,17 @@ on('POST', '/auth/logout', ({ req }) => {
   return new Response(null, { status: 204 });
 });
 on('GET', '/auth/me', ({ req, requestId }) => {
-  const u = currentUser(req);
+  const u = currentUser(req, true);
   return ok(requestId, {
     user: publicUser(u),
     permissions: permissionsOf(u),
     bindings: u.bindings,
     mfaEnabled: u.mfaEnabled,
+    mfaEnrollmentRequired: enrollmentRequired(u),
   });
 });
 on('POST', '/auth/mfa/totp/setup', ({ req, requestId }) => {
-  const u = currentUser(req);
+  const u = currentUser(req, true);
   const secret =
     'JBSWY3DPEHPK3PXP' +
     rand(8)
@@ -371,7 +397,7 @@ on('POST', '/auth/mfa/totp/setup', ({ req, requestId }) => {
   });
 });
 on('POST', '/auth/mfa/totp/confirm', ({ req, body, requestId }) => {
-  const u = currentUser(req);
+  const u = currentUser(req, true);
   if (!db().pendingTotp.has(u.id))
     throw new HttpError(409, 'MFA_NOT_PENDING', 'Start TOTP setup first');
   if (!isSixDigits(body.code) || body.code === '000000')
@@ -571,6 +597,50 @@ on('GET', '/users', ({ req, url, requestId }) => {
   const { slice, paginate: p } = paginate(items, url);
   return ok(requestId, slice, 200, p);
 });
+/** 0.9.0-rc.4: create a user — shared `createUserSchema`, step-up like role bindings, 409 on a taken email. */
+on('POST', '/users', ({ req, body, requestId }) => {
+  const u = currentUser(req);
+  requirePerm(u, 'users.manage');
+  requireUserAdminStepUp(req, u, 'users.create', requestId);
+  const parsed = createUserSchema.safeParse(body);
+  if (!parsed.success)
+    throw new HttpError(
+      422,
+      'VALIDATION_FAILED',
+      'Validation failed',
+      parsed.error.issues.map((i) => ({ field: i.path.join('.'), message: i.message })),
+    );
+  const input = parsed.data;
+  input.bindings?.forEach((b, i) => {
+    if (b.scopeType === 'environment' && !(ENVIRONMENTS as readonly string[]).includes(b.scopeId!))
+      throw new HttpError(422, 'VALIDATION_FAILED', 'Validation failed', [
+        { field: `bindings.${i}.scopeId`, message: `must be one of ${ENVIRONMENTS.join(', ')}` },
+      ]);
+  });
+  if (db().users.some((x) => x.email === input.email))
+    throw new HttpError(409, 'CONFLICT', 'A user with this email already exists');
+  const id = rid();
+  const created: MockUser = {
+    id,
+    email: input.email,
+    username: input.email.split('@')[0]!,
+    displayName: input.displayName,
+    password: input.password,
+    mfaEnabled: false,
+    createdAt: new Date().toISOString(),
+    lastLoginAt: null,
+    bindings: (input.bindings ?? []).map((b) => ({
+      id: rid(),
+      userId: id,
+      roleKey: b.roleKey,
+      scopeType: b.scopeType,
+      ...(b.scopeId ? { scopeId: b.scopeId } : {}),
+    })),
+  };
+  db().users.push(created);
+  audit(u, 'users.create', null, 'success', requestId);
+  return ok(requestId, { user: { ...publicUser(created), bindings: created.bindings } }, 201);
+});
 on('POST', '/users/:id/role-bindings', ({ req, params, body, requestId }) => {
   const u = currentUser(req);
   requirePerm(u, 'users.manage');
@@ -640,7 +710,7 @@ const p3ctx: Parameters<typeof registerP3Routes>[0] = {
   on,
   ok,
   HttpError,
-  currentUser,
+  currentUser: (req: Request) => currentUser(req),
   hasPermFor: hasPermFor as never,
   requirePerm: requirePerm as never,
   servers: () => db().servers,

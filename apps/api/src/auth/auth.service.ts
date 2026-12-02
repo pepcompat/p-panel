@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import {
   ERROR_CODES,
   type LoginResponse,
@@ -12,6 +12,7 @@ import { uuidv7 } from '../common/ids';
 import { PrismaService } from '../common/prisma.service';
 import { type AuthUser, toRoleBinding } from '../common/principal';
 import { RateLimiter } from '../common/rate-limiter';
+import { APP_CONFIG, type AppConfig } from '../config/config';
 import { toUserPublic } from '../users/user-view';
 import { AuthzService } from './authz.service';
 import { MfaService } from './mfa.service';
@@ -44,7 +45,13 @@ export class AuthService {
     private readonly audit: AuditService,
     private readonly limiter: RateLimiter,
     private readonly authz: AuthzService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
+
+  /** `mfe` access-token claim: PPANEL_REQUIRE_MFA is on and the user has no confirmed factor. */
+  private enrollmentClaim(mfaEnabled: boolean): { mfe?: true } {
+    return this.config.requireMfa && !mfaEnabled ? { mfe: true } : {};
+  }
 
   async login(email: string, password: string, client: ClientInfo): Promise<IssuedSession> {
     // SEC-P7-07: per (ip, email) stops guessing one account; per ip stops spraying many accounts
@@ -135,13 +142,19 @@ export class AuthService {
       );
       return u;
     });
-    const access = this.tokens.sign('access', { sub: userId, sid: sessionId, amr });
+    const mfaEnabled = await this.mfa.isEnabled(userId);
+    const access = this.tokens.sign('access', {
+      sub: userId,
+      sid: sessionId,
+      amr,
+      ...this.enrollmentClaim(mfaEnabled),
+    });
     return {
       refreshToken,
       body: {
         accessToken: access.token,
         expiresIn: access.expiresIn,
-        user: toUserPublic(user, await this.mfa.isEnabled(userId)),
+        user: toUserPublic(user, mfaEnabled),
       },
     };
   }
@@ -206,6 +219,9 @@ export class AuthService {
       sub: current.userId,
       sid: nextId,
       amr: current.amr,
+      ...(this.config.requireMfa
+        ? this.enrollmentClaim(await this.mfa.isEnabled(current.userId))
+        : {}),
     });
     return { accessToken: access.token, expiresIn: access.expiresIn, refreshToken: next };
   }
@@ -255,6 +271,7 @@ export class AuthService {
       permissions: this.authz.permissionsOf(principal.bindings),
       bindings: principal.bindings.map(toRoleBinding),
       mfaEnabled,
+      mfaEnrollmentRequired: this.config.requireMfa && !principal.mcp && !mfaEnabled,
     };
   }
 

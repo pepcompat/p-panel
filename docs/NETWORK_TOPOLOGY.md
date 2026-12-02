@@ -1,13 +1,13 @@
 # pPanel — Network Topology
 
-Status: v1 baseline (2026-11-17). Brief §13.1, design §10.2. **No production network change is planned or authorized.**
+Status: v1 baseline (2026-11-17), updated for 0.9.0-rc.4. Brief §13.1, design §10.2. **No production network change is planned or authorized.**
 
 ## 1. Planes — keep them separate
 
 | Plane                    | Path                                                                                                        | Direction                  | Notes                          |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------- | -------------------------- | ------------------------------ |
-| **Management (control)** | Agent → Center agent gateway `:4443` (mTLS) ; Agent → Center API `:4000` (enrollment only)                  | **outbound from host**     | no listener on managed hosts   |
-| **Operator UI/API**      | Browser → Web `:3100` / API `:4000` (behind TLS reverse proxy in prod)                                      | inbound to Center          |                                |
+| **Management (control)** | Agent → Center agent gateway `:4443` (mTLS) ; Agent → Center HTTPS `:443` (enrollment only, Caddy → API)    | **outbound from host**     | no listener on managed hosts   |
+| **Operator UI/API**      | Browser → Caddy `:443` → web `:3100` / API `:4000` (dev: direct to `:3100` / `:4000`)                       | inbound to Center          |                                |
 | **Application traffic**  | Clients → existing Nginx on each host (Direct) **or** → optional pPanel Gateway → backends (Gateway/Hybrid) | inbound to hosts / Gateway | never through the Center       |
 | **Human SSH (P10)**      | Browser → WebSocket → Center SSH gateway → host `sshd`                                                      | Center → host              | separate from management plane |
 
@@ -20,9 +20,9 @@ flowchart TB
     OP[Operators]
   end
   subgraph CenterHost[Center host]
-    WEB[web :3100] --> API[api :4000]
+    PROXY[Caddy :443] --> WEB[web :3100] & API[api :4000]
     API --- GW4443[agent gateway :4443]
-    API --- PG[(Postgres)] & RD[(Redis)]
+    API --- PG[(Postgres)]
   end
   subgraph GatewayHost[Optional dedicated Gateway droplet - P9]
     PX[reverse proxy - static routing config]
@@ -31,7 +31,7 @@ flowchart TB
     N1[node A: nginx + agent]
     N2[node B: nginx + agent]
   end
-  OP --> WEB
+  OP --> PROXY
   U -- Direct mode --> N1 & N2
   U -- Gateway / Hybrid mode --> PX --> N1 & N2
   N1 & N2 -- outbound mTLS --> GW4443
@@ -72,8 +72,18 @@ the logic is verified in the lab against a fake DO API (P9-T1).
 
 - `private_only` **fails closed**: if the private path is down, no fallback to public (P9-T2). The
   agent never dials a public endpoint, and the Center answers 403 `CONNECTION_PATH_NOT_ALLOWED` on a listener
-  whose path the policy forbids. Paths are decided by the listener a request arrives on
-  (`PPANEL_GATEWAY_LISTENERS`, e.g. `public=…:4443,private=…:4444`), never by a client claim.
+  whose path the policy forbids. Paths are decided by the listener a request arrives on, never by a client
+  claim.
+- **Listeners in the release vs the lab.** The release compose (`infra/release/compose.yml`) runs **one**
+  gateway listener on `:4443`, labelled `public`, and publishes only that port
+  (`PPANEL_GATEWAY_BIND:4443`). `PPANEL_PRIVATE_GATEWAY_URL` (for example `https://10.0.0.5:4443`) advertises
+  the private address of that **same** listener to agents (`env.template`); keep `PPANEL_GATEWAY_BIND` covering
+  that address. Separate labelled listeners (`PPANEL_GATEWAY_LISTENERS=public=0.0.0.0:4443,private=0.0.0.0:4444`)
+  are a lab/dev option used by the P9 lab (`infra/lab/README.md`); the release compose does not pass that
+  variable. Consequence for the release: the Center labels every agent request `public`, whichever address the
+  agent dialled, so `auto`, `private_preferred`, `public_preferred` and `public_only` behave as expected, but
+  `private_only` would make the Center refuse that server's traffic (403 on everything except the probe) and the
+  server goes offline until the policy is changed back. Do not use `private_only` on a release install.
 - Agents probe every advertised endpoint every 60 s (`GET /agent/v1/ping`) and report path health;
   switching to `private_only` needs a healthy private probe in the last 5 min.
 - Any fallback private→public is audited and must be allowed by policy (brief §15.2).
@@ -83,12 +93,13 @@ the logic is verified in the lab against a fake DO API (P9-T1).
 
 | Port  | Service            | Bind (dev)                                  | Prod exposure                                                        |
 | ----- | ------------------ | ------------------------------------------- | -------------------------------------------------------------------- |
-| 3100  | web                | localhost                                   | behind TLS reverse proxy, operator access only                       |
-| 4000  | API                | localhost                                   | behind TLS reverse proxy; `/api/v1/agent/enroll` reachable by hosts  |
-| 4443  | agent mTLS gateway | localhost (+`host.docker.internal` for lab) | public management path; reachable by managed hosts only              |
-| 4444  | agent mTLS gateway | lab: via `lab-center-private` forwarder     | private management path (VPC); optional (`PPANEL_GATEWAY_LISTENERS`) |
-| 55432 | Postgres (dev)     | 127.0.0.1                                   | never public                                                         |
-| 56379 | Redis (dev)        | 127.0.0.1                                   | never public                                                         |
+| 3100  | web                | localhost                                   | not published; reached through Caddy                                 |
+| 4000  | API                | localhost                                   | not published; reached through Caddy (`/api/*`)                      |
+| 443   | Caddy (web + API)  | —                                           | the only HTTPS entry: UI, `/api/*` (incl. enrollment), `/mcp`        |
+| 4443  | agent mTLS gateway | localhost (+`host.docker.internal` for lab) | published directly (`PPANEL_GATEWAY_BIND`); public and private paths |
+| 4444  | agent mTLS gateway | lab only: via `lab-center-private`          | not in the release (`PPANEL_GATEWAY_LISTENERS`, lab/dev only)        |
+| 55432 | Postgres           | 127.0.0.1                                   | `127.0.0.1` only (`PPANEL_DB_LOCAL_PORT`), never public              |
+| 56379 | Redis (dev only)   | 127.0.0.1                                   | not part of the release                                              |
 | —     | managed hosts      | —                                           | **no pPanel inbound port**                                           |
 
 ## 6. Lab mapping

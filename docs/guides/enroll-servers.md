@@ -2,8 +2,8 @@
 
 Add a Linux server to the fleet, keep its agent identity healthy, and remove it when needed.
 
-The agent connects **outbound** to the Center: enrollment over HTTPS to the API, then mutual TLS to the
-agent gateway (port 4443). Nothing listens on the managed host. Protocol details:
+The agent connects **outbound** to the Center: enrollment over HTTPS (port 443, through the Center's
+reverse proxy to the API), then mutual TLS to the agent gateway (port 4443). Nothing listens on the managed host. Protocol details:
 [AGENT_PROTOCOL.md](../AGENT_PROTOCOL.md).
 
 ## Prerequisites and permissions
@@ -14,7 +14,7 @@ agent gateway (port 4443). Nothing listens on the managed host. Protocol details
 | Edit name, environment, tags | `servers.operate` | Platform Owner, Ops Admin | `If-Match`                                             |
 | Designate a build node       | `policies.manage` | Platform Owner, Ops Admin | see [deploy.md](deploy.md#5-git-builds-on-build-nodes) |
 | Revoke an agent              | `servers.revoke`  | Platform Owner, Ops Admin | step-up when the server is production                  |
-| Create server groups         | `policies.manage` | Platform Owner, Ops Admin | API only                                               |
+| Create server groups         | `policies.manage` | Platform Owner, Ops Admin | —                                                      |
 
 The host needs root access for the install and outbound reach to the Center API and gateway. The agent
 binary, systemd unit and least-privilege notes are in [INSTALL.md](../INSTALL.md) (see the agent install
@@ -34,17 +34,32 @@ POST /enrollments
 { "name": "app-prod-01", "environment": "production", "tags": ["web"], "ttlMinutes": 15 }
 ```
 
-→ 201 `{ enrollmentId, token, expiresAt, installCommand }`. `ttlMinutes` is 5–60 (default 15).
+→ 201 `{ enrollmentId, token, expiresAt, installCommand, enrollCommand }`. `ttlMinutes` is 5–60 (default 15).
 
-What you should see: the token and the install command, **shown only once**. The Center stores only a
+What you should see: the **Install command**, **shown only once** (**Copy command**), with the time left before
+the token expires. The Center stores only a
 SHA-256 of the token. `GET /enrollments` lists tokens as `pending`, `used` or `expired`, never the
 token itself.
 
 ## 2. Install the agent on the host
 
-Run the install as root on the host. See [INSTALL.md](../INSTALL.md) for `install-agent.sh`
-(`--center-url`, `--token`, checksum and signature verification, systemd unit). The command the UI shows
-is the agent's own enroll step: `sudo ppanel-agent enroll --center <center> --token <token>`.
+Run the install command as root on the host. The UI shows the API's `installCommand`:
+
+```bash
+curl -fsSLO https://github.com/pepcompat/p-panel/releases/download/v<center version>/install-agent.sh \
+  && sudo bash install-agent.sh --center-url https://<center> --token <token> --version <center version>
+```
+
+It downloads `install-agent.sh` from the GitHub release of the Center's version (or from
+`PPANEL_AGENT_DOWNLOAD_BASE` when the Center sets a mirror), which verifies the agent binary, installs the
+systemd unit and enrolls. See [INSTALL.md](../INSTALL.md) for its options (`--pubkey` to make the signature
+mandatory, `--from-dir` for offline hosts, `--uninstall`). The API response also carries `enrollCommand`
+(`sudo ppanel-agent enroll --center <center> --token <token>`) for a host that already has the binary; the UI
+does not show it.
+
+**Centers installed with `--tls internal`:** the agent must trust Caddy's internal CA for the HTTPS enrollment
+call, and the UI command does not include it. Copy `/opt/ppanel/secrets/caddy-root.crt` from the Center to the
+host and add `--ca-file caddy-root.crt` to the command.
 
 What you should see in the UI: the server appears as **Enrolling → Online**. A server is `online` while
 heartbeats (every 15 s) are fresh, `stale` after 45 s without one and `offline` after 120 s.
@@ -65,16 +80,18 @@ Failure modes:
   **not** a network or firewall trust boundary.
 - Change name, environment or tags under **Server → Settings → Identity & labels → Save changes**
   (`PATCH /servers/:id` with `If-Match`; 409 `VERSION_CONFLICT` if someone else saved first).
-- **Server groups** are named groups with an optional environment: `GET /server-groups`,
-  `POST /server-groups { name, description?, environment? }`, then assign with
+- **Server groups** are named groups with an optional environment, managed under **Servers → Groups**
+  (`/servers/groups`; see [network-and-gateway.md](network-and-gateway.md#1-server-cards-and-groups)). API:
+  `GET /server-groups`, `POST /server-groups { name, description?, environment? }`, then assign with
   `PATCH /servers/:id { groupId }`.
 
 ## 4. Public and private addresses
 
 **Server → Network** shows the addresses the agent detected (public/private, IPv4/IPv6, interface,
-source) and the **Preferred management connection** (Auto, Private preferred, Private-only, Public
-preferred, Public-only). **Save connection policy** calls `PATCH /servers/:id { connectionPolicy }` with
-`If-Match`. Editing this metadata never changes netplan, interfaces, routes or the public IP.
+source), the management paths with their health, and the connection policy. The Center enforces the policy
+and **Run diagnostics** runs the read-only `network.diagnose` job; both are described in
+[network-and-gateway.md](network-and-gateway.md) §2 and §4. Editing this metadata never changes netplan,
+interfaces, routes or the public IP.
 
 ## 5. Certificate renewal
 
@@ -112,8 +129,7 @@ To clean up the host itself, remove the agent and its state directory as describ
 
 - **Rotate certificate…** in Server → Settings is shown but disabled (backend PROPOSED): there is no
   operator-triggered rotation endpoint. Renewal is automatic.
-- Server groups have no UI; use the API.
-- The connection policy is stored and audited but not yet enforced by the Center (planned for P9).
-  Address overrides (`source: override`) have no API yet, and **Run diagnostics** on the Network tab is
-  not implemented.
+- Address overrides (`source: override`) have no API yet.
+- The enrollment command shown in the UI never includes `--ca-file`; add it yourself for `--tls internal`
+  Centers (see §2).
 - Real-VM enrollment and network-drop tests are BLOCKED (container lab only, see `docs/TEST_REPORT.md`).

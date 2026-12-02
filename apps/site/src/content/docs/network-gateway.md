@@ -32,6 +32,11 @@ You choose per server which path its agent may use with the **connection policy*
 **Preferred management connection**). The policies and their safety rules are described in
 [Servers and fleet](/docs/servers).
 
+> **Warning** The standard install runs a single agent gateway listener, so the Center cannot tell a private
+> connection from a public one. Since 0.9.0-rc.4 it therefore refuses **Private-only** (422
+> `PRIVATE_PATH_UNVERIFIED`, reason `no_private_listener`) unless a private listener is configured. Use
+> **Private preferred** on a standard install.
+
 When the private path breaks under **Private-only**, the server goes stale and then offline, its workloads keep
 running, and no public connection is attempted. When the path comes back, the agent reconnects by itself.
 
@@ -110,19 +115,19 @@ addresses. Its routing config lives on that host, so it keeps serving while the 
 
 ## Common errors
 
-| Symptom                           | Meaning and fix                                                                  |
-| --------------------------------- | -------------------------------------------------------------------------------- |
-| 422 `PRIVATE_PATH_UNVERIFIED`     | No healthy private probe in 5 min; check the private endpoint and the VPC        |
-| 403 `CONNECTION_PATH_NOT_ALLOWED` | The agent used a path its policy forbids; expected right after a policy change   |
-| 422 `PROVIDER_AUTH_FAILED`        | The token is wrong or revoked; add a new integration                             |
-| 422 `INVENTORY_SERVER_UNRESOLVED` | A row matches no server, or more than one; fix the hostname or use the server ID |
-| 422 `NO_PRIVATE_ADDRESS`          | The gateway or target has no known private IPv4; sync or import inventory        |
-| 422 `DIAGNOSE_TARGET_NOT_ALLOWED` | The diagnostic target or port is outside the allowed set                         |
-| 409 `ROUTE_DOMAIN_TAKEN`          | The domain is already routed by a gateway                                        |
-| 422 `GATEWAY_TOO_MANY_ROUTES`     | A gateway holds at most 19 routes                                                |
-| 409 `SHADOW_TEST_REQUIRED`        | Run the shadow test before approving                                             |
-| Shadow test does not match        | Gateway and origin differ (status or body); fix the route before applying        |
-| Plan **failed** after apply       | The Nginx postcheck failed and the revision reverted; see the revision output    |
+| Symptom                           | Meaning and fix                                                                                                                                                                          |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 422 `PRIVATE_PATH_UNVERIFIED`     | No healthy private probe in 5 min; check the private endpoint and the VPC. With `details.reason: no_private_listener` the Center has no private gateway listener (see the warning above) |
+| 403 `CONNECTION_PATH_NOT_ALLOWED` | The agent used a path its policy forbids; expected right after a policy change                                                                                                           |
+| 422 `PROVIDER_AUTH_FAILED`        | The token is wrong or revoked; add a new integration                                                                                                                                     |
+| 422 `INVENTORY_SERVER_UNRESOLVED` | A row matches no server, or more than one; fix the hostname or use the server ID                                                                                                         |
+| 422 `NO_PRIVATE_ADDRESS`          | The gateway or target has no known private IPv4; sync or import inventory                                                                                                                |
+| 422 `DIAGNOSE_TARGET_NOT_ALLOWED` | The diagnostic target or port is outside the allowed set                                                                                                                                 |
+| 409 `ROUTE_DOMAIN_TAKEN`          | The domain is already routed by a gateway                                                                                                                                                |
+| 422 `GATEWAY_TOO_MANY_ROUTES`     | A gateway holds at most 19 routes                                                                                                                                                        |
+| 409 `SHADOW_TEST_REQUIRED`        | Run the shadow test before approving                                                                                                                                                     |
+| Shadow test does not match        | Gateway and origin differ (status or body); fix the route before applying                                                                                                                |
+| Plan **failed** after apply       | The Nginx postcheck failed and the revision reverted; see the revision output                                                                                                            |
 
 ## Limitations
 

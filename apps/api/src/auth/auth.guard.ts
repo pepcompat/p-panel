@@ -1,23 +1,27 @@
-import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/common';
+import { type CanActivate, type ExecutionContext, Inject, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import type { Permission } from '@ppanel/shared-contracts';
+import { ERROR_CODES, type Permission } from '@ppanel/shared-contracts';
 import type { Request, Response } from 'express';
 import { decodeProtectedHeader } from 'jose';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/app-error';
-import { IS_PUBLIC, PERMISSION } from '../common/decorators';
+import { ALLOW_WITHOUT_MFA, IS_PUBLIC, PERMISSION } from '../common/decorators';
 import { PrismaService } from '../common/prisma.service';
 import type { AuthUser } from '../common/principal';
 import { requestContext } from '../common/request-context';
+import { APP_CONFIG, type AppConfig } from '../config/config';
 import { McpInvocationsService } from '../mcp/mcp-invocations.service';
 import { routeDecision } from '../mcp/mcp-rights';
 import { McpRightsService } from '../mcp/mcp-rights.service';
 import { AuthzService } from './authz.service';
+import { MfaService } from './mfa.service';
 import { type AccessClaims, TokenService } from './token.service';
 
 /**
  * Global guard: validates the bearer access token on every non-public route
  * (signature, audience, expiry, live session, active user), then the coarse permission.
+ * 0.9.0-rc.4: with PPANEL_REQUIRE_MFA a user session without a confirmed TOTP factor is
+ * enrollment-only — 403 MFA_ENROLLMENT_REQUIRED outside `@AllowWithoutMfa()` routes.
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -29,6 +33,8 @@ export class AuthGuard implements CanActivate {
     private readonly audit: AuditService,
     private readonly mcpRights: McpRightsService,
     private readonly invocations: McpInvocationsService,
+    private readonly mfa: MfaService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -36,6 +42,14 @@ export class AuthGuard implements CanActivate {
     if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets)) return true;
     const req = ctx.switchToHttp().getRequest<Request & { user?: AuthUser }>();
     req.user = await this.authenticate(req);
+    if (
+      req.user.mfaEnrollmentRequired &&
+      !this.reflector.getAllAndOverride<boolean>(ALLOW_WITHOUT_MFA, targets)
+    )
+      throw AppError.forbidden(
+        'Set up two-factor authentication before using pPanel',
+        ERROR_CODES.MFA_ENROLLMENT_REQUIRED,
+      );
     const perm = this.reflector.getAllAndOverride<Permission | undefined>(PERMISSION, targets);
     if (req.user.mcp) await this.mcpGate(req, ctx.switchToHttp().getResponse<Response>(), perm);
     if (perm && !this.authz.hasAnywhere(req.user, perm)) {
@@ -122,12 +136,17 @@ export class AuthGuard implements CanActivate {
       select: { id: true, email: true, status: true, roleBindings: true },
     });
     if (!user || user.status !== 'active') throw AppError.unauthenticated();
+    // Only tokens issued to a user without MFA carry `mfe`; the factor is re-read for them alone, so
+    // the session works right after TOTP confirmation (refresh then drops the claim).
+    const mfaEnrollmentRequired =
+      this.config.requireMfa && claims.mfe === true && !(await this.mfa.isEnabled(user.id));
     return {
       id: user.id,
       email: user.email,
       sessionId: claims.sid,
       amr: claims.amr ?? [],
       bindings: user.roleBindings,
+      ...(mfaEnrollmentRequired ? { mfaEnrollmentRequired: true } : {}),
     };
   }
 }

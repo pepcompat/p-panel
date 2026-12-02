@@ -99,7 +99,7 @@ secret; changing the master key is a manual re-encryption task (out of scope for
 ### Quick install (one line, 0.9.0-rc.3+)
 
 ```bash
-curl -fsSLO https://github.com/pepcompat/p-panel/releases/download/v0.9.0-rc.3/get-ppanel.sh && sudo bash get-ppanel.sh --domain panel.example.com --tls ops@example.com --install-docker
+curl -fsSLO https://github.com/pepcompat/p-panel/releases/download/v0.9.0-rc.4/get-ppanel.sh && sudo bash get-ppanel.sh --domain panel.example.com --tls ops@example.com --install-docker
 ```
 
 `get-ppanel.sh` installs the release it was published with. It is downloaded first and then run, never piped into a
@@ -128,7 +128,7 @@ Without a public domain, use `--tls internal`. The manual steps below do the sam
 ### Manual install
 
 ```bash
-VERSION=0.9.0-rc.3
+VERSION=0.9.0-rc.4
 BASE=https://github.com/pepcompat/p-panel/releases/download/v$VERSION
 curl -fsSLO $BASE/ppanel-center-$VERSION.tar.gz -O $BASE/SHA256SUMS -O $BASE/SHA256SUMS.sig -O $BASE/ppanel-release.pub
 sha256sum -c --ignore-missing SHA256SUMS                       # mandatory
@@ -160,9 +160,12 @@ Options: `--with-mcp` (or `PPANEL_ENABLE_MCP=1`; see below), `--tls internal` (C
 `--image-prefix ''` (locally built images `ppanel-api:<v>`), `--no-start`, `--dir`. Re-running `install.sh`
 converges the stack and never changes the installed version (`upgrade.sh <version>` does that).
 
-**First boot**: open `https://<domain>/setup`, enter the setup token, create the owner (platform owner role),
-then immediately enable **TOTP 2FA** for the owner (Settings → Security). Create further users with least
-privilege. The dev seed users (`dev`/`superadmin`/`admin`/`user1`) are **never** created by the installer.
+**First boot**: open `https://<domain>/setup`, enter the setup token, create the owner (platform owner role)
+and sign in. You are taken straight to **TOTP 2FA** setup, and it cannot be skipped: since 0.9.0-rc.4 the Center enforces
+enrolment in production (`PPANEL_REQUIRE_MFA`, empty = on). Until a user has confirmed TOTP, every API route except
+`GET /auth/me`, TOTP setup/confirm and sign-out answers 403 `MFA_ENROLLMENT_REQUIRED`; every further user you create
+goes through the same setup at their first sign-in. `PPANEL_REQUIRE_MFA=false` in `.env` turns this off (not
+recommended). Create further users with least privilege. The dev seed users (`dev`/`superadmin`/`admin`/`user1`) are **never** created by the installer.
 
 Day-2: `cd /opt/ppanel && sudo docker compose ps | logs -f api`. Observability (Prometheus + Loki, pinned):
 set `COMPOSE_PROFILES=observability` in `.env` and `sudo docker compose up -d`. Without it, metric series and
@@ -207,8 +210,8 @@ On each managed host, with a fresh enrollment token:
 
 ```bash
 # the command shown by Servers → Enroll (installCommand):
-curl -fsSLO https://github.com/pepcompat/p-panel/releases/download/v0.9.0-rc.3/install-agent.sh \
-  && sudo bash install-agent.sh --center-url https://panel.example.com --token ppe_… --version 0.9.0-rc.3
+curl -fsSLO https://github.com/pepcompat/p-panel/releases/download/v0.9.0-rc.4/install-agent.sh \
+  && sudo bash install-agent.sh --center-url https://panel.example.com --token ppe_… --version 0.9.0-rc.4
 # signed releases: add --pubkey ppanel-release.pub (published with the release) to make the signature mandatory
 # Center installed with --tls internal: add --ca-file caddy-root.crt (copy of /opt/ppanel/secrets/caddy-root.crt)
 ```

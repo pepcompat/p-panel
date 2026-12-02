@@ -65,20 +65,20 @@ The last Platform Owner binding cannot be removed (409 `LAST_OWNER`).
 
 ### Add a user
 
-There is no user creation form in the UI in this release. The owner account is created at first boot (see
-[First login](/docs/first-login)). Create further users with the API, as a Platform Owner with a fresh 2FA code:
+The owner account is created at first boot (see [First login](/docs/first-login)). Add everyone else from the UI.
+You need `users.manage` (Platform Owner) on a global binding and a fresh 2FA code.
 
-```http
-POST /api/v1/users
-Authorization: Bearer <access token>
-X-Step-Up: <token>
-Content-Type: application/json
+1. Open **Settings → Users & roles** and click **+ Add user**.
+2. Enter the **Display name**, the **Email** and an **Initial password** of at least 12 characters (at most 256).
+3. Optionally choose an **Initial role**, its **Scope** and **Scope target**. Leave **No role yet** to add
+   bindings later; until then the user has no permissions.
+4. Enter a 2FA code and click **Create user**. The new user appears in the list with the binding you chose.
 
-{ "email": "dev@example.com", "displayName": "Dev Example", "password": "…",
-  "bindings": [{ "roleKey": "deployer", "scopeType": "environment", "scopeId": "uat" }] }
-```
+Share the initial password with the person over a secure channel. They will be asked to set up two-factor
+authentication when they first sign in.
 
-Ask each new user to sign in and set up 2FA right away.
+If the email is already used you see **A user with this email already exists** (409). If the 2FA code is refused,
+enter a fresh code and try again.
 
 ## Two-factor authentication
 
@@ -113,14 +113,15 @@ and in `meta.requestId`.
 
 | Error                  | Meaning and fix                                                           |
 | ---------------------- | ------------------------------------------------------------------------- |
-| 403 `STEP_UP_REQUIRED` | Changing users or bindings needs a fresh 2FA code every time              |
+| 403 `STEP_UP_REQUIRED` | Adding users or changing bindings needs a fresh 2FA code every time       |
 | 403 `MFA_REQUIRED`     | Set up 2FA under **Settings → Security** first                            |
 | 403 on any page        | Your bindings lack the permission named on the page; ask a Platform Owner |
 | 409 `LAST_OWNER`       | Keep at least one Platform Owner                                          |
+| 409 `CONFLICT`         | A user with this email already exists                                     |
 
 ## Limitations
 
-- No user creation, deactivation or password reset in the UI; there is no route to change a user's status.
+- No user deactivation or password reset, in the UI or the API; there is no route to change a user's status.
 - Custom roles are not supported; only the four built-in roles.
 
 ## API
@@ -130,7 +131,7 @@ Paths are relative to `/api/v1`.
 ```http
 GET    /auth/me
 GET    /users
-POST   /users                         X-Step-Up: <token>
+POST   /users                         X-Step-Up: <token>   { "email", "displayName", "password", "bindings"? }
 POST   /users/:id/role-bindings       X-Step-Up: <token>   { "roleKey": "viewer", "scopeType": "global" }
 DELETE /role-bindings/:id             X-Step-Up: <token>
 GET    /audit-events?action=deployments.&created_at[gte]=2026-12-01T00:00:00Z&result=denied

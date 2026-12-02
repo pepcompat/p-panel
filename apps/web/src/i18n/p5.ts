@@ -229,7 +229,7 @@ export const p5En = {
   'rule.empty': 'No alert rules yet',
   'rule.enabled': 'enabled',
   'rule.disabled': 'disabled',
-  'rule.reserved': 'reserved for P6',
+  'rule.reserved': 'not available',
   'rule.conflict': 'This rule was changed by someone else. Close, reload and try again.',
   'rule.forSec': 'for {sec}s',
   'rule.col.name': 'Rule',
@@ -251,7 +251,8 @@ export const p5En = {
     'Fires when the current container is not running / unhealthy, or the last deployment needs manual recovery.',
   'rule.kindHint.log_dropped':
     'Fires when an agent reports dropped log entries in the last window.',
-  'rule.kindHint.backup_failed': 'Fires when a backup run fails or a policy misses its schedule.',
+  'rule.kindHint.backup_failed':
+    'Fires when the latest backup run of a policy failed or expired, or its verification failed.',
   'rule.scope.global': 'All servers in scope',
   'rule.scope.environment': 'Environment',
   'rule.scope.server': 'Server',
@@ -553,7 +554,7 @@ export const p5Th: Record<P5Key, string> = {
   'rule.empty': 'ยังไม่มีกฎแจ้งเตือน',
   'rule.enabled': 'เปิดใช้',
   'rule.disabled': 'ปิดใช้',
-  'rule.reserved': 'สงวนไว้สำหรับ P6',
+  'rule.reserved': 'ยังไม่พร้อมใช้งาน',
   'rule.conflict': 'กฎนี้ถูกแก้ไขโดยผู้อื่น ปิด โหลดใหม่ แล้วลองอีกครั้ง',
   'rule.forSec': 'นาน {sec} วินาที',
   'rule.col.name': 'กฎ',
@@ -573,7 +574,8 @@ export const p5Th: Record<P5Key, string> = {
   'rule.kindHint.app_down':
     'ทำงานเมื่อ container ปัจจุบันไม่ทำงาน/ไม่ healthy หรือ deployment ล่าสุดต้องกู้คืนด้วยมือ',
   'rule.kindHint.log_dropped': 'ทำงานเมื่อ agent รายงานว่ามี log ถูกทิ้งในช่วงล่าสุด',
-  'rule.kindHint.backup_failed': 'แจ้งเตือนเมื่อการสำรองข้อมูลล้มเหลวหรือ policy พลาดรอบที่กำหนด',
+  'rule.kindHint.backup_failed':
+    'แจ้งเตือนเมื่อการสำรองข้อมูลรอบล่าสุดของ policy ล้มเหลวหรือหมดเวลา หรือการตรวจสอบไม่ผ่าน',
   'rule.scope.global': 'ทุก server ใน scope',
   'rule.scope.environment': 'Environment',
   'rule.scope.server': 'Server',

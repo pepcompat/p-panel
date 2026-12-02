@@ -1,4 +1,4 @@
-# pPanel Center — recovery runbook (P6.06, updated for 0.9.0-rc.1 / P14-06)
+# pPanel Center — recovery runbook (P6.06, updated for 0.9.0-rc.4)
 
 This runbook covers the loss of the **Center** (API + PostgreSQL). Managed servers keep running
 their applications during a Center outage. Agents queue telemetry locally and reconnect on their own.
@@ -62,21 +62,32 @@ maintenance identity (`scripts/backup/maintenance.sh`).
 
 ## 3. Taking Center backups
 
+On an installed Center (`/opt/ppanel`, `docs/INSTALL.md`) use the shipped wrapper. It reads
+`PPANEL_CENTER_BACKUP_REPO` and `PPANEL_CENTER_BACKUP_PASSWORD` from the environment or `/opt/ppanel/.env`,
+points `DATABASE_URL` at the loopback-published PostgreSQL (`127.0.0.1:${PPANEL_DB_LOCAL_PORT:-55432}`) and runs
+the bundled `/opt/ppanel/lib/center-backup.sh`:
+
 ```bash
 # once: initialise the separate Center repository (maintenance identity for rest-server)
-PPANEL_CENTER_BACKUP_REPO=rest:https://center:<pw>@backup.internal:8000/center/ \
-PPANEL_CENTER_BACKUP_PASSWORD=<escrowed> scripts/backup/center-backup.sh init
+sudo PPANEL_CENTER_BACKUP_REPO=rest:https://center:<pw>@backup.internal:8000/center/ \
+  PPANEL_CENTER_BACKUP_PASSWORD=<escrowed> /opt/ppanel/backup-center.sh restic init
 
 # schedule this (systemd timer / cron), e.g. hourly
-DATABASE_URL=postgresql://…/ppanel?schema=public \
-PPANEL_CENTER_BACKUP_REPO=… PPANEL_CENTER_BACKUP_PASSWORD=… \
-PPANEL_CENTER_ENV_FILE=/etc/ppanel/center.env \
-scripts/backup/center-backup.sh            # prints {"snapshot":…,"dumpBytes":…,"totalMs":…}
+sudo /opt/ppanel/backup-center.sh restic          # prints {"snapshot":…,"dumpBytes":…,"totalMs":…}
+sudo /opt/ppanel/backup-center.sh restic snapshots
+
+# a local plain-SQL dump (the same format upgrade.sh takes before an upgrade); not a substitute for restic
+sudo /opt/ppanel/backup-center.sh dump            # → /opt/ppanel/backups/center-<v>-<ts>.sql.gz (0600)
 ```
 
-The script uses host `pg_dump`/`psql`/`restic` when they are on `PATH`. Otherwise it uses pinned
-Docker images (`postgres:16.6-alpine`, `restic/restic:0.17.3`). Secrets reach the tools only through
-environment variables. `pg_dump` must be the same major version as the server (16) or newer.
+If you keep `PPANEL_CENTER_BACKUP_PASSWORD` in `.env` for the schedule, it is still escrow material (§2): the
+`.env` itself is never backed up (only `center.env.sanitized`). From a source checkout (development) the same
+script is `scripts/backup/center-backup.sh` with `DATABASE_URL`, `PPANEL_CENTER_BACKUP_REPO`,
+`PPANEL_CENTER_BACKUP_PASSWORD` and `PPANEL_CENTER_ENV_FILE` set by hand.
+
+The scripts use host `pg_dump`/`psql`/`restic` when they are on `PATH`. Otherwise they use pinned
+Docker images (`postgres:16.6-alpine`, `restic/restic:0.17.3`, host network on Linux). Secrets reach the tools
+only through environment variables. `pg_dump` must be the same major version as the server (16) or newer.
 
 ## 4. Data-loss window
 
@@ -94,28 +105,66 @@ environment variables. `pg_dump` must be the same major version as the server (1
 
 ## 5. Recovery procedure
 
-Timings were measured in the lab on 2026-11-23 (Docker Desktop, PostgreSQL 16.6, local restic
-repository). Scale them with DB size.
+Two procedures work on an installed Center. Both are derived from the shipped scripts
+(`install.sh`, `rollback.sh`, `lib/center-restore.sh`); neither has been run end to end on an installed host
+yet (the automated proof below uses a source checkout). Rehearse on a disposable host before you rely on them.
 
-| Step | Action                                                                                                                                                                                                                                                                                                                                                                                | Lab timing                                                                                                             |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| 1    | Provision the new Center host. Install the **same pPanel version** as the backup (`migrations.txt` in the snapshot lists the applied migrations)                                                                                                                                                                                                                                      | —                                                                                                                      |
-| 2    | Fetch the escrow: `PPANEL_MASTER_KEY`, `PPANEL_CENTER_BACKUP_PASSWORD`, repo URL                                                                                                                                                                                                                                                                                                      | operator                                                                                                               |
-| 3    | Create an **empty** database: `CREATE DATABASE ppanel_recovered;`                                                                                                                                                                                                                                                                                                                     | < 1 s                                                                                                                  |
-| 4    | `scripts/backup/center-backup.sh snapshots` to pick a snapshot (or use `latest`)                                                                                                                                                                                                                                                                                                      | ~2 s                                                                                                                   |
-| 5    | `scripts/backup/center-restore.sh <snapshot> postgresql://…/ppanel_recovered?schema=public`. This restores, verifies the dump sha256, refuses a non-empty target, runs `pg_restore --single-transaction --exit-on-error`, counts users / servers / CA keys / in-flight jobs and runs `prisma migrate status`                                                                          | dev DB (495 KB dump, 25 users, 24 servers): **4.2 s** total (fetch 1.1 s, pg_restore 1.0 s). P6-T05 test DB: **3.6 s** |
-| 6    | If `migrationStatus` is `pending_or_failed` because the new code is newer, run `DATABASE_URL=… pnpm --filter @ppanel/api prisma:migrate`                                                                                                                                                                                                                                              | ~2 s                                                                                                                   |
-| 7    | Rebuild `.env` from `center.env.sanitized` plus the escrowed secrets. Use the **same** `PPANEL_MASTER_KEY`. Set `DATABASE_URL` to the recovered DB                                                                                                                                                                                                                                    | operator                                                                                                               |
-| 8    | Start the API. Boot decrypts the CA private key with the master key: a wrong key fails the boot                                                                                                                                                                                                                                                                                       | ~2 s                                                                                                                   |
-| 9    | Verify: login with TOTP (MFA secrets decrypt). Check `GET /servers`. Agents reconnect within one heartbeat with their **current certificates**: same CA, so no re-enrollment. A recovery export works (repo passwords decrypt)                                                                                                                                                        | 1–2 heartbeat intervals                                                                                                |
-| 9b   | 0.9+: verify the P9–P13 secrets decrypt — an SSH credential test (`POST /servers/:id/ssh/endpoints/test` + a grant), a provider integration sync, a managed-DB operation that needs its stored credential, and (MCP enabled) `GET https://<domain>/.well-known/oauth-protected-resource/mcp` + a client_credentials token + `tools/list` (JWKS served from the restored signing keys) | minutes                                                                                                                |
-| 10   | Point DNS / the gateway address at the new host if it changed. Agents use `PPANEL_PUBLIC_GATEWAY_URL` from their config; the gateway TLS certificate is re-issued from the restored CA for `PPANEL_GATEWAY_HOSTNAMES`                                                                                                                                                                 | DNS TTL                                                                                                                |
-| 11   | Review workflows that ended `expired` / `failed` / `requires_manual_recovery` and re-run them deliberately. Check the backup policies' next runs (a missed slot runs **once**)                                                                                                                                                                                                        | operator                                                                                                               |
+**Rules for both:** install the **same pPanel version** the backup was taken with (`migrations.txt` in a restic
+snapshot, `version` in the `backup-center.sh dump` output and file name), and use the **same**
+`PPANEL_MASTER_KEY` from the escrow. A wrong key fails the API boot (the CA private key does not decrypt).
+
+### 5.1 New host from a restic snapshot
+
+| Step | Action                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | Fetch the escrow: `PPANEL_MASTER_KEY`, `PPANEL_CENTER_BACKUP_PASSWORD`, the Center repository URL (and `PPANEL_MCP_SERVICE_SECRET`, `PPANEL_CATALOG_TRUSTED_KEYS` when used)                                                                                                                                                                                                                                      |
+| 2    | Install the same version **without starting it**: `sudo bash get-ppanel.sh --version <v> --domain <domain> --tls <email or internal> --no-start` (or `install.sh … --no-start` from the verified bundle). This writes `/opt/ppanel` and a new `.env` with freshly generated secrets; nothing runs yet                                                                                                             |
+| 3    | Edit `/opt/ppanel/.env` (0600): put the escrowed `PPANEL_MASTER_KEY` (and MCP / catalog values) in place of the generated ones, and copy the non-secret settings you need from the snapshot's `center.env.sanitized` (step 5 can keep it with `PPANEL_RESTORE_KEEP_DIR`). Keep the generated `POSTGRES_PASSWORD`                                                                                                  |
+| 4    | Start only PostgreSQL: `cd /opt/ppanel && sudo docker compose up -d --wait postgres`. Its `ppanel` database is empty because the API has never started                                                                                                                                                                                                                                                            |
+| 5    | Restore into it: `sudo PPANEL_CENTER_BACKUP_REPO=… PPANEL_CENTER_BACKUP_PASSWORD=… PPANEL_SKIP_MIGRATION_STATUS=1 /opt/ppanel/lib/center-restore.sh <snapshot or latest> "postgresql://ppanel:<POSTGRES_PASSWORD>@127.0.0.1:55432/ppanel"`. It verifies the dump sha256, refuses a non-empty target, runs `pg_restore --single-transaction --exit-on-error` and counts users / servers / CA keys / in-flight jobs |
+| 6    | Start the stack: re-run `sudo /opt/ppanel/install.sh` (idempotent: keeps `.env`, starts the stack and, with `--tls internal`, exports Caddy's root CA to `secrets/caddy-root.crt`), or `sudo docker compose up -d --wait`. The API container applies any pending migrations (`prisma migrate deploy`) before it serves                                                                                            |
+| 7    | Verify and re-establish agents: steps 9–11 below                                                                                                                                                                                                                                                                                                                                                                  |
+
+`PPANEL_SKIP_MIGRATION_STATUS=1` is needed on an installed host: without it `center-restore.sh` looks for a
+source checkout (`apps/api`, `pnpm`) to run `prisma migrate status`, cannot find one and reports
+`migrationStatus: "pending_or_failed"` with a `pnpm` hint that does not apply. To check migrations on the
+installed Center instead, run `sudo docker compose run --rm --no-deps -T api migrate-status` before step 6.
+The target URL contains the database password on the script's command line; run it as root on the Center
+host only.
+
+### 5.2 From a `backup-center.sh dump` file (same host, or a new host with the same version)
+
+`rollback.sh` restores a plain dump in place: schema reset plus the dump in one transaction, then it starts the
+stack and checks the version.
+
+```bash
+# new host only: install the same version with --no-start and put the escrowed PPANEL_MASTER_KEY into .env first
+sudo /opt/ppanel/rollback.sh /path/to/center-<v>-<ts>.sql.gz <v> --yes
+```
+
+Give the version that is installed (`PPANEL_VERSION` in `.env`) and that the dump was taken with. It first
+takes a safety dump of the current database (`backups/pre-rollback-<v>-<ts>.sql.gz`). A plain dump has no
+`.release.tar.gz` next to it, so the script warns, keeps the current compose files and image pins, and cannot
+compare master keys for you: check the key yourself. Everything written to the current database after the
+dump is lost (it stays in the safety dump).
+
+### 5.3 After either procedure
+
+Lab timings were measured with the source-checkout scripts on 2026-11-23 (Docker Desktop, PostgreSQL 16.6,
+local restic repository): restore of a 495 KB dump (25 users, 24 servers) **4.2 s** total (fetch 1.1 s,
+pg_restore 1.0 s); P6-T05 test DB **3.6 s**. Scale them with DB size.
+
+| Step | Action                                                                                                                                                                                                                                                                                                                                                                                                                   | Lab timing              |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------- |
+| 9    | Verify: login with TOTP (MFA secrets decrypt). Check `GET /servers`. Agents reconnect within one heartbeat with their **current certificates**: same CA, so no re-enrollment. A recovery export works (repo passwords decrypt)                                                                                                                                                                                           | 1–2 heartbeat intervals |
+| 9b   | 0.9+: verify the P9–P13 secrets decrypt — an SSH credential test (`POST /servers/:id/ssh/endpoints/test` + a grant), a provider integration sync, a managed-DB operation that needs its stored credential, and (MCP enabled) `GET https://<domain>/.well-known/oauth-protected-resource/mcp` + a client_credentials token + `tools/list` (JWKS served from the restored signing keys)                                    | minutes                 |
+| 10   | Point DNS / the gateway address at the new host if it changed. Agents use `PPANEL_PUBLIC_GATEWAY_URL` from their config; the gateway TLS certificate is re-issued from the restored CA for `PPANEL_GATEWAY_HOSTNAMES`. With `--tls internal`, the new host has a new Caddy root CA (`/opt/ppanel/secrets/caddy-root.crt`, written by `install.sh`): use the new file for future `install-agent.sh --ca-file` enrollments | DNS TTL                 |
+| 11   | Review workflows that ended `expired` / `failed` / `requires_manual_recovery` and re-run them deliberately. Check the backup policies' next runs (a missed slot runs **once**)                                                                                                                                                                                                                                           | operator                |
 
 Backup timings: dev Center DB **2.9 s** (pg_dump 0.8 s). P6-T05 test DB **2.0 s**.
 
-Automated proof (P6-T05): `apps/api/test/integration/center-recovery.spec.ts` backs up the Center
-DB, restores it into a fresh `ppanel_recovered`, and boots a second API on it with the same master
+Automated proof (P6-T05, source checkout, not an installed host): `apps/api/test/integration/center-recovery.spec.ts`
+backs up the Center DB, restores it into a fresh `ppanel_recovered`, and boots a second API on it with the same master
 key. It then asserts:
 
 - the CA key decrypts;

@@ -20,9 +20,11 @@ Diagnostics and probes are read-only; Gateway changes are Nginx revisions on the
 
 ## 2. Management paths and connection policy
 
-The Center can listen on a public and a private management path (`PPANEL_GATEWAY_LISTENERS`,
-`PPANEL_PUBLIC_GATEWAY_URL`, `PPANEL_PRIVATE_GATEWAY_URL`; see [INSTALL.md](../INSTALL.md)). Agents learn the
-endpoints at enrollment and from every heartbeat, probe each one every 60 s and report the results.
+The Center advertises a public and, optionally, a private management endpoint (`PPANEL_PUBLIC_GATEWAY_URL`,
+`PPANEL_PRIVATE_GATEWAY_URL`; see [INSTALL.md](../INSTALL.md)). Agents learn the endpoints at enrollment and
+from every heartbeat, probe each one every 60 s and report the results. In the release both endpoints reach
+the same `:4443` listener; separate labelled listeners (`PPANEL_GATEWAY_LISTENERS`) are a lab/dev option
+([NETWORK_TOPOLOGY.md](../NETWORK_TOPOLOGY.md) §4).
 
 | Policy              | Agent dials          | Notes                                              |
 | ------------------- | -------------------- | -------------------------------------------------- |
@@ -36,6 +38,11 @@ Change it on **Server → Network → Connection policy** (`PATCH /servers/:id {
 needs `servers.operate`, step-up in production). Switching to `private_only` is refused with 422
 `PRIVATE_PATH_UNVERIFIED` unless the agent reported a healthy private probe in the last 5 minutes. A request
 on a path the policy forbids gets 403 `CONNECTION_PATH_NOT_ALLOWED` (audited).
+
+**Release installs: do not use `private_only`.** With the single release listener the Center labels every
+agent request `public`, so a `private_only` server is refused (403 `CONNECTION_PATH_NOT_ALLOWED`) on everything
+except the probe and goes offline until you change the policy back. The fail-closed behaviour below was
+verified in the lab with separate listeners.
 
 **What you should see when the private path breaks under `private_only`:** the server goes stale, then
 offline; workloads keep running; no public connection is attempted. When the path returns the agent

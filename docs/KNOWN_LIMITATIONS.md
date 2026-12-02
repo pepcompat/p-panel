@@ -1,4 +1,4 @@
-# Known limitations — pPanel 0.9.0-rc.3
+# Known limitations — pPanel 0.9.0-rc.4
 
 This list is part of the P14 gate (`docs/CERTIFICATION.md`). Nothing here is hidden behind a PASS. "BLOCKED" means
 the work needs something outside the lab (credentials, public DNS, real machines) and was not attempted.
@@ -33,6 +33,17 @@ These need an explicit sign-off before a production release (`CERTIFICATION.md` 
 - **No high availability.** Managed sites keep serving while the Center is down (P7-T01, P14-T1), but the Center,
   the MCP server and the Gateway (:4443/:4444) are single instances. **A Gateway outage is an outage for every
   gateway-routed domain** (P14-T2); Direct-mode domains are unaffected. Keep critical domains on Direct routing.
+- Connection policy `private_only` needs a private agent gateway listener. The standard install runs one listener,
+  so since 0.9.0-rc.4 the Center refuses `private_only` there (422 `PRIVATE_PATH_UNVERIFIED`, reason
+  `no_private_listener`); use `private_preferred`. Earlier releases accepted it and then refused every agent
+  request.
+- Agents enrolling into a Center installed with `--tls internal` must be given Caddy's root CA
+  (`install-agent.sh --ca-file`, copy `/opt/ppanel/secrets/caddy-root.crt`); the enrollment command shown in the
+  UI does not include it.
+- Center restore on an installed host is a manual, untested procedure (`RECOVERY_RUNBOOK.md` §5): it needs
+  `PPANEL_SKIP_MIGRATION_STATUS=1` for `center-restore.sh`, takes the database URL with its password on the
+  command line, and `backup-center.sh` has no restore subcommand.
+- Users cannot be deactivated and passwords cannot be reset, in the UI or the API.
 - Server revoke and connection policy `private_only` need step-up 2FA, not a second person (SEC-P14-02, accepted).
   `private_only` also needs a healthy private probe from the last 5 minutes.
 - A firewall rollout that would cut the SSH or Center path is refused (422). A change that still loses the agent
@@ -65,4 +76,5 @@ These need an explicit sign-off before a production release (`CERTIFICATION.md` 
   host. Locally it fails on macOS Docker Desktop (restic EIO on `/var/folders` bind mounts); CI on Linux passes.
 - UI journeys J03, J04, J06–J10 and J12 are covered by mock-mode Playwright specs plus real-API lab scripts, not by
   UI runs against the real API.
-- The dev seeder's users have no 2FA (development only; production first boot enforces TOTP).
+- The dev seeder's users have no 2FA (development only). Production enforces TOTP enrolment since 0.9.0-rc.4
+  (`PPANEL_REQUIRE_MFA`, default on in production): a user without TOTP can only set it up or sign out.

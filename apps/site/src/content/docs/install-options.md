@@ -103,8 +103,8 @@ For a host without internet access:
 
    ```bash
    for i in ppanel-api ppanel-web; do
-     docker pull ghcr.io/pepcompat/$i:0.9.0-rc.3
-     docker save -o $i-0.9.0-rc.3.tar ghcr.io/pepcompat/$i:0.9.0-rc.3
+     docker pull ghcr.io/pepcompat/$i:0.9.0-rc.4
+     docker save -o $i-0.9.0-rc.4.tar ghcr.io/pepcompat/$i:0.9.0-rc.4
    done
    ```
 
@@ -119,7 +119,7 @@ sudo bash get-ppanel.sh --from-dir /root/ppanel-release \
 `--from-dir` skips the download but still verifies the checksum. `--images-dir` is passed to `install.sh`,
 which loads the images before it pins them. Docker itself must already be installed.
 
-For an internal HTTPS mirror instead, use `--download-base https://mirror.example.com/ppanel/v0.9.0-rc.3`.
+For an internal HTTPS mirror instead, use `--download-base https://mirror.example.com/ppanel/v0.9.0-rc.4`.
 To make enrollment commands download `install-agent.sh` from your mirror too, set
 `PPANEL_AGENT_DOWNLOAD_BASE` in `/opt/ppanel/.env` and run `sudo docker compose up -d --wait`.
 

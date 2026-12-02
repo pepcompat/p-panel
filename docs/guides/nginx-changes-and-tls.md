@@ -63,8 +63,10 @@ X-Step-Up: <stepUpToken>
 
 Rules: approver ≠ creator (`APPROVER_IS_CREATOR`), planHash must match (`PLAN_HASH_MISMATCH`), single use,
 expires 60 minutes after approval (`APPROVAL_EXPIRED`). A second approval of the same unexpired plan →
-409 `APPROVAL_ALREADY_EXISTS`. Nginx revision approvals are made from the application's Nginx tab; the
-**Approvals** page does not list them.
+409 `APPROVAL_ALREADY_EXISTS`. Since 0.9.0-rc.2 the **Approvals** page lists Nginx revisions awaiting
+approval across the fleet (**Nginx revisions awaiting approval**, `GET /nginx-revisions?status=awaiting_approval`,
+scoped by `nginx.read`) with a **Review** link. The approval itself is still made on the application's Nginx
+tab, where the diff and the step-up prompt are.
 
 ## 5. Apply
 
@@ -116,5 +118,5 @@ and reloads before accepting new jobs, as long as every file is still the origin
 - No TLS status or certificate-expiry view for Nginx sites (feature F-NGX-01 is PROPOSED); check expiry on
   the host or with your own monitoring.
 - ACME / HTTPS issuance: BLOCKED (see above).
-- No fleet-wide revision list; approvals for revisions are made per application.
+- Revisions are approved on each application's Nginx tab; the Approvals page only lists them and links there.
 - Discovered and Observed applications are read-only: adopt them first.

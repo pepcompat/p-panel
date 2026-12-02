@@ -40,6 +40,8 @@ paths = [
   '''^apps/web/tests/unit/p10\.test\.tsx$''',
   # P13: fake MCP service secrets / a fake (unsigned) JWT in tests, and idempotency keys in the web mock.
   '''^apps/api/test/integration/p13-mcp\.spec\.ts$''',
+  # 0.9.0-rc.4: same fixed MCP service-secret fixture as p13-mcp.spec (in-memory test Center only)
+  '''^apps/api/test/integration/p14c-mfa\.spec\.ts$''',
   '''^apps/mcp/test/unit\.spec\.ts$''',
   '''^apps/web/src/mocks/p13-routes\.ts$''',
 ]

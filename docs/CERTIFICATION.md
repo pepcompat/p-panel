@@ -155,3 +155,11 @@ python3 -I scripts/security/scan-artifacts.py --report docs/evidence/<date>/cert
 
 The run takes about 90 minutes and needs about 10 GB free on the Docker VM disk, more for p8-upgrade (§2.2). It is
 lab only: never point it at a real host.
+
+## 6. 0.9.0-rc.2
+
+0.9.0-rc.2 adds the gap closure in `RELEASE_NOTES.md`: additive API fields, one read route and UI forms over existing
+routes, with no migration and no agent change. It was verified with lint, typecheck, unit (API 300, MCP 45, web
+310), integration (263 passed; the known local P6-T05 EIO), security (172, including an authz probe for the new
+route), mock Playwright and CI. The lab E2E suites were not re-run, because rc.2 changes neither the agent nor any
+job path. The §1 verdict and the exceptions in §3 carry over unchanged.

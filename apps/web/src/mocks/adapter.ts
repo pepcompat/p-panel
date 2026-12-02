@@ -233,7 +233,7 @@ function audit(
     id: rid(),
     actorId: actor?.id ?? null,
     actorType: actor ? 'user' : 'system',
-    actorLabel: actor?.displayName ?? 'system',
+    actorLabel: actor?.displayName ?? null,
     action,
     targetType: target ? 'server' : null,
     targetId: target?.id ?? null,

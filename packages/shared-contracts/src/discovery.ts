@@ -227,6 +227,8 @@ export interface AdoptionReview {
   fromMode: OwnershipMode;
   toMode: OwnershipMode;
   actorId: string;
+  /** 0.9.0-rc.2: the actor's display name or email, resolved at read time; null when the user no longer exists */
+  actorLabel: string | null;
   reason: string;
   acknowledgedReasons: string[];
   stepUp: boolean;
@@ -332,6 +334,23 @@ export interface NginxRevision {
   updatedAt: string;
   version: number;
 }
+
+/**
+ * GET /nginx-revisions (0.9.0-rc.2): fleet-wide revision list, scoped to the caller's servers (`nginx.read`).
+ * Query: `status` (default `awaiting_approval`; comma list allowed), `server_id[eq]`, `application_id[eq]`, `page`,
+ * `limit` (1–100, def 20), `sort` (`created_at` | `updated_at`, def `created_at`), `order` (def `desc`).
+ * Items omit `files[].diff` (fetch `GET /nginx-revisions/:id` for the diff).
+ */
+export interface NginxRevisionListItem extends Omit<NginxRevision, 'files'> {
+  files: Array<Omit<NginxRevisionFile, 'diff'>>;
+  applicationName: string;
+  serverName: string;
+  serverEnvironment: string;
+  createdByLabel: string | null;
+  /** actions the caller may take on this revision (same values as the per-revision views) */
+  allowedActions: string[];
+}
+export const NGINX_REVISION_LIST_SORT = ['created_at', 'updated_at'] as const;
 
 export interface NginxFilesRead {
   jobId: string;

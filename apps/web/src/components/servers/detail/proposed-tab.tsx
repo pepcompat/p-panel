@@ -76,7 +76,14 @@ function EventsTab({ server }: { server: Server }) {
               <span key="a" className="font-mono">
                 {e.action}
               </span>,
-              e.actorLabel ?? e.actorId ?? 'system',
+              e.actorLabel ??
+                (e.actorId ? (
+                  <span key="u" className="font-mono text-[12px]">
+                    {e.actorId}
+                  </span>
+                ) : (
+                  e.actorType
+                )),
               <ToneBadge
                 key="r"
                 tone={e.result === 'success' ? 'ok' : e.result === 'denied' ? 'crit' : 'warn'}

@@ -423,6 +423,8 @@ export const PROBES: Probe[] = [
       body: () => ({}),
     },
   ),
+  // 0.9.0-rc.2 fleet list: draft included so server-A's revision would surface as a leak if unscoped
+  r('GET /api/v1/nginx-revisions', () => '/api/v1/nginx-revisions?status=draft,awaiting_approval'),
   r('GET /api/v1/nginx-revisions/:id', (i) => `/api/v1/nginx-revisions/${i.revisionA}`),
   r(
     'POST /api/v1/nginx-revisions/:id/apply',

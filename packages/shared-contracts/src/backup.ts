@@ -407,6 +407,8 @@ export interface BackupPolicy {
     status: BackupRunStatus;
     verification: BackupVerification;
     finishedAt: string | null;
+    /** 0.9.0-rc.2: when the run's latest verification (check or restore_test) passed; null otherwise */
+    verifiedAt: string | null;
   } | null;
   createdBy: string;
   createdAt: string;

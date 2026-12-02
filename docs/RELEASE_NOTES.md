@@ -1,5 +1,21 @@
 # pPanel release notes
 
+## 0.9.0-rc.2 — gap closure (2026-12-02)
+
+Small additive release on top of 0.9.0-rc.1. No database migration, and no agent change: 0.9.0-rc.1 agents are fully
+supported. The certification of 0.9.0-rc.1 (`CERTIFICATION.md`) still applies; this release adds the changes below
+with their own tests.
+
+- **Approval Inbox lists Nginx revisions awaiting approval across the fleet** through the new
+  `GET /api/v1/nginx-revisions` (scoped to the servers you can read; previously limited to 50 applications).
+- **Container apps show the serving container's state** (running / restarting / stopped / unknown), its health and
+  when the agent last reported it.
+- **Container configuration can be edited in the UI** (Settings tab: domains, port, health check, resources, env,
+  secret keys, volumes, TLS). Changes apply on the next deployment; a concurrent edit is detected (`If-Match`).
+- **Backup repositories can be created in the UI**, and per-server repository access can be added or rotated.
+- **Backup policies show when the last run was verified.**
+- **Audit log, ownership history and proposed changes show names** instead of IDs.
+
 ## 0.9.0-rc.1 — release candidate with P9–P13 (2026-12-01)
 
 Second release candidate. It adds private networking, the SSH terminal, firewall policies, plugins and managed

@@ -2,6 +2,8 @@
 import {
   type ApplicationAction,
   type ContainerAppConfig,
+  CONTAINER_RUNTIME_STALE_SEC,
+  type ContainerRuntimeState,
   containerHealthcheckSchema,
   containerResourcesSchema,
 } from '@ppanel/shared-contracts';
@@ -15,10 +17,49 @@ import { routePath } from './route-template';
 
 export type { ContainerAppRow };
 
-export interface ContainerRuntimeState {
+/** Deploy-side state of a container app (current/previous container, deploy lock). */
+export interface ContainerDeployState {
   current: { containerName: string | null; hostPort: number | null } | null;
   rollbackAvailable: boolean;
   hasActiveDeployment: boolean;
+  /** newest heartbeat sample of the current deployment's container (null = none) */
+  sample?: { state: string; health: string | null; sampledAt: Date } | null;
+}
+
+const RUNTIME_HEALTHS = new Set(['healthy', 'unhealthy', 'starting']);
+
+/** Maps the agent's docker state to the UI runtime state; stale/missing sample → unknown. */
+export function runtimeOf(
+  sample: ContainerDeployState['sample'],
+  now: Date = new Date(),
+): Pick<ContainerAppConfig, 'runtimeState' | 'runtimeHealth' | 'runtimeSampledAt'> {
+  if (!sample) return { runtimeState: 'unknown', runtimeHealth: null, runtimeSampledAt: null };
+  const sampledAt = sample.sampledAt.toISOString();
+  if (now.getTime() - sample.sampledAt.getTime() > CONTAINER_RUNTIME_STALE_SEC * 1000)
+    return { runtimeState: 'unknown', runtimeHealth: null, runtimeSampledAt: sampledAt };
+  let runtimeState: ContainerRuntimeState;
+  switch (sample.state) {
+    case 'running':
+      runtimeState = 'running';
+      break;
+    case 'restarting':
+      runtimeState = 'restarting';
+      break;
+    case 'exited':
+    case 'created':
+    case 'dead':
+    case 'paused':
+    case 'removing':
+      runtimeState = 'stopped';
+      break;
+    default:
+      runtimeState = 'unknown';
+  }
+  const runtimeHealth =
+    runtimeState !== 'unknown' && sample.health && RUNTIME_HEALTHS.has(sample.health)
+      ? (sample.health as 'healthy' | 'unhealthy' | 'starting')
+      : null;
+  return { runtimeState, runtimeHealth, runtimeSampledAt: sampledAt };
 }
 
 export function healthcheckOf(c: ContainerAppRow) {
@@ -40,7 +81,7 @@ export function tlsOf(c: ContainerAppRow): { certPath: string; keyPath: string }
 export function toContainerConfig(
   name: string,
   c: ContainerAppRow,
-  state: ContainerRuntimeState,
+  state: ContainerDeployState,
 ): ContainerAppConfig {
   return {
     containerPort: c.containerPort,
@@ -56,6 +97,7 @@ export function toContainerConfig(
     containerName: state.current?.containerName ?? null,
     routePath: routePath(name),
     rollbackAvailable: state.rollbackAvailable,
+    ...runtimeOf(state.current ? state.sample : null),
   };
 }
 
@@ -64,7 +106,7 @@ export function containerActions(
   authz: AuthzService,
   user: AuthUser,
   row: AppWithServer,
-  state: ContainerRuntimeState,
+  state: ContainerDeployState,
   build: { configured: boolean } = { configured: false },
 ): ApplicationAction[] {
   if (row.server.status === 'revoked') return [];
@@ -136,7 +178,7 @@ export function composeActions(
   authz: AuthzService,
   user: AuthUser,
   row: AppWithServer,
-  state: ContainerRuntimeState,
+  state: ContainerDeployState,
 ): ApplicationAction[] {
   if (row.server.status === 'revoked') return [];
   const scope = serverScope(row.server);

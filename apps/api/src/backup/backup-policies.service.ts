@@ -220,7 +220,7 @@ export class BackupPoliciesService {
     const last = await this.prisma.backupRun.findFirst({
       where: { policyId: p.id, trigger: { not: 'safety' } },
       orderBy: { createdAt: 'desc' },
-      select: { id: true, status: true, verification: true, finishedAt: true },
+      select: { id: true, status: true, verification: true, finishedAt: true, verifiedAt: true },
     });
     const can =
       server.status !== 'revoked' && this.authz.can(user, 'backups.create', serverScope(server));
@@ -244,6 +244,7 @@ export class BackupPoliciesService {
             status: last.status as BackupRunStatus,
             verification: last.verification as BackupVerification,
             finishedAt: last.finishedAt?.toISOString() ?? null,
+            verifiedAt: last.verifiedAt?.toISOString() ?? null,
           }
         : null,
       createdBy: p.createdBy,

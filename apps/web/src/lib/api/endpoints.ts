@@ -2,6 +2,7 @@ import type {
   CreateEnrollmentInput,
   EnrollmentCreated,
   Job,
+  NginxRevisionListItem,
   Server,
 } from '@ppanel/shared-contracts';
 import { api } from './index';
@@ -161,6 +162,9 @@ export const applicationsApi = {
 };
 
 export const revisionsApi = {
+  /** 0.9.0-rc.2: fleet-wide list scoped to the caller's servers (`nginx.read`), §16. */
+  list: (query?: Query) =>
+    api.list<NginxRevisionListItem>('/nginx-revisions', { query: { limit: MAX_LIMIT, ...query } }),
   get: (id: string) => api.get<NginxRevision>(`/nginx-revisions/${enc(id)}`),
   validate: (id: string) => api.post<{ jobId: string }>(`/nginx-revisions/${enc(id)}/validate`),
   approve: (id: string, planHash: string, stepUpToken?: string) =>

@@ -16,6 +16,7 @@ import type {
   PreflightResult,
   RegistryAuthView,
   SecretSummary,
+  UpdateContainerAppInput,
   WebhookDelivery,
 } from './p4-types';
 import { uuid } from '../utils';
@@ -45,6 +46,15 @@ export function checksFromDetails(details: unknown): PreflightCheck[] | null {
 
 export const containerAppsApi = {
   create: (input: CreateContainerAppInput) => api.post<Application>('/applications', input),
+  /**
+   * PATCH /applications/:id/container (If-Match: app version). Applies on the next deployment and
+   * invalidates pending approvals. `tls: null` removes TLS, so nulls are kept in the body.
+   */
+  update: (id: string, input: UpdateContainerAppInput, version: number) =>
+    api.patch<Application>(`/applications/${enc(id)}/container`, input, {
+      headers: { 'If-Match': String(version) },
+      keepNulls: true,
+    }),
   secrets: (id: string) => api.list<SecretSummary>(`/applications/${enc(id)}/secrets`),
   putSecret: (id: string, key: string, value: string, stepUpToken?: string) =>
     api

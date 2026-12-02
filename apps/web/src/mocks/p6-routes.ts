@@ -13,6 +13,8 @@
  * requires_manual_recovery); storefront's older run failed its test restore.
  */
 import type { Server } from '@ppanel/shared-contracts';
+import { createBackupRepositorySchema, putBackupRepoAccessSchema } from '@ppanel/shared-contracts';
+import type { ZodError } from 'zod';
 import type { Application } from '@/lib/api/p3-types';
 import { hostPathError, validatePolicy } from '@/lib/p6-gates';
 import { nextRuns } from '@/lib/cron';
@@ -1125,6 +1127,11 @@ function publicPolicy(u: U, p: PolicyRec): BackupPolicy {
           status: last.status,
           verification: last.verification,
           finishedAt: last.finishedAt,
+          // §16: set only when the latest verification passed
+          verifiedAt:
+            last.verification === 'repository_checked' || last.verification === 'restore_verified'
+              ? (last.verifiedAt ?? null)
+              : null,
         }
       : null,
     allowedActions: can(u, 'backups.create', srv) ? ['edit', 'delete', 'run'] : [],
@@ -1279,6 +1286,87 @@ export function registerP6Routes(c: P3Ctx) {
       url,
     );
     return ok(requestId, slice, 200, paginate);
+  });
+  const zodFail = (e: ZodError) =>
+    new HttpError(
+      422,
+      'VALIDATION_FAILED',
+      'Validation failed',
+      e.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+    );
+  on('POST', '/backup-repositories', ({ req, body, requestId }) => {
+    const u = c.currentUser(req);
+    need(u, 'policies.manage');
+    const r = createBackupRepositorySchema.safeParse(body);
+    if (!r.success) throw zodFail(r.error);
+    if (s().repos.some((x) => x.name === r.data.name))
+      throw new HttpError(409, 'CONFLICT', 'Repository name already exists');
+    const now = iso(Date.now());
+    const repo: RepoRec = {
+      id: c.rid(),
+      name: r.data.name,
+      kind: 'rest',
+      baseUrl: r.data.baseUrl.replace(/\/+$/, ''),
+      offsite: r.data.offsite,
+      maintenanceNote: s().repos[0]?.maintenanceNote ?? '',
+      servers: [],
+      createdBy: u.id,
+      createdAt: now,
+      updatedAt: now,
+      version: 1,
+      lastRecoveryExportAt: null,
+    };
+    s().repos.push(repo);
+    c.audit(u, 'backup_repositories.create', ctx.servers()[0]!, 'success', requestId);
+    save();
+    return ok(requestId, publicRepo(u, repo), 201);
+  });
+  on('PUT', '/backup-repositories/:id/servers/:sid', ({ req, params, body, requestId }) => {
+    const u = c.currentUser(req);
+    const repo = s().repos.find((x) => x.id === params[0]);
+    if (!repo) throw new HttpError(404, 'NOT_FOUND', 'Repository not found');
+    need(u, 'policies.manage');
+    const srv = srvOf(params[1]!);
+    if (!srv || !can(u, 'fleet.read', srv))
+      throw new HttpError(404, 'NOT_FOUND', 'Server not found');
+    if (srv.status === 'revoked') throw new HttpError(409, 'SERVER_REVOKED', 'Server is revoked');
+    const r = putBackupRepoAccessSchema.safeParse(body);
+    if (!r.success) throw zodFail(r.error);
+    if (repo.servers.some((a) => a.serverId !== srv.id && a.restUser === r.data.restUser))
+      throw new HttpError(
+        409,
+        'CONFLICT',
+        'restUser is already used by another server in this repository',
+      );
+    const base = repo.baseUrl.replace(/\/+$/, '');
+    const existing = repo.servers.find((a) => a.serverId === srv.id);
+    if (existing) {
+      if (existing.restUser !== r.data.restUser) {
+        existing.initialized = false;
+        existing.initializedAt = null;
+      }
+      existing.restUser = r.data.restUser;
+      existing.url = `${base}/${r.data.restUser}/`;
+      if (r.data.repoPassword) existing.password = r.data.repoPassword;
+    } else {
+      repo.servers.push({
+        serverId: srv.id,
+        serverName: srv.name,
+        restUser: r.data.restUser,
+        url: `${base}/${r.data.restUser}/`,
+        initialized: false,
+        initializedAt: null,
+        restPassword: { set: true },
+        repoPassword: { set: true },
+        maintenance: [],
+        password: r.data.repoPassword ?? b64(hex(`pw${srv.name}`, 64)),
+      });
+    }
+    repo.version += 1;
+    repo.updatedAt = iso(Date.now());
+    c.audit(u, 'backup_repositories.access_set', srv, 'success', requestId);
+    save();
+    return ok(requestId, publicRepo(u, repo));
   });
   on(
     'POST',

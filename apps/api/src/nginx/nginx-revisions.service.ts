@@ -7,6 +7,7 @@ import {
   NGINX_GATEWAY_DIR,
   type NginxFilesRead,
   type NginxRevision,
+  type NginxRevisionListItem,
   NGINX_REVISION_OPEN_STATUSES,
   type NginxRevisionStatus,
 } from '@ppanel/shared-contracts';
@@ -238,6 +239,78 @@ export class NginxRevisionsService implements OnModuleInit {
       rows.map((r) => this.toView(user, r)),
       paginate(pq, total),
     );
+  }
+
+  /**
+   * GET /nginx-revisions (0.9.0-rc.2): fleet-wide list scoped to the caller's `nginx.read` servers.
+   * `statuses` is already validated by the controller; items omit `files[].diff`.
+   */
+  async listFleet(user: AuthUser, pq: ParsedQuery, statuses: string[]) {
+    const scope = this.authz.serverWhere(user, 'nginx.read');
+    if (!scope) throw AppError.forbidden();
+    const and: Prisma.NginxConfigRevisionWhereInput[] = [
+      { status: { in: statuses } },
+      buildWhere(
+        pq,
+        {
+          server_id: { prop: 'serverId', type: 'uuid' },
+          application_id: { prop: 'applicationId', type: 'uuid' },
+        },
+        ['status'],
+      ) as Prisma.NginxConfigRevisionWhereInput,
+    ];
+    // global scope = `{}`: no clause (an empty relation filter can match nothing inside OR)
+    if (Object.keys(scope).length > 0) and.push({ application: { server: scope } });
+    const where: Prisma.NginxConfigRevisionWhereInput = { AND: and };
+    const [total, rows] = await Promise.all([
+      this.prisma.nginxConfigRevision.count({ where }),
+      this.prisma.nginxConfigRevision.findMany({
+        where,
+        include: {
+          ...revisionInclude,
+          application: {
+            include: {
+              server: { select: { id: true, environment: true, status: true, name: true } },
+            },
+          },
+        },
+        orderBy: [{ [pq.sort]: pq.order }, { id: pq.order }],
+        skip: pq.skip,
+        take: pq.limit,
+      }),
+    ]);
+    const creatorIds = [...new Set(rows.map((r) => r.createdBy))];
+    const [users, clients] = creatorIds.length
+      ? await Promise.all([
+          this.prisma.user.findMany({
+            where: { id: { in: creatorIds } },
+            select: { id: true, displayName: true, email: true },
+          }),
+          this.prisma.mcpClient.findMany({
+            where: { id: { in: creatorIds } },
+            select: { id: true, name: true },
+          }),
+        ])
+      : [[], []];
+    const labels = new Map<string, string>();
+    for (const c of clients) labels.set(c.id, c.name);
+    for (const u of users) labels.set(u.id, u.displayName.trim() || u.email);
+    const items: Array<NginxRevisionListItem & { allowedActions: string[] }> = rows.map((r) => {
+      const v = this.toView(user, r);
+      return {
+        ...v,
+        files: v.files.map((f) => ({
+          path: f.path,
+          beforeSha256: f.beforeSha256,
+          afterSha256: f.afterSha256,
+        })),
+        applicationName: r.application.name,
+        serverName: r.application.server.name,
+        serverEnvironment: r.application.server.environment,
+        createdByLabel: labels.get(r.createdBy) ?? null,
+      };
+    });
+    return new Paginated(items, paginate(pq, total));
   }
 
   // ---------------------------------------------------------------- read files

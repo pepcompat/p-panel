@@ -12,6 +12,7 @@ import { p11En } from './p11';
 import { p12En } from './p12';
 import { p13En } from './p13';
 import { p14En } from './p14';
+import { p14bEn } from './p14b';
 
 export const en = {
   ...p4bEn,
@@ -23,6 +24,7 @@ export const en = {
   ...p12En,
   ...p13En,
   ...p14En,
+  ...p14bEn,
   'app.name': 'pPanel',
   'app.tagline': 'center v0.1',
   'app.skipToContent': 'Skip to content',
@@ -1017,7 +1019,7 @@ export const en = {
   'mr.status.null': 'Unknown',
   'life.state.running': 'running',
   'life.state.stopped': 'stopped',
-  'life.state.unknown': 'not reported yet',
+  'life.state.unknown': 'unknown',
   'life.restart': 'Restart',
   'life.restart.confirmTitle': 'Restart {app}?',
   'life.redeploy': 'Redeploy',

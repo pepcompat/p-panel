@@ -244,11 +244,22 @@ export function OwnershipHistory({ app }: { app: Application }) {
               <span aria-hidden="true">→</span>
               <span className="sr-only">{t('diff.to')}</span>
               <OwnershipBadge mode={h.toMode} />
-              <span className="text-fg-muted">
-                {t('own.history.by', {
-                  actor: h.actorLabel ?? h.actorId.slice(0, 8),
-                  time: formatDateTime(h.createdAt, locale),
-                })}
+              <span className="text-fg-muted" data-testid="history-by">
+                {h.actorLabel ? (
+                  t('own.history.by', {
+                    actor: h.actorLabel,
+                    time: formatDateTime(h.createdAt, locale),
+                  })
+                ) : (
+                  // no label from the API (user gone): show the raw id in mono, never guess
+                  <ByRawId
+                    text={t('own.history.by', {
+                      actor: ACTOR_SLOT,
+                      time: formatDateTime(h.createdAt, locale),
+                    })}
+                    id={h.actorId}
+                  />
+                )}
               </span>
             </div>
             <div className="text-[13px]">{h.reason}</div>
@@ -264,5 +275,17 @@ export function OwnershipHistory({ app }: { app: Application }) {
         ))}
       </ol>
     </Card>
+  );
+}
+
+const ACTOR_SLOT = '\u2063';
+function ByRawId({ text, id }: { text: string; id: string }) {
+  const [before, after = ''] = text.split(ACTOR_SLOT);
+  return (
+    <>
+      {before}
+      <span className="font-mono text-[12px]">{id}</span>
+      {after}
+    </>
   );
 }

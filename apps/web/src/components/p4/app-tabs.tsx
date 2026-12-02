@@ -10,7 +10,14 @@ import { authApi } from '@/lib/api/endpoints';
 import { isApiError, toApiError, type ApiError } from '@/lib/api/errors';
 import type { Application } from '@/lib/api/p3-types';
 import { containerAppsApi } from '@/lib/api/p4-endpoints';
-import { DEPLOYMENT_LOCKING, type AutoDeployPolicy, type Deployment } from '@/lib/api/p4-types';
+import {
+  DEPLOYMENT_LOCKING,
+  type AutoDeployPolicy,
+  type ContainerRuntimeState,
+  type ContainerSpec,
+  type Deployment,
+} from '@/lib/api/p4-types';
+import { CONTAINER_RUNTIME_STALE_SEC } from '@ppanel/shared-contracts';
 import { isEnvKey, lifecycleActions, type LifecycleAction } from '@/lib/p4-gates';
 import { composeLifecycleActions, runtimeOf } from '@/lib/p4b-gates';
 import { AUTO_DEPLOY_MODES, type AutoDeployMode } from '@/lib/api/p4b-types';
@@ -25,11 +32,12 @@ import {
   useSecrets,
   p4k,
 } from '@/lib/p4-queries';
-import { formatDateTime } from '@/lib/time';
+import { formatDateTime, relativeTime } from '@/lib/time';
+import { useNow } from '@/lib/use-now';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/components/providers/toast';
 import { Card, DefList } from '@/components/ui/card';
-import { ToneBadge } from '@/components/ui/badge';
+import { ToneBadge, type Tone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/form';
 import { GatedButton } from '@/components/ui/gated-button';
@@ -157,22 +165,7 @@ export function LifecyclePanel({ app }: { app: Application }) {
                   : t('common.dash'),
                 { mono: true },
               ],
-          [
-            t('life.state'),
-            <ToneBadge
-              key="s"
-              tone={
-                rt.runtimeState === 'stopped'
-                  ? 'off'
-                  : rt.runtimeState === 'running'
-                    ? 'ok'
-                    : 'stale'
-              }
-              size="sm"
-            >
-              {t(`life.state.${rt.runtimeState}` as MessageKey)}
-            </ToneBadge>,
-          ],
+          [t('life.state'), <RuntimeState key="s" rt={rt} sampled={!isCompose} />],
         ]}
       />
       {active && (
@@ -268,6 +261,64 @@ export function LifecyclePanel({ app }: { app: Application }) {
         />
       )}
     </Card>
+  );
+}
+
+const STATE_TONE: Record<ContainerRuntimeState, Tone> = {
+  running: 'ok',
+  restarting: 'warn',
+  stopped: 'off',
+  unknown: 'stale',
+};
+const HEALTH_TONE: Record<NonNullable<ContainerSpec['runtimeHealth']>, Tone> = {
+  healthy: 'ok',
+  unhealthy: 'crit',
+  starting: 'info',
+};
+
+/**
+ * Serving container state from the agent's latest heartbeat sample (§16): state, health and how old
+ * the sample is. `unknown` is shown as such (no sample, agent does not report, or sample too old).
+ */
+export function RuntimeState({
+  rt,
+  sampled,
+}: {
+  rt: ReturnType<typeof runtimeOf>;
+  /** container apps carry a sample time; compose apps only an aggregated state */
+  sampled: boolean;
+}) {
+  const { t } = useI18n();
+  const now = useNow(15_000);
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2" data-testid="runtime-state">
+      <ToneBadge tone={STATE_TONE[rt.runtimeState]} size="sm">
+        <span data-testid="runtime-state-value" data-state={rt.runtimeState}>
+          {t(`life.state.${rt.runtimeState}` as MessageKey)}
+        </span>
+      </ToneBadge>
+      {rt.runtimeHealth && (
+        <ToneBadge tone={HEALTH_TONE[rt.runtimeHealth]} size="sm">
+          <span data-testid="runtime-health">
+            {t(`p14b.rt.health.${rt.runtimeHealth}` as MessageKey)}
+          </span>
+        </ToneBadge>
+      )}
+      {sampled && (
+        <span className="text-[12px] text-fg-muted" data-testid="runtime-sampled">
+          {!rt.runtimeSampledAt
+            ? t('p14b.rt.noSample')
+            : rt.runtimeState === 'unknown'
+              ? t('p14b.rt.lastSeen', { time: relativeTime(rt.runtimeSampledAt, t, now) })
+              : t('p14b.rt.asOf', { time: relativeTime(rt.runtimeSampledAt, t, now) })}
+        </span>
+      )}
+      {sampled && rt.runtimeState === 'unknown' && (
+        <span className="basis-full text-[12px] text-fg-muted">
+          {t('p14b.rt.unknownHint', { sec: CONTAINER_RUNTIME_STALE_SEC })}
+        </span>
+      )}
+    </span>
   );
 }
 

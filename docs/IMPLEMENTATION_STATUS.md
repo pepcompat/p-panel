@@ -209,3 +209,13 @@ External prerequisites (no code change can resolve them; each needs the user):
 ## Next atomic task
 
 - Sign-off on the explicit exceptions in `docs/CERTIFICATION.md` (real VMs, real DigitalOcean, signing keys, ACME/DNS, GitHub App, real Claude Code / Codex, HA), then the `v0.9.0-rc.1` tag.
+
+## 0.9.0-rc.2 (gap closure, after P14)
+
+| Task ID | Status | Change/PR | Test command                                                   | Evidence          | Notes                                                                                       |
+| ------- | ------ | --------- | -------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------------------- |
+| P14b-01 | PASS   |           | `pnpm test:integration` (p14b-gaps.spec), `pnpm test:security` | API_CONTRACTS §16 | `GET /nginx-revisions` fleet list, scope-filtered; authz matrix probe                       |
+| P14b-02 | PASS   |           | p14b-gaps.spec; web p14b unit + e2e                            | API_CONTRACTS §16 | container `runtimeState` / `runtimeHealth` / `runtimeSampledAt` from heartbeat samples      |
+| P14b-03 | PASS   |           | p14b-gaps.spec; web p14b unit                                  | API_CONTRACTS §16 | backup `lastRun.verifiedAt`                                                                 |
+| P14b-04 | PASS   |           | p14b-gaps.spec, discovery-nginx.spec; web p14b unit            | API_CONTRACTS §16 | audit `actorLabel`/`targetLabel`, ownership history `actorLabel`                            |
+| P14b-05 | PASS   |           | web p14b unit + `tests/e2e/p14b.spec.ts` (mock)                | —                 | UI: backup repository create + per-server access; container configuration edit (`If-Match`) |

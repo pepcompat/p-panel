@@ -58,10 +58,8 @@ export type Application = Omit<SharedApplication, 'container' | 'compose'> & {
 };
 export type AppFlags = SharedApplication['flags'];
 
-export type OwnershipChange = AdoptionReview & {
-  /** web-requested */
-  actorLabel?: string | null;
-};
+/** Ownership history row; `actorLabel` resolved by the API (0.9.0-rc.2), null when the user is gone. */
+export type OwnershipChange = AdoptionReview;
 
 export type NginxFileContent = NginxFilesRead['files'][number] & { sizeBytes?: number };
 export type NginxFilesResponse =

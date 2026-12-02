@@ -903,3 +903,25 @@ Human behaviour is unchanged except: `buildId` is accepted (either `image` or `b
 - Errors: `FORBIDDEN_TOOL`, `POLICY_DENIED`, `SCOPE_DENIED`, `AI_CANNOT_APPROVE`, `SELF_APPROVAL_FORBIDDEN` (403); `CLIENT_DISABLED` (401); `IDEMPOTENCY_KEY_REQUIRED` (400); `IDEMPOTENCY_CONFLICT`, `ALREADY_DEPLOYED`, `APPROVAL_INVALIDATED`, `APPROVAL_EXPIRED` (409); `ORIGIN_FORBIDDEN` (MCP server); `RATE_LIMITED` (429).
 
 Config: `PPANEL_MCP_RESOURCE_URL` (default `http://localhost:4200/mcp`; the only accepted `resource`), `PPANEL_MCP_SERVICE_SECRET` (optional, ≥ 32 chars). Migration `20261203100000_p13_mcp` (expand-only): `mcp_clients`, `mcp_oauth_codes`, `mcp_refresh_tokens`, `mcp_token_denylist`, `mcp_signing_keys`, `mcp_services`, `ai_automation_policies` (+ unique `(client_id, environment, COALESCE(application_id, nil))`), `approval_requests` (+ partial unique `(subject_type, subject_id) WHERE status = 'pending'`), `mcp_idempotency`, `mcp_tool_invocations` (+ CHECK constraints); both indexes drift-allowlisted; rollback = drop the ten tables.
+
+## 16. 0.9.0-rc.2 gap closure (additive, backward compatible) · `IMPLEMENTED` (p14b-gaps.spec, discovery-nginx.spec, authz matrix probe; web p14b unit + e2e)
+
+Types in `packages/shared-contracts` (`discovery.ts`, `deploy.ts`, `backup.ts`, `audit.ts`). No migration: every value
+is computed from existing rows.
+
+| Change                         | Route                                                                                                              | Rights / guards                                                                                                                      |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Fleet-wide Nginx revision list | `GET /nginx-revisions` → `NginxRevisionListItem[]` + `paginate`                                                    | `nginx.read`, filtered by the caller's server scope (same rule as per-app lists); 422 on an unknown `status` or `sort`               |
+| Serving container state        | `ContainerAppConfig.runtimeState`, `runtimeHealth`, `runtimeSampledAt` on the existing application/container views | read rights unchanged; from the newest `ContainerSample` of the current deployment's container, `unknown` when older than 90 s       |
+| Last backup verification time  | `BackupPolicyView.lastRun.verifiedAt`                                                                              | unchanged                                                                                                                            |
+| Audit display names            | `AuditEvent.actorLabel`, `targetLabel` on `GET /audit-events`                                                      | `audit.read`; resolved per page in one batch per type (user, server/agent, MCP client, application, …); unknown → null; never logged |
+
+UI only, using routes that already exist:
+
+- the Approval Inbox lists Nginx revisions awaiting approval through `GET /nginx-revisions`;
+- the Backups → Repositories tab gets a create form (`POST /backup-repositories`, `policies.manage`) and per-server
+  access (`PUT /backup-repositories/:id/servers/:serverId`);
+- ownership history (`GET /applications/:id/ownership-history`) items carry `actorLabel`;
+- a container app's Settings tab gets a configuration edit form (`PATCH /applications/:id/container`, `If-Match`,
+  `apps.deploy`, shown when `allowedActions` has `edit_container`). Changes apply on the next deploy, and
+  pending approvals whose plan hash changed are invalidated (existing API behaviour).

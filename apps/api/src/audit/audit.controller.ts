@@ -8,6 +8,7 @@ import { Paginated } from '../common/envelope';
 import { PrismaService } from '../common/prisma.service';
 import type { AuthUser } from '../common/principal';
 import { buildWhere, type FieldMap, paginate, parseQuery } from '../common/query-builder';
+import { resolveAuditLabels } from './audit-labels';
 
 const FIELDS: FieldMap = {
   action: { prop: 'action', type: 'string' },
@@ -44,7 +45,8 @@ export class AuditController {
         take: pq.limit,
       }),
     ]);
-    const items: AuditEvent[] = rows.map((r) => ({
+    const labels = await resolveAuditLabels(this.prisma, rows);
+    const items: AuditEvent[] = rows.map((r, i) => ({
       id: r.id,
       actorId: r.actorId,
       actorType: r.actorType as AuditEvent['actorType'],
@@ -56,6 +58,8 @@ export class AuditController {
       diffHash: r.diffHash,
       metadata: (r.metadata as Record<string, unknown> | null) ?? null,
       createdAt: r.createdAt.toISOString(),
+      actorLabel: labels[i]!.actorLabel,
+      targetLabel: labels[i]!.targetLabel,
     }));
     return new Paginated(items, paginate(pq, total));
   }

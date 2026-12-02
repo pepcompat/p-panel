@@ -32,7 +32,10 @@ export {
   isValidHostname,
   isDigestPinned,
 } from '@ppanel/shared-contracts';
+export { CONTAINER_RUNTIME_STATES } from '@ppanel/shared-contracts';
 export type {
+  ContainerRuntimeState,
+  UpdateContainerAppInput,
   AutoDeployPolicy,
   AutoDeployPolicyInput,
   ComposeValidation,
@@ -53,12 +56,13 @@ export type {
   SecretSummary,
 } from '@ppanel/shared-contracts';
 
-/** Container config + web-requested runtime display fields. */
+/**
+ * Container config (shared `ContainerAppConfig`, incl. the 0.9.0-rc.2 `runtimeState` / `runtimeHealth` /
+ * `runtimeSampledAt` from the agent's heartbeat sample) + a web-requested display field.
+ */
 export type ContainerSpec = ContainerAppConfig & {
   /** web-requested: image digest ref of the current deployment. */
   image?: string | null;
-  /** web-requested: running state of the current container. */
-  runtimeState?: 'running' | 'stopped' | 'unknown';
 };
 
 /** Work in progress — poll every second. (`awaiting_approval` is active for locking, not polling.) */

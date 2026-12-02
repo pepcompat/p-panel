@@ -129,7 +129,22 @@ export interface ContainerAppConfig {
   routePath: string;
   /** `true` when the previous container still exists (rollback possible) */
   rollbackAvailable: boolean;
+  /**
+   * 0.9.0-rc.2: state of the serving container from the agent's latest heartbeat sample (`ContainerSample`).
+   * `unknown` = no current container, the agent does not report containers, or the sample is older than
+   * CONTAINER_RUNTIME_STALE_SEC.
+   */
+  runtimeState: ContainerRuntimeState;
+  /** container health from the same sample (null when unknown or no healthcheck) */
+  runtimeHealth: 'healthy' | 'unhealthy' | 'starting' | null;
+  /** when that sample was taken (UTC ISO); null when there is none */
+  runtimeSampledAt: string | null;
 }
+
+export const CONTAINER_RUNTIME_STATES = ['running', 'restarting', 'stopped', 'unknown'] as const;
+export type ContainerRuntimeState = (typeof CONTAINER_RUNTIME_STATES)[number];
+/** a sample older than this (3 heartbeats + slack) does not count */
+export const CONTAINER_RUNTIME_STALE_SEC = 90;
 
 // ---------------------------------------------------------------- secrets (§7.2)
 

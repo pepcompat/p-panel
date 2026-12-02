@@ -1,4 +1,4 @@
-# Known limitations — pPanel 0.9.0-rc.1
+# Known limitations — pPanel 0.9.0-rc.2
 
 This list is part of the P14 gate (`docs/CERTIFICATION.md`). Nothing here is hidden behind a PASS. "BLOCKED" means
 the work needs something outside the lab (credentials, public DNS, real machines) and was not attempted.
@@ -52,13 +52,11 @@ These need an explicit sign-off before a production release (`CERTIFICATION.md` 
 
 - Operator-triggered agent certificate rotation (agents renew automatically at 2/3 of the lifetime).
 - TLS status/expiry per Nginx site.
-- A fleet-wide list of Nginx revision approvals: the API has no such list, so the Approval Inbox shows deploy,
-  restore, firewall, plugin, database and AI approvals, and Nginx approvals stay on each site's page.
-- Display names for some audit actors/targets in older views (IDs are shown), and `container.runtimeState` is not
-  reported by the API (the UI shows the deployment status instead).
-- Backup `lastRun.verifiedAt` is not exposed; the UI shows the latest verification from the verification list.
-- Server groups and backup repository creation have APIs but no UI. Editing a container app's configuration in
-  the UI is not available.
+- Container images are chosen per deployment, not in the container configuration form (by design: a new image is a
+  new deployment with its own preflight and approval).
+- Audit display names are resolved for common actor/target types (users, servers/agents, MCP clients,
+  applications, policies, repositories, gateways, credentials, databases, channels, rules, groups, integrations);
+  other target types show the ID.
 - Plugins from third-party catalogs (catalog entries are data only; code comes from built-in adapters).
 
 ## Verification gaps

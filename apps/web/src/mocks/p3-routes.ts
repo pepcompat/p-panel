@@ -6,7 +6,8 @@
  * it. Async work (scan, nginx -t, apply, revert, read_files) completes on a time basis and is settled
  * lazily on every request (`tick`), so no timers survive reloads.
  */
-import type { Permission, Server } from '@ppanel/shared-contracts';
+import type { NginxRevisionListItem, Permission, Server } from '@ppanel/shared-contracts';
+import { NGINX_REVISION_LIST_SORT, NGINX_REVISION_STATUSES } from '@ppanel/shared-contracts';
 import type {
   Application,
   AppKind,
@@ -639,6 +640,24 @@ function seed(): P3State {
   };
   rev('01934f2a-7e01-7000-8000-000000000001', 'applied', base, v1, 19, admin, null);
   rev('01934f2a-7e01-7000-8000-000000000002', 'reverted', v1, v2, 6, admin, null);
+  // 0.9.0-rc.2: one validated revision waiting for approval (Approval Inbox, GET /nginx-revisions).
+  const v3 = v1.replace(
+    '    root /var/www/secure;\n',
+    '    root /var/www/secure;\n    client_max_body_size 8m;\n',
+  );
+  rev('01934f2a-7e01-7000-8000-000000000005', 'awaiting_approval', v1, v3, 2, admin, null);
+  Object.assign(st.revisions[st.revisions.length - 1]!, {
+    approval: {
+      required: true,
+      approvedBy: null,
+      approvedByLabel: null,
+      approvedAt: null,
+      expiresAt: null,
+    },
+    applyJobId: null,
+    result: null,
+    version: 2,
+  });
   st.hostFiles[uat.id]![sPath] = v1;
   secure.nginxFiles = [
     { path: sPath, lastKnownSha256: mockDigest(v1), resolvedPath: toReal(sPath) },
@@ -1030,6 +1049,7 @@ function decorate(u: MockUserLike, a: Application): Application {
       actions.push('manage_auto_deploy');
     return {
       ...a,
+      container: a.container ? runtimeView(a.container, srv) : a.container,
       serverName: srv.name,
       environment: srv.environment,
       allowedActions: actions as Application['allowedActions'],
@@ -1057,6 +1077,55 @@ function decorate(u: MockUserLike, a: Application): Application {
     environment: srv.environment,
     allowedActions: actions as Application['allowedActions'],
   };
+}
+
+/**
+ * §16 runtime view: the mock keeps an internal state; the "sample" is fresh (a few seconds old) for
+ * servers whose agent is online, stale for offline agents or when the state is already unknown.
+ */
+function runtimeView(
+  c: NonNullable<Application['container']>,
+  srv: Server,
+): NonNullable<Application['container']> {
+  const live = srv.status === 'online' || srv.status === 'degraded';
+  if (!c.currentDeploymentId)
+    return { ...c, runtimeState: 'unknown', runtimeHealth: null, runtimeSampledAt: null };
+  if (!live || c.runtimeState === 'unknown')
+    return {
+      ...c,
+      runtimeState: 'unknown',
+      runtimeHealth: null,
+      runtimeSampledAt: c.runtimeSampledAt ?? null,
+    };
+  return {
+    ...c,
+    runtimeHealth:
+      c.runtimeState === 'running' && c.healthcheck
+        ? 'healthy'
+        : c.runtimeState === 'restarting'
+          ? 'starting'
+          : null,
+    runtimeSampledAt: new Date(Date.now() - 7e3).toISOString(),
+  };
+}
+
+/** Same rules as the Center's per-revision `allowedActions`. */
+function revisionActions(u: MockUserLike, r: NginxRevision, srv: Server): string[] {
+  if (srv.status === 'revoked') return [];
+  const write = can(u, 'nginx.write', srv);
+  const out: string[] = [];
+  const st = r.status;
+  if (write && st === 'draft') out.push('validate');
+  if (
+    (st === 'awaiting_approval' || st === 'approved') &&
+    can(u, 'approvals.decide', srv) &&
+    u.id !== r.createdBy
+  )
+    out.push('approve');
+  if (write && ((st === 'valid' && !r.approval.required) || st === 'approved')) out.push('apply');
+  if (write && st === 'applied') out.push('revert');
+  if (write && ['draft', 'valid', 'awaiting_approval', 'approved'].includes(st)) out.push('cancel');
+  return out;
 }
 
 function publicRev(r: P3State['revisions'][number]): NginxRevision {
@@ -1519,6 +1588,57 @@ export function registerP3Routes(c: P3Ctx) {
     save();
     c.audit(u, 'nginx.revision.create', srv, 'success', requestId);
     return ok(requestId, publicRev(r), 201);
+  });
+
+  // 0.9.0-rc.2 (§16): fleet-wide list, scoped to servers the caller may read Nginx on.
+  on('GET', '/nginx-revisions', ({ req, url, requestId }) => {
+    tick();
+    const u = c.currentUser(req);
+    need(u, 'nginx.read');
+    const p = url.searchParams;
+    const statuses = (p.get('status[in]') ?? p.get('status') ?? 'awaiting_approval')
+      .split(',')
+      .map((x) => x.trim())
+      .filter(Boolean);
+    const bad = statuses.filter((x) => !(NGINX_REVISION_STATUSES as readonly string[]).includes(x));
+    if (bad.length)
+      throw new HttpError(422, 'VALIDATION_FAILED', 'Validation failed', [
+        { field: 'status', message: `Unknown status: ${bad.join(', ')}` },
+      ]);
+    const sort = p.get('sort') ?? 'created_at';
+    if (!(NGINX_REVISION_LIST_SORT as readonly string[]).includes(sort))
+      throw new HttpError(422, 'VALIDATION_FAILED', 'Validation failed', [
+        { field: 'sort', message: 'sort must be created_at or updated_at' },
+      ]);
+    const key = sort === 'updated_at' ? 'updatedAt' : 'createdAt';
+    const dir = p.get('order') === 'asc' ? 1 : -1;
+    const serverId = p.get('server_id[eq]') ?? p.get('server_id');
+    const appId = p.get('application_id[eq]') ?? p.get('application_id');
+    const items = s()
+      .revisions.filter((r) => statuses.includes(r.status))
+      .filter((r) => !serverId || r.serverId === serverId)
+      .filter((r) => !appId || r.applicationId === appId)
+      .filter((r) => {
+        const srv = ctx.servers().find((x) => x.id === r.serverId);
+        return !!srv && can(u, 'nginx.read', srv);
+      })
+      .sort((x, y) => dir * x[key].localeCompare(y[key]))
+      .map((r) => {
+        const { files, ...rest } = publicRev(r);
+        const srv = serverOf(r.serverId);
+        const a = s().apps.find((x) => x.id === r.applicationId);
+        return {
+          ...rest,
+          files: files.map(({ diff: _d, ...f }) => (void _d, f)),
+          applicationName: a?.name ?? '',
+          serverName: srv.name,
+          serverEnvironment: srv.environment,
+          createdByLabel: r.createdByLabel ?? null,
+          allowedActions: revisionActions(u, r, srv),
+        } satisfies NginxRevisionListItem;
+      });
+    const { slice, paginate } = c.paginate(items, url);
+    return ok(requestId, slice, 200, paginate);
   });
 
   on('GET', '/nginx-revisions/:id', ({ req, params, requestId }) => {

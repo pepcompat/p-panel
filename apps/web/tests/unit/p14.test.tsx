@@ -7,12 +7,8 @@ import { screen } from '@testing-library/react';
 import { auditLabels } from '@/components/settings/audit-view';
 import { parseDryListing } from '@/lib/p6-gates';
 import type { AuditEvent } from '@/lib/api/types';
-import { applicationsApi } from '@/lib/api/endpoints';
-import {
-  loadPendingRevisions,
-  MAX_NGINX_APPS,
-  RevisionApprovals,
-} from '@/components/p14/revision-approvals';
+import { revisionsApi } from '@/lib/api/endpoints';
+import { loadPendingRevisions, RevisionApprovals } from '@/components/p14/revision-approvals';
 import { renderWith } from './test-utils';
 
 const ev = (o: Partial<AuditEvent>): AuditEvent => ({
@@ -26,31 +22,17 @@ const ev = (o: Partial<AuditEvent>): AuditEvent => ({
   requestId: null,
   diffHash: null,
   createdAt: '2026-11-30T00:00:00Z',
+  actorLabel: null,
+  targetLabel: null,
   ...o,
 });
 
 describe('audit display labels', () => {
-  const users = new Map([['u1', 'Alice']]);
-  const servers = new Map([['s1', 'web-prod-01']]);
-  it('resolves user actors and server/user targets from readable lists', () => {
+  it('uses the API labels (§16); null stays null so the row shows the raw id', () => {
     expect(
-      auditLabels(ev({ actorId: 'u1', targetType: 'server', targetId: 's1' }), users, servers),
-    ).toEqual({ actor: 'Alice', target: 'web-prod-01' });
-    expect(auditLabels(ev({ actorType: 'agent', actorId: 's1' }), users, servers).actor).toBe(
-      'web-prod-01',
-    );
-    expect(auditLabels(ev({ targetType: 'user', targetId: 'u1' }), users, servers).target).toBe(
-      'Alice',
-    );
-  });
-  it('prefers API labels; unknown ids stay unresolved (null), never guessed', () => {
-    expect(auditLabels(ev({ actorId: 'u1', actorLabel: 'From API' }), users, servers).actor).toBe(
-      'From API',
-    );
-    expect(auditLabels(ev({ actorId: 'u9' }), users, servers)).toEqual({
-      actor: null,
-      target: null,
-    });
+      auditLabels(ev({ actorId: 'u1', actorLabel: 'Alice', targetId: 's1', targetLabel: 'web-1' })),
+    ).toEqual({ actor: 'Alice', target: 'web-1' });
+    expect(auditLabels(ev({ actorId: 'u9' }))).toEqual({ actor: null, target: null });
   });
 });
 
@@ -95,51 +77,58 @@ describe('restore dry-run listing (agent restore.run output)', () => {
 
 describe('Nginx revision approvals in the Approval Inbox', () => {
   afterEach(() => vi.restoreAllMocks());
-  const app = (id: string, kind: string) => ({ id, name: `app-${id}`, kind, serverId: 's1' });
-  const rev = (id: string, status: string, createdAt: string) => ({ id, status, createdAt });
+  const item = (id: string, over: Record<string, unknown> = {}) => ({
+    id,
+    serverId: 's1',
+    applicationId: 'a1',
+    status: 'awaiting_approval',
+    files: [],
+    createdBy: 'u1',
+    createdAt: new Date().toISOString(),
+    applicationName: 'shop-web',
+    serverName: 'web-prod-01',
+    serverEnvironment: 'production',
+    createdByLabel: 'Alice Admin',
+    ...over,
+  });
 
-  it('collects awaiting_approval revisions of Nginx applications only, newest first', async () => {
-    vi.spyOn(applicationsApi, 'list').mockResolvedValue({
-      items: [app('a', 'nginx_static'), app('b', 'container'), app('c', 'nginx_proxy')],
-    } as never);
-    const spy = vi.spyOn(applicationsApi, 'revisions').mockImplementation(
-      async (id: string) =>
-        ({
-          items:
-            id === 'a'
-              ? [rev('r1', 'awaiting_approval', '2026-11-01T00:00:00Z'), rev('r0', 'applied', 'x')]
-              : [rev('r2', 'awaiting_approval', '2026-11-02T00:00:00Z')],
-        }) as never,
+  it('asks the fleet route for awaiting_approval revisions, one page at a time', async () => {
+    const spy = vi
+      .spyOn(revisionsApi, 'list')
+      .mockResolvedValue({ items: [], paginate: { page: 2, limit: 20, total: 0 } } as never);
+    await loadPendingRevisions(2);
+    expect(spy).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'awaiting_approval', page: 2, limit: 20 }),
     );
-    const r = await loadPendingRevisions();
-    expect(spy).toHaveBeenCalledTimes(2);
-    expect(r.items.map((x) => x.revision.id)).toEqual(['r2', 'r1']);
-    expect(r.truncated).toBe(false);
   });
 
-  it('caps per-application reads and says so', async () => {
-    vi.spyOn(applicationsApi, 'list').mockResolvedValue({
-      items: Array.from({ length: MAX_NGINX_APPS + 3 }, (_, i) => app(`n${i}`, 'nginx_php')),
-    } as never);
-    const spy = vi.spyOn(applicationsApi, 'revisions').mockResolvedValue({ items: [] } as never);
-    const r = await loadPendingRevisions();
-    expect(spy).toHaveBeenCalledTimes(MAX_NGINX_APPS);
-    expect(r.truncated).toBe(true);
-  });
-
-  it('renders a review link to the application Nginx tab', async () => {
-    vi.spyOn(applicationsApi, 'list').mockResolvedValue({
-      items: [app('a', 'nginx_static')],
-    } as never);
-    vi.spyOn(applicationsApi, 'revisions').mockResolvedValue({
-      items: [rev('r1abcdef99', 'awaiting_approval', new Date().toISOString())],
+  it('shows application, server + environment, creator and a link to the Nginx tab', async () => {
+    vi.spyOn(revisionsApi, 'list').mockResolvedValue({
+      items: [item('r1abcdef99')],
+      paginate: { page: 1, limit: 20, total: 1 },
     } as never);
     renderWith(<RevisionApprovals now={Date.now()} />);
-    expect(await screen.findByTestId('pending-revision')).toHaveTextContent('app-a');
+    const row = await screen.findByTestId('pending-revision');
+    expect(row).toHaveTextContent('shop-web');
+    expect(row).toHaveTextContent('web-prod-01');
+    expect(row).toHaveTextContent('PRODUCTION');
+    expect(row).toHaveTextContent('Alice Admin');
+    expect(row).toHaveTextContent('r1abcdef');
     expect(screen.getByRole('link', { name: 'Review →' })).toHaveAttribute(
       'href',
-      '/applications/a/nginx',
+      '/applications/a1/nginx',
     );
     expect(screen.getByText('Nginx revisions awaiting approval (1)')).toBeInTheDocument();
+  });
+
+  it('falls back to the creator id (mono) and paginates beyond one page', async () => {
+    vi.spyOn(revisionsApi, 'list').mockResolvedValue({
+      items: [item('r2', { createdByLabel: null, createdBy: 'u-raw-id' })],
+      paginate: { page: 1, limit: 20, total: 45 },
+    } as never);
+    renderWith(<RevisionApprovals now={Date.now()} />);
+    expect(await screen.findByTestId('pending-revision')).toHaveTextContent('u-raw-id');
+    expect(screen.getByText('Nginx revisions awaiting approval (45)')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Pagination' })).toHaveTextContent('1');
   });
 });

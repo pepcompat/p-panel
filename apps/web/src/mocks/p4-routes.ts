@@ -10,6 +10,7 @@
  *   sha256:feed… → requires_manual_recovery · sha256:baad… → IMAGE_PULL_FAILED · anything else → ok
  */
 import type { Permission, Server } from '@ppanel/shared-contracts';
+import { updateContainerAppSchema } from '@ppanel/shared-contracts';
 import type { Application } from '@/lib/api/p3-types';
 import type {
   AutoDeployPolicy,
@@ -177,6 +178,8 @@ function containerApp(
       tls: null,
       image: null,
       runtimeState: 'running',
+      runtimeHealth: null,
+      runtimeSampledAt: null,
       ...spec,
     },
   };
@@ -522,7 +525,9 @@ function seed(): P4State {
   );
   const w1 = seedDeployment(worker, 1, 'manual', 'succeeded', 60 * 24 * 3, admin, 'worker-1');
   point(worker, w1, null);
+  // the worker's agent stopped reporting containers: last sample is stale (> 90 s) → unknown
   worker.container!.runtimeState = 'unknown';
+  worker.container!.runtimeSampledAt = iso(now - 25 * 60e3);
   st.deployments.push(w1);
 
   // sandbox-api on dev-sandbox-02: managed port range exhausted → NO_PORT_AVAILABLE.
@@ -1334,6 +1339,87 @@ export function registerP4Routes(c: P3Ctx) {
   p3LoadHooks.push(() => void s());
   const { on, ok, HttpError } = c;
 
+  // 0.9.0-rc.2 (§16 UI): PATCH /applications/:id/container (If-Match). Applies on the next deployment;
+  // pending approvals no longer match their plan hash.
+  on('PATCH', '/applications/:id/container', ({ req, params, body, requestId }) => {
+    tick();
+    const u = c.currentUser(req);
+    const a = containerAppOf(params[0]!);
+    if (a.kind !== 'container')
+      throw new HttpError(409, 'NOT_CONTAINER_APP', 'Use the compose editor for compose apps.');
+    const srv = p3Internals.serverOf(a.serverId);
+    need(u, 'apps.deploy', srv);
+    const executing = s().deployments.find(
+      (d) =>
+        d.applicationId === a.id && ACTIVE.includes(d.status) && d.status !== 'awaiting_approval',
+    );
+    if (executing)
+      throw new HttpError(409, 'DEPLOYMENT_IN_PROGRESS', 'A deployment is executing', {
+        deploymentId: executing.id,
+      });
+    const parsed = updateContainerAppSchema.safeParse(body);
+    if (!parsed.success)
+      throw new HttpError(
+        422,
+        'VALIDATION_FAILED',
+        'Validation failed',
+        parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+      );
+    const input = parsed.data;
+    const env = input.env ?? a.container.env;
+    const secretKeys = input.secretKeys ?? a.container.secretKeys;
+    const overlap = Object.keys(env).filter((k) => secretKeys.includes(k));
+    if (overlap.length)
+      throw new HttpError(422, 'VALIDATION_FAILED', 'env and secretKeys overlap', [
+        { path: 'secretKeys', message: `Also a plain variable: ${overlap.join(', ')}` },
+      ]);
+    if (input.domains) {
+      const conflicts = input.domains.flatMap((d) =>
+        domainOwners(d, a.id).map((o) => `${d} (${o.name})`),
+      );
+      if (conflicts.length)
+        throw new HttpError(
+          409,
+          'DOMAIN_CONFLICT',
+          `Domain already in use: ${conflicts.join(', ')}.`,
+          {
+            conflicts,
+          },
+        );
+    }
+    // e2e hook: simulate a concurrent edit landing first (sessionStorage flag, mock only)
+    try {
+      if (sessionStorage.getItem('ppanel.mock.containerConflictOnce') === '1') {
+        sessionStorage.removeItem('ppanel.mock.containerConflictOnce');
+        a.version += 1;
+        a.updatedAt = iso(Date.now());
+        p3Internals.save();
+      }
+    } catch {
+      /* no storage */
+    }
+    const ifMatch = req.headers.get('If-Match');
+    if (ifMatch !== null && Number(ifMatch) !== a.version)
+      throw new HttpError(409, 'VERSION_CONFLICT', 'Application was modified by someone else');
+    if (input.domains) a.domains = input.domains;
+    if (input.containerPort !== undefined) a.container.containerPort = input.containerPort;
+    if (input.healthcheck) a.container.healthcheck = input.healthcheck;
+    if (input.resources) a.container.resources = input.resources;
+    if (input.env) a.container.env = input.env;
+    if (input.secretKeys) a.container.secretKeys = input.secretKeys;
+    if (input.volumes) a.container.volumes = input.volumes;
+    if (input.tls !== undefined) a.container.tls = input.tls;
+    a.version += 1;
+    a.updatedAt = iso(Date.now());
+    for (const d of s().deployments)
+      if (d.applicationId === a.id && d.status === 'awaiting_approval')
+        d.planHash = mockDigest(`${d.planHash}|config|${a.version}`);
+    p3Internals.save();
+    save();
+    c.audit(u, 'applications.container_update', srv, 'success', requestId);
+    return ok(requestId, p3Internals.decorate(u, a));
+  });
+
   on('POST', '/applications', ({ req, body, requestId }) => {
     tick();
     const u = c.currentUser(req);
@@ -1405,6 +1491,8 @@ export function registerP4Routes(c: P3Ctx) {
         secretKeys: Array.isArray(body.secretKeys) ? (body.secretKeys as string[]) : [],
         tls: (body.tls as ContainerSpec['tls']) ?? null,
         runtimeState: 'unknown',
+        runtimeHealth: null,
+        runtimeSampledAt: null,
       },
       0,
     );

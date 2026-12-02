@@ -27,19 +27,41 @@ import { EmptyState, ErrorState, Notice } from '@/components/ui/states';
 import { StepUpField } from '@/components/p3/bits';
 import { wrap } from '@/components/p3/action-dialog';
 import { AppendOnlyNotice, Td, Th } from './bits';
+import { CreateRepositoryDialog, ServerAccessDialog } from './repository-forms';
 
 export function RepositoriesTab() {
   const { t } = useI18n();
   const q = useRepositories();
+  const [creating, setCreating] = useState(false);
   if (q.isPending) return <TableSkeleton label={t('common.loading')} />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  const newButton = (
+    <GatedButton
+      perm="policies.manage"
+      variant="primary"
+      size="sm"
+      onClick={() => setCreating(true)}
+      data-testid="repo-new"
+    >
+      {t('p14b.repo.new')}
+    </GatedButton>
+  );
   return (
     <div className="flex flex-col gap-4">
       <AppendOnlyNotice />
-      {q.data.length === 0 && <EmptyState title={t('common.noData')} />}
+      {q.data.length === 0 ? (
+        <EmptyState
+          title={t('p14b.repo.empty')}
+          body={t('p14b.repo.emptyBody')}
+          action={newButton}
+        />
+      ) : (
+        <div className="flex justify-end">{newButton}</div>
+      )}
       {q.data.map((r) => (
         <RepositoryCard key={r.id} repo={r} />
       ))}
+      {creating && <CreateRepositoryDialog onClose={() => setCreating(false)} />}
     </div>
   );
 }
@@ -64,6 +86,8 @@ function RepositoryCard({ repo }: { repo: BackupRepository }) {
     mutationFn: (serverId) => repositoriesApi.markInitialized(repo.id, serverId),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['backup-repositories'] }),
   });
+  /** '' = add a server; a server id = rotate that server's credentials */
+  const [access, setAccess] = useState<string | null>(null);
   return (
     <Card className="flex flex-col gap-3 p-4" data-testid="repo-card">
       <h2 className="m-0 font-mono text-[16px] font-semibold">{repo.name}</h2>
@@ -81,7 +105,24 @@ function RepositoryCard({ repo }: { repo: BackupRepository }) {
           [t('bk.repo.password'), t('bk.repo.passwordSet')],
         ]}
       />
-      <h3 className="m-0 text-[14px] font-semibold">{t('bk.repo.access')}</h3>
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="m-0 flex-1 text-[14px] font-semibold">{t('bk.repo.access')}</h3>
+        <GatedButton
+          size="sm"
+          perm="policies.manage"
+          action="manage_access"
+          allowedActions={repo.allowedActions}
+          onClick={() => setAccess('')}
+          data-testid="access-add"
+        >
+          {t('p14b.access.add')}
+        </GatedButton>
+      </div>
+      {repo.servers.length === 0 && (
+        <p className="m-0 text-[12.5px] text-fg-muted" data-testid="access-empty">
+          {t('p14b.access.none')}
+        </p>
+      )}
       <p className="m-0 text-[12.5px] text-fg-muted">{t('bk.repo.maint.note')}</p>
       {mark.error && <ErrorState error={mark.error} />}
       <div className="overflow-x-auto rounded-md border border-line">
@@ -103,6 +144,17 @@ function RepositoryCard({ repo }: { repo: BackupRepository }) {
                   <div className="font-mono text-[11.5px] text-fg-muted">
                     {t('bk.repo.col.user')}: {a.restUser}
                   </div>
+                  <GatedButton
+                    size="xs"
+                    className="mt-1"
+                    perm="policies.manage"
+                    action="manage_access"
+                    allowedActions={repo.allowedActions}
+                    onClick={() => setAccess(a.serverId)}
+                    data-testid="access-rotate"
+                  >
+                    {t('p14b.access.rotate')}
+                  </GatedButton>
                 </Td>
                 <Td>
                   {a.initialized ? (
@@ -190,6 +242,13 @@ function RepositoryCard({ repo }: { repo: BackupRepository }) {
         </table>
       </div>
       <RecoveryExportPanel repo={repo} />
+      {access !== null && (
+        <ServerAccessDialog
+          repo={repo}
+          serverId={access || undefined}
+          onClose={() => setAccess(null)}
+        />
+      )}
     </Card>
   );
 }

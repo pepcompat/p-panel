@@ -14,6 +14,7 @@ import {
   type OwnershipMode,
 } from '@ppanel/shared-contracts';
 import type { Prisma } from '@prisma/client';
+import { resolveAuditLabels } from '../audit/audit-labels';
 import { AuditService } from '../audit/audit.service';
 import { AuthService } from '../auth/auth.service';
 import { AuthzService } from '../auth/authz.service';
@@ -25,7 +26,7 @@ import { toBuildConfig } from '../deploy/build-common';
 import {
   composeActions,
   containerActions,
-  type ContainerRuntimeState,
+  type ContainerDeployState,
   toContainerConfig,
   tlsOf,
 } from '../deploy/container-common';
@@ -182,7 +183,7 @@ export class ApplicationsService {
       string,
       {
         row: NonNullable<Awaited<ReturnType<PrismaService['containerApp']['findUnique']>>>;
-        state: ContainerRuntimeState;
+        state: ContainerDeployState;
       }
     >();
     if (rows.length === 0) return out;
@@ -207,6 +208,18 @@ export class ApplicationsService {
         })
       ).map((d) => d.applicationId),
     );
+    // newest heartbeat sample per current deployment (one query for the whole page)
+    const curIds = cs.map((c) => c.currentDeploymentId).filter((x): x is string => !!x);
+    const samples = new Map<string, { state: string; health: string | null; sampledAt: Date }>();
+    if (curIds.length > 0) {
+      const rowsS = await this.prisma.containerSample.findMany({
+        where: { applicationId: { in: ids }, deploymentId: { in: curIds } },
+        select: { deploymentId: true, state: true, health: true, sampledAt: true },
+        orderBy: { sampledAt: 'desc' },
+      });
+      for (const x of rowsS)
+        if (x.deploymentId && !samples.has(x.deploymentId)) samples.set(x.deploymentId, x);
+    }
     for (const c of cs) {
       const cur = c.currentDeploymentId ? deps.get(c.currentDeploymentId) : undefined;
       const prev = c.previousDeploymentId ? deps.get(c.previousDeploymentId) : undefined;
@@ -223,6 +236,7 @@ export class ApplicationsService {
             !prev.containerRemovedAt &&
             prev.containerName !== current?.containerName,
           hasActiveDeployment: active.has(c.applicationId),
+          sample: c.currentDeploymentId ? (samples.get(c.currentDeploymentId) ?? null) : null,
         },
       });
     }
@@ -421,12 +435,22 @@ export class ApplicationsService {
       where: { applicationId: id },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
-    return rows.map((r) => ({
+    const labels = await resolveAuditLabels(
+      this.prisma,
+      rows.map((r) => ({
+        actorId: r.actorId,
+        actorType: 'user',
+        targetId: null,
+        targetType: null,
+      })),
+    );
+    return rows.map((r, i) => ({
       id: r.id,
       applicationId: r.applicationId,
       fromMode: r.fromMode as OwnershipMode,
       toMode: r.toMode as OwnershipMode,
       actorId: r.actorId,
+      actorLabel: labels[i]?.actorLabel ?? null,
       reason: r.reason,
       acknowledgedReasons: r.acknowledgedReasons,
       stepUp: r.stepUp,

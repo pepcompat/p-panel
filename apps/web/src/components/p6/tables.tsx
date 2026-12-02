@@ -144,7 +144,12 @@ export function PoliciesTable({
                   <div className="flex flex-col items-start gap-1">
                     <RunLink id={p.lastRun.id} />
                     <VerificationBadge
-                      run={{ ...p.lastRun, verifiedAt: null, error: null, verifying: null }}
+                      run={{
+                        ...p.lastRun,
+                        verifiedAt: p.lastRun.verifiedAt ?? null,
+                        error: null,
+                        verifying: null,
+                      }}
                     />
                   </div>
                 ) : (

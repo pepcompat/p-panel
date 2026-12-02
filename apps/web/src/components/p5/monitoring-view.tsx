@@ -252,7 +252,14 @@ function AppHealthTable({ range, serverIds }: { range: MetricRange; serverIds: S
     >
       {rows.map((a) => {
         const rs = a.container?.runtimeState ?? (a.kind === 'compose' ? undefined : 'unknown');
-        const tone: Tone = rs === 'running' ? 'ok' : rs === 'stopped' ? 'crit' : 'off';
+        const tone: Tone =
+          rs === 'running'
+            ? 'ok'
+            : rs === 'stopped'
+              ? 'crit'
+              : rs === 'restarting'
+                ? 'warn'
+                : 'off';
         const inc = active.filter((i) => i.target.type === 'app' && i.target.id === a.id);
         return (
           <tr key={a.id} data-testid="app-health-row">

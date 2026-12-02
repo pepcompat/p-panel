@@ -19,8 +19,7 @@ export const p14En = {
   'p14.appr.revisions': 'Nginx revisions awaiting approval ({n})',
   'p14.appr.revisionsEmpty': 'No Nginx revision is waiting for approval.',
   'p14.appr.revisionsNote':
-    'Collected from each Nginx application. Review the diff and approve with 2FA on the application’s Nginx tab.',
-  'p14.appr.truncated': 'Only the first {n} Nginx applications were checked.',
+    'Listed across every server you can read. Review the diff and approve with 2FA on the application’s Nginx tab.',
   'p14.appr.col.app': 'Application',
   'p14.appr.col.revision': 'Revision',
   'p14.appr.col.requested': 'Requested',
@@ -44,8 +43,8 @@ export const p14Th: Record<P14Key, string> = {
   'p14.path.publicNotAllowed': 'Private-only · ไม่อนุญาตเส้นทางสาธารณะ',
   'p14.appr.revisions': 'Revision ของ Nginx ที่รออนุมัติ ({n})',
   'p14.appr.revisionsEmpty': 'ไม่มี revision ของ Nginx ที่รออนุมัติ',
-  'p14.appr.revisionsNote': 'รวบรวมจากแอป Nginx แต่ละตัว ตรวจ diff และอนุมัติด้วย 2FA ที่แท็บ Nginx ของแอป',
-  'p14.appr.truncated': 'ตรวจเฉพาะแอป Nginx {n} ตัวแรก',
+  'p14.appr.revisionsNote':
+    'แสดงจากทุกเซิร์ฟเวอร์ที่คุณมีสิทธิ์อ่าน ตรวจ diff และอนุมัติด้วย 2FA ที่แท็บ Nginx ของแอป',
   'p14.appr.col.app': 'แอปพลิเคชัน',
   'p14.appr.col.revision': 'Revision',
   'p14.appr.col.requested': 'ขอเมื่อ',

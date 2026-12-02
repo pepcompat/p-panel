@@ -15,6 +15,8 @@ import {
   approveNginxRevisionSchema,
   type CreateNginxRevisionInput,
   createNginxRevisionSchema,
+  NGINX_REVISION_LIST_SORT,
+  NGINX_REVISION_STATUSES,
   STEP_UP_HEADER,
 } from '@ppanel/shared-contracts';
 import type { Request, Response } from 'express';
@@ -28,6 +30,26 @@ import { NginxRevisionsService } from './nginx-revisions.service';
 
 const uuid = new ParseUUIDPipe();
 const STEP_UP = STEP_UP_HEADER.toLowerCase();
+const STATUSES = new Set<string>(NGINX_REVISION_STATUSES);
+const LIST_SORT = new Set<string>(NGINX_REVISION_LIST_SORT);
+
+/** `status` / `status[eq]` / `status[in]` (comma list); default `awaiting_approval`; unknown → 422. */
+function revisionStatuses(raw: URLSearchParams): string[] {
+  const out = new Set<string>();
+  for (const [key, value] of raw.entries()) {
+    if (key !== 'status' && !key.startsWith('status[')) continue;
+    if (!['status', 'status[eq]', 'status[in]'].includes(key))
+      throw AppError.validation([{ path: 'status', message: 'only eq / in are supported' }]);
+    for (const s of value.split(',').map((x) => x.trim())) {
+      if (!STATUSES.has(s))
+        throw AppError.validation([
+          { path: 'status', message: `must be one of: ${[...STATUSES].join(', ')}` },
+        ]);
+      out.add(s);
+    }
+  }
+  return out.size ? [...out] : ['awaiting_approval'];
+}
 
 @Controller()
 export class NginxRevisionsController {
@@ -67,6 +89,27 @@ export class NginxRevisionsController {
       user,
       id,
       parseQuery(req.originalUrl, { sortable: ['createdAt', 'updatedAt', 'status'] }),
+    );
+  }
+
+  /** 0.9.0-rc.2: fleet-wide list (Approval Inbox); declared before `nginx-revisions/:id`. */
+  @Get('nginx-revisions')
+  @RequirePermission('nginx.read')
+  listFleet(@CurrentUser() user: AuthUser, @Req() req: Request) {
+    const qs = req.originalUrl.includes('?')
+      ? req.originalUrl.slice(req.originalUrl.indexOf('?') + 1)
+      : '';
+    const raw = new URLSearchParams(qs);
+    const sort = raw.get('sort');
+    if (sort !== null && !LIST_SORT.has(sort))
+      throw AppError.validation([
+        { path: 'sort', message: `must be one of: ${[...LIST_SORT].join(', ')}` },
+      ]);
+    const statuses = revisionStatuses(raw);
+    return this.revisions.listFleet(
+      user,
+      parseQuery(req.originalUrl, { sortable: ['createdAt', 'updatedAt'] }),
+      statuses,
     );
   }
 

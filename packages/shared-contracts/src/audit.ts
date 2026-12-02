@@ -10,6 +10,12 @@ export interface AuditEvent {
   diffHash: string | null;
   metadata: Record<string, unknown> | null;
   createdAt: string;
+  /**
+   * 0.9.0-rc.2: display names resolved by the API at read time (never stored): user display name or email,
+   * agent = server name, MCP client name; null when the actor/target no longer exists or has no name.
+   */
+  actorLabel: string | null;
+  targetLabel: string | null;
 }
 
 /** snake_case filter fields accepted by GET /audit-events (`field[op]=value`). */

@@ -5,9 +5,9 @@ import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useI18n } from '@/i18n/provider';
 import { useAuth } from '@/lib/auth/auth-provider';
-import { auditApi, usersApi } from '@/lib/api/endpoints';
+import { auditApi } from '@/lib/api/endpoints';
 import { isApiError } from '@/lib/api/errors';
-import { qk, useServers } from '@/lib/queries';
+import { qk } from '@/lib/queries';
 import type { AuditEvent } from '@/lib/api/types';
 import { formatDateTime } from '@/lib/time';
 import { Card } from '@/components/ui/card';
@@ -21,24 +21,13 @@ import type { MessageKey } from '@/i18n/en';
 const LIMIT = 20;
 
 /**
- * P14 display labels: the Center's audit rows carry ids only (`actorLabel` / `targetLabel` are
- * optional). Resolve users and servers from lists the viewer may already read; unknown ids stay ids.
+ * Display labels come from the API (`actorLabel` / `targetLabel`, §16). When null the row shows the
+ * raw id (mono) instead; nothing is guessed client-side.
  */
-export function auditLabels(
-  e: AuditEvent,
-  users: ReadonlyMap<string, string>,
-  servers: ReadonlyMap<string, string>,
-): { actor: string | null; target: string | null } {
-  const actor =
-    e.actorLabel ??
-    (e.actorId && e.actorType === 'user' ? (users.get(e.actorId) ?? null) : null) ??
-    (e.actorId && e.actorType === 'agent' ? (servers.get(e.actorId) ?? null) : null);
-  const target =
-    e.targetLabel ??
-    (e.targetId && e.targetType === 'user' ? (users.get(e.targetId) ?? null) : null) ??
-    (e.targetId && e.targetType === 'server' ? (servers.get(e.targetId) ?? null) : null);
-  return { actor, target };
+export function auditLabels(e: AuditEvent): { actor: string | null; target: string | null } {
+  return { actor: e.actorLabel ?? null, target: e.targetLabel ?? null };
 }
+
 interface Filters {
   action: string;
   actor_id: string;
@@ -78,17 +67,6 @@ export function AuditView() {
     enabled: allowed,
     placeholderData: keepPreviousData,
   });
-
-  const usersQ = useQuery({
-    queryKey: qk.users,
-    queryFn: () => usersApi.list({ limit: 100 }),
-    enabled: allowed && can('users.manage'),
-  });
-  const serversQ = useServers();
-  const userNames = new Map(
-    (usersQ.data?.items ?? []).map((u) => [u.id, u.displayName || u.email] as const),
-  );
-  const serverNames = new Map((serversQ.data?.items ?? []).map((x) => [x.id, x.name] as const));
 
   if (!allowed || (isApiError(q.error) && q.error.status === 403)) {
     return (
@@ -214,24 +192,28 @@ export function AuditView() {
             </thead>
             <tbody>
               {q.data.items.map((e) => {
-                const lbl = auditLabels(e, userNames, serverNames);
+                const lbl = auditLabels(e);
                 return (
                   <tr key={e.id} className="border-t border-line-subtle">
                     <td className="px-4 py-2 font-mono text-[12px] whitespace-nowrap">
                       {formatDateTime(e.createdAt, locale)}
                     </td>
                     <td className="px-2 py-2">
-                      <div data-testid="audit-actor">{lbl.actor ?? e.actorType ?? '—'}</div>
-                      {e.actorId && (
-                        <div className="font-mono text-[11px] text-fg-subtle">{e.actorId}</div>
-                      )}
+                      <LabelledId
+                        testId="audit-actor"
+                        label={lbl.actor}
+                        id={e.actorId}
+                        kind={e.actorType}
+                      />
                     </td>
                     <td className="px-2 py-2 font-mono text-[12.5px]">{e.action}</td>
                     <td className="px-2 py-2">
-                      <div data-testid="audit-target">{lbl.target ?? e.targetType ?? '—'}</div>
-                      {e.targetId && (
-                        <div className="font-mono text-[11px] text-fg-subtle">{e.targetId}</div>
-                      )}
+                      <LabelledId
+                        testId="audit-target"
+                        label={lbl.target}
+                        id={e.targetId}
+                        kind={e.targetType}
+                      />
                     </td>
                     <td className="px-2 py-2">
                       <ToneBadge
@@ -269,4 +251,35 @@ export function AuditView() {
       )}
     </div>
   );
+}
+
+/** Label (with the id underneath) or, when the API has no label, the raw id in mono. */
+function LabelledId({
+  testId,
+  label,
+  id,
+  kind,
+}: {
+  testId: string;
+  label: string | null;
+  id: string | null;
+  kind: string | null;
+}) {
+  if (label)
+    return (
+      <>
+        <div data-testid={testId}>{label}</div>
+        {id && <div className="font-mono text-[11px] text-fg-subtle">{id}</div>}
+      </>
+    );
+  if (id)
+    return (
+      <>
+        <div data-testid={testId} className="font-mono text-[12px] break-all">
+          {id}
+        </div>
+        {kind && <div className="text-[11px] text-fg-subtle">{kind}</div>}
+      </>
+    );
+  return <div data-testid={testId}>{kind ?? '—'}</div>;
 }

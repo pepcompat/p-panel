@@ -8,6 +8,7 @@ import { useApplication } from '@/lib/p3-queries';
 import { envBadgeKey } from '@/lib/servers';
 import { formatDateTime } from '@/lib/time';
 import { cn } from '@/lib/utils';
+import { ContainerConfigCard } from '@/components/p4/container-config';
 import { Card, DefList } from '@/components/ui/card';
 import { EnvBadge, OutlineTag } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -309,6 +310,7 @@ export function ApplicationDetail({ id, tab }: { id: string; tab: AppTab }) {
           {app.kind === 'compose' && tab === 'compose' && <ComposeTab app={app} />}
           {app.kind === 'container' && tab === 'settings' && (
             <div className="flex flex-col gap-4">
+              <ContainerConfigCard app={app} />
               <BuildSettings app={app} />
               <AutoDeploySettings app={app} />
             </div>

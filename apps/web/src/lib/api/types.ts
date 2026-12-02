@@ -33,12 +33,14 @@ export interface SetupStatus {
 /** GET /users row: UserPublic + embedded bindings (as the API returns today). */
 export type UserRecord = UserPublic & { bindings?: RoleBinding[] };
 
-/** Audit row. `actorLabel` / `targetLabel` are web-requested display fields (PROPOSED); optional. */
+/**
+ * Audit row (shared `AuditEvent`). `actorLabel` / `targetLabel` are resolved by the API at read time
+ * (0.9.0-rc.2, §16); null when the actor/target is gone or unnamed. `actorType` stays open for
+ * forward compatibility.
+ */
 export type AuditEvent = Omit<SharedAuditEvent, 'metadata' | 'actorType'> & {
   actorType: SharedAuditEvent['actorType'] | string;
   metadata?: Record<string, unknown> | null;
-  actorLabel?: string | null;
-  targetLabel?: string | null;
 };
 
 export interface ServerPatch {

@@ -1,6 +1,6 @@
 {
   "name": "@ppanel/mcp",
-  "version": "0.9.0-rc.1",
+  "version": "0.9.0-rc.2",
   "private": true,
   "description": "pPanel MCP server: a Streamable HTTP adapter over the Center API (no direct host access)",
   "scripts": {

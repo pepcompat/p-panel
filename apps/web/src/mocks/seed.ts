@@ -350,7 +350,7 @@ export function seedAudit(users: MockUser[], servers: Server[]): AuditEvent[] {
     id: id(500 + i),
     actorId: actor?.id ?? null,
     actorType: actor ? 'user' : 'system',
-    actorLabel: actor?.displayName ?? 'system',
+    actorLabel: actor?.displayName ?? null,
     action,
     targetType: target
       ? 'server'

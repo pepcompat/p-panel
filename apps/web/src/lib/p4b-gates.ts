@@ -4,7 +4,8 @@
  * service table derivation (inferred health, `${SECRET}` placeholders, per-service plan), build log
  * bounds and compose lifecycle actions. The Center enforces all of it; this only decides UI state.
  */
-import type { Server } from '@ppanel/shared-contracts';
+import type { ContainerAppConfig, ContainerRuntimeState, Server } from '@ppanel/shared-contracts';
+import { CONTAINER_RUNTIME_STATES } from '@ppanel/shared-contracts';
 import type { MessageKey } from '@/i18n/en';
 import { evaluateGate, type GateResult } from './permissions';
 import type { Application } from './api/p3-types';
@@ -637,14 +638,30 @@ export function buildPhaseStates(
 
 // ---------------------------------------------------------------- app helpers + gates
 
-/** Runtime fields of a deployable app (container or compose). */
-export function runtimeOf(app: Pick<Application, 'container' | 'compose'>) {
-  const r = app.compose ?? app.container ?? null;
+/**
+ * Runtime fields of a deployable app (container or compose). Container apps carry the agent-sampled
+ * `runtimeState` / `runtimeHealth` / `runtimeSampledAt` (§16); compose apps only an aggregated state.
+ * Missing values are reported as `unknown`, never guessed.
+ */
+export function runtimeOf(app: Pick<Application, 'container' | 'compose'>): {
+  currentDeploymentId: string | null;
+  previousDeploymentId: string | null;
+  rollbackAvailable: boolean;
+  runtimeState: ContainerRuntimeState;
+  runtimeHealth: ContainerAppConfig['runtimeHealth'];
+  runtimeSampledAt: string | null;
+  secretKeys: string[];
+} {
+  const c = app.compose ? null : (app.container ?? null);
+  const r = app.compose ?? c;
+  const state = r?.runtimeState;
   return {
     currentDeploymentId: r?.currentDeploymentId ?? null,
     previousDeploymentId: r?.previousDeploymentId ?? null,
     rollbackAvailable: r?.rollbackAvailable ?? !!r?.previousDeploymentId,
-    runtimeState: (r?.runtimeState ?? 'unknown') as 'running' | 'stopped' | 'unknown',
+    runtimeState: state && CONTAINER_RUNTIME_STATES.includes(state) ? state : 'unknown',
+    runtimeHealth: c?.runtimeHealth ?? null,
+    runtimeSampledAt: c?.runtimeSampledAt ?? null,
     secretKeys: r?.secretKeys ?? [],
   };
 }

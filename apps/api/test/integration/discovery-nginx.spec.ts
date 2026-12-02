@@ -495,6 +495,9 @@ describe('P3.04 import and ownership tiers (P3-T04 ownership part)', () => {
       await t.http.get(`/api/v1/applications/${app.id}/ownership-history`).set(bearer(owner))
     ).body.data;
     expect(hist[0].stepUp).toBe(true);
+    // 0.9.0-rc.2: the actor's display name is resolved at read time
+    expect(typeof hist[0].actorLabel).toBe('string');
+    expect(hist[0].actorLabel.length).toBeGreaterThan(0);
 
     const r = await createRevision(
       prod,

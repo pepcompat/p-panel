@@ -8,6 +8,7 @@ import { p11Th } from './p11';
 import { p12Th } from './p12';
 import { p13Th } from './p13';
 import { p14Th } from './p14';
+import { p14bTh } from './p14b';
 
 /**
  * Thai messages. Partial by type so a missing key falls back to English at runtime;
@@ -24,6 +25,7 @@ export const th: Partial<Record<MessageKey, string>> = {
   ...p12Th,
   ...p13Th,
   ...p14Th,
+  ...p14bTh,
   'app.name': 'pPanel',
   'app.tagline': 'center v0.1',
   'app.skipToContent': 'ข้ามไปยังเนื้อหา',
@@ -977,7 +979,7 @@ export const th: Partial<Record<MessageKey, string>> = {
   'mr.status.null': 'ไม่ทราบ',
   'life.state.running': 'กำลังทำงาน',
   'life.state.stopped': 'หยุดอยู่',
-  'life.state.unknown': 'ยังไม่มีการรายงานสถานะ',
+  'life.state.unknown': 'ไม่ทราบสถานะ',
   'life.restart': 'Restart',
   'life.restart.confirmTitle': 'Restart {app}?',
   'life.redeploy': 'Redeploy',

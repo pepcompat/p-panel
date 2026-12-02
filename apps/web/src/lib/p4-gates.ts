@@ -427,16 +427,20 @@ export function lifecycleActions(
   activeDeployment: boolean,
 ): LifecycleItem[] {
   const c = app.container;
-  const running = c?.runtimeState !== 'stopped';
+  // §16: the state comes from the agent's heartbeat sample. `unknown` (stale / not reported) blocks
+  // neither start nor stop: the Center decides and answers 409 if the action does not apply.
+  const state = c?.runtimeState ?? 'unknown';
+  const running = state === 'running' || state === 'restarting';
+  const stopped = state === 'stopped';
   const hasCurrent = !!c?.currentDeploymentId;
   const hasPrevious = c?.rollbackAvailable ?? !!c?.previousDeploymentId;
   const reason = (a: LifecycleAction): { key: MessageKey } | undefined => {
     if (activeDeployment && a !== 'stop') return { key: 'life.block.active' };
-    if ((a === 'restart' || a === 'redeploy' || a === 'stop') && !hasCurrent)
+    if ((a === 'restart' || a === 'redeploy' || a === 'stop' || a === 'start') && !hasCurrent)
       return { key: 'life.block.noCurrent' };
     if (a === 'rollback' && !hasPrevious) return { key: 'life.block.noPrevious' };
     if (a === 'start' && running) return { key: 'life.block.running' };
-    if ((a === 'stop' || a === 'restart') && !running) return { key: 'life.block.stopped' };
+    if ((a === 'stop' || a === 'restart') && stopped) return { key: 'life.block.stopped' };
     return undefined;
   };
   const gate = (a: LifecycleAction) =>

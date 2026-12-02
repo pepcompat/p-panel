@@ -23,6 +23,7 @@ env:
 jobs:
   version:
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     outputs:
       version: ${{ steps.v.outputs.version }}
       prerelease: ${{ steps.v.outputs.prerelease }}
@@ -44,6 +45,7 @@ jobs:
   images:
     needs: version
     runs-on: ubuntu-24.04
+    timeout-minutes: 45 # multi-arch builds (arm64 under QEMU) normally take ~10 min; fail a hung build instead of waiting 6 h
     permissions:
       contents: read
       packages: write
@@ -99,6 +101,7 @@ jobs:
   artifacts:
     needs: version
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4.2.2
       - uses: actions/setup-go@v5.5.0
@@ -129,6 +132,7 @@ jobs:
   release:
     needs: [version, images, artifacts]
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:

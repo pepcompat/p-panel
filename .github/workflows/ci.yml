@@ -65,6 +65,8 @@ jobs:
         run: pnpm typecheck
       - name: Unit tests
         run: pnpm test
+      - name: Build docs site (apps/site, static)
+        run: pnpm --filter @ppanel/site build
       - name: Generate per-run CI secrets (never printed)
         run: |
           {

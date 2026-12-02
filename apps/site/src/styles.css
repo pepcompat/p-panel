@@ -1,0 +1,321 @@
+@import 'tailwindcss';
+
+/*
+ * pPanel site tokens — the same palette as the product UI (apps/web/src/app/globals.css) so the site
+ * reads as the same product. Components use semantic tokens (bg-surface, text-fg-muted…), never raw hex.
+ */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+:root {
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  --bg: #f4f4f1;
+  --surface: #ffffff;
+  --surface-2: #fafaf8;
+  --chip: #f1f1ee;
+  --line: #e2e2de;
+  --line-strong: #d6d6d1;
+  --line-soft: #ecece8;
+
+  --fg: #1c1d1f;
+  --fg-2: #3a3c40;
+  --fg-muted: #5f6166;
+  --fg-subtle: #6a6c71;
+
+  --sidebar: #17181a;
+  --sidebar-fg: #c4c5c8;
+  --sidebar-fg-strong: #f2f2f0;
+  --sidebar-muted: #9a9ca1;
+  --sidebar-line: #2a2b2e;
+  --sidebar-active: #2a2b2f;
+
+  --accent: oklch(0.55 0.14 255);
+  --accent-strong: oklch(0.48 0.14 255);
+  --accent-text: oklch(0.45 0.14 255);
+  --accent-soft: oklch(0.95 0.025 255);
+  --link: oklch(0.48 0.14 255);
+  --link-hover: oklch(0.38 0.14 255);
+  --on-accent: #ffffff;
+  --focus: oklch(0.55 0.14 255);
+  --terminal: #17181a;
+  --terminal-fg: #e8e8e6;
+  --terminal-dim: #9a9ca1;
+  --terminal-line: #2a2b2e;
+
+  --ok-fg: oklch(0.42 0.11 150);
+  --ok-bg: oklch(0.95 0.035 150);
+  --warn-fg: oklch(0.45 0.1 70);
+  --warn-bg: oklch(0.95 0.045 85);
+  --crit-fg: oklch(0.47 0.16 25);
+  --crit-bg: oklch(0.95 0.035 25);
+  --info-fg: oklch(0.45 0.13 255);
+  --info-bg: oklch(0.95 0.025 255);
+
+  --overlay: rgba(23, 24, 26, 0.45);
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --bg: #121315;
+  --surface: #1a1b1e;
+  --surface-2: #1e1f22;
+  --chip: #26272b;
+  --line: #2e2f33;
+  --line-strong: #3a3b40;
+  --line-soft: #2a2b2f;
+  --fg: #ececea;
+  --fg-2: #d2d3d5;
+  --fg-muted: #a5a7ab;
+  --fg-subtle: #8f9196;
+  --sidebar: #0e0f10;
+  --sidebar-active: #232428;
+  --accent-text: oklch(0.74 0.12 255);
+  --accent-soft: oklch(0.3 0.05 255);
+  --link: oklch(0.74 0.12 255);
+  --link-hover: oklch(0.84 0.09 255);
+  --terminal: #0e0f10;
+  --ok-fg: oklch(0.78 0.13 150);
+  --ok-bg: oklch(0.3 0.05 150);
+  --warn-fg: oklch(0.82 0.12 80);
+  --warn-bg: oklch(0.32 0.05 80);
+  --crit-fg: oklch(0.76 0.14 25);
+  --crit-bg: oklch(0.32 0.07 25);
+  --info-fg: oklch(0.78 0.11 255);
+  --info-bg: oklch(0.3 0.05 255);
+  --overlay: rgba(0, 0, 0, 0.6);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-chip: var(--chip);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-line-soft: var(--line-soft);
+  --color-fg: var(--fg);
+  --color-fg-2: var(--fg-2);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-subtle: var(--fg-subtle);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-fg: var(--sidebar-fg);
+  --color-sidebar-fg-strong: var(--sidebar-fg-strong);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-line: var(--sidebar-line);
+  --color-sidebar-active: var(--sidebar-active);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-text: var(--accent-text);
+  --color-accent-soft: var(--accent-soft);
+  --color-link: var(--link);
+  --color-link-hover: var(--link-hover);
+  --color-on-accent: var(--on-accent);
+  --color-terminal: var(--terminal);
+  --color-terminal-fg: var(--terminal-fg);
+  --color-terminal-dim: var(--terminal-dim);
+  --color-terminal-line: var(--terminal-line);
+  --color-ok: var(--ok-fg);
+  --color-ok-bg: var(--ok-bg);
+  --color-warn: var(--warn-fg);
+  --color-warn-bg: var(--warn-bg);
+  --color-crit: var(--crit-fg);
+  --color-crit-bg: var(--crit-bg);
+  --color-info: var(--info-fg);
+  --color-info-bg: var(--info-bg);
+  --color-overlay: var(--overlay);
+}
+
+@layer base {
+  html {
+    scroll-padding-top: 80px;
+  }
+  html,
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    font-size: 16px;
+    line-height: 1.55;
+  }
+  code,
+  kbd,
+  pre,
+  samp {
+    font-family: var(--font-mono);
+  }
+  a {
+    color: var(--link);
+    text-decoration: none;
+  }
+  a:hover {
+    color: var(--link-hover);
+  }
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Rendered Markdown (docs pages). Kept here rather than in a typography plugin so it matches the product. */
+@layer components {
+  .prose {
+    color: var(--fg-2);
+    font-size: 1rem;
+    line-height: 1.7;
+    overflow-wrap: break-word;
+  }
+  .prose > * + * {
+    margin-top: 1rem;
+  }
+  .prose h2 {
+    color: var(--fg);
+    font-size: 1.375rem;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    margin-top: 2.5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--line-soft);
+  }
+  .prose h3 {
+    color: var(--fg);
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.35;
+    margin-top: 2rem;
+  }
+  .prose h4 {
+    color: var(--fg);
+    font-weight: 600;
+    margin-top: 1.5rem;
+  }
+  .prose h2 + *,
+  .prose h3 + *,
+  .prose h4 + * {
+    margin-top: 0.625rem;
+  }
+  .prose .heading-anchor {
+    margin-left: 0.4rem;
+    color: var(--fg-subtle);
+    opacity: 0;
+    font-weight: 400;
+    text-decoration: none;
+  }
+  .prose h2:hover .heading-anchor,
+  .prose h3:hover .heading-anchor,
+  .prose .heading-anchor:focus-visible {
+    opacity: 1;
+  }
+  .prose a:not(.heading-anchor) {
+    color: var(--link);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in oklab, var(--link) 35%, transparent);
+    text-underline-offset: 3px;
+  }
+  .prose a:not(.heading-anchor):hover {
+    color: var(--link-hover);
+    text-decoration-color: currentColor;
+  }
+  .prose strong {
+    color: var(--fg);
+    font-weight: 600;
+  }
+  .prose ul,
+  .prose ol {
+    padding-left: 1.4rem;
+  }
+  .prose ul {
+    list-style: disc;
+  }
+  .prose ol {
+    list-style: decimal;
+  }
+  .prose li + li {
+    margin-top: 0.35rem;
+  }
+  .prose li > ul,
+  .prose li > ol {
+    margin-top: 0.35rem;
+  }
+  .prose li::marker {
+    color: var(--fg-subtle);
+  }
+  .prose :not(pre) > code {
+    font-size: 0.875em;
+    background: var(--chip);
+    border: 1px solid var(--line-soft);
+    border-radius: 4px;
+    padding: 0.1em 0.35em;
+    color: var(--fg);
+    overflow-wrap: anywhere;
+  }
+  .prose hr {
+    border: 0;
+    border-top: 1px solid var(--line);
+    margin: 2rem 0;
+  }
+  .prose blockquote:not(.callout) {
+    border-left: 3px solid var(--line-strong);
+    padding-left: 1rem;
+    color: var(--fg-muted);
+  }
+  .prose table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+  .prose th {
+    text-align: left;
+    font-weight: 600;
+    color: var(--fg);
+    background: var(--surface-2);
+    white-space: nowrap;
+  }
+  .prose th,
+  .prose td {
+    padding: 0.55rem 0.8rem;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+  }
+  .prose tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  .prose input[type='checkbox'] {
+    margin-right: 0.4rem;
+  }
+}
+
+@layer utilities {
+  @media (prefers-reduced-motion: no-preference) {
+    .diagram-flow {
+      animation: diagram-flow 1.4s linear infinite;
+    }
+  }
+  @keyframes diagram-flow {
+    to {
+      stroke-dashoffset: -18;
+    }
+  }
+}

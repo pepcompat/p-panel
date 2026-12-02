@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>pPanel — self-hosted control panel for your Linux fleet</title>
+    <meta
+      name="description"
+      content="pPanel is a self-hosted control panel for your own Linux fleet: servers, Nginx, deploys, logs and backups, with approvals and audit built in."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f4f4f1" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#121315" media="(prefers-color-scheme: dark)" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="pPanel" />
+    <meta
+      property="og:description"
+      content="A self-hosted control panel for your own Linux fleet, with approvals and audit built in."
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- applies the saved or system theme before first paint (kept external for a strict CSP) -->
+    <script src="/theme-init.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>
+      <p style="padding: 24px; font-family: sans-serif">
+        This site needs JavaScript. The documentation sources are readable on
+        <a href="https://github.com/pepcompat/p-panel/tree/main/apps/site/src/content/docs"
+          >GitHub</a
+        >.
+      </p>
+    </noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

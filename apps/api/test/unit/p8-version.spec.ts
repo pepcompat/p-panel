@@ -107,7 +107,7 @@ describe('P8 enrollment install command', () => {
     const { agentInstallCommand } = await import('../../src/enrollments/enrollments.service');
     const rel = loadConfig({ ...base, PPANEL_VERSION: '0.8.0-rc.1' });
     expect(agentInstallCommand(rel, 'https://center.example', 'ppe_x')).toBe(
-      'curl -fsSLO https://github.com/pepcompat/ppanel/releases/download/v0.8.0-rc.1/install-agent.sh && sudo bash install-agent.sh --center-url https://center.example --token ppe_x --version 0.8.0-rc.1',
+      'curl -fsSLO https://github.com/pepcompat/p-panel/releases/download/v0.8.0-rc.1/install-agent.sh && sudo bash install-agent.sh --center-url https://center.example --token ppe_x --version 0.8.0-rc.1',
     );
     const mirror = loadConfig({
       ...base,
@@ -119,7 +119,7 @@ describe('P8 enrollment install command', () => {
     );
     const dev = loadConfig({ ...base, PPANEL_VERSION: '0.0.0-dev' });
     expect(agentInstallCommand(dev, 'https://c', 't')).toBe(
-      'curl -fsSLO https://github.com/pepcompat/ppanel/releases/latest/download/install-agent.sh && sudo bash install-agent.sh --center-url https://c --token t',
+      'curl -fsSLO https://github.com/pepcompat/p-panel/releases/latest/download/install-agent.sh && sudo bash install-agent.sh --center-url https://c --token t',
     );
     expect(() => loadConfig({ ...base, PPANEL_AGENT_DOWNLOAD_BASE: 'http://dl.example' })).toThrow(
       /https/,

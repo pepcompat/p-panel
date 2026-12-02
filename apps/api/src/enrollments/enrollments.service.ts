@@ -132,8 +132,8 @@ export function agentInstallCommand(config: AppConfig, center: string, token: st
   const base = (
     config.PPANEL_AGENT_DOWNLOAD_BASE ??
     (released
-      ? `https://github.com/pepcompat/ppanel/releases/download/v${version}`
-      : 'https://github.com/pepcompat/ppanel/releases/latest/download')
+      ? `https://github.com/pepcompat/p-panel/releases/download/v${version}`
+      : 'https://github.com/pepcompat/p-panel/releases/latest/download')
   ).replace(/\/+$/, '');
   const pin = released ? ` --version ${version}` : '';
   return `curl -fsSLO ${base}/install-agent.sh && sudo bash install-agent.sh --center-url ${center} --token ${token}${pin}`;

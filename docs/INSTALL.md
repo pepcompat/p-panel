@@ -96,9 +96,40 @@ secret; changing the master key is a manual re-encryption task (out of scope for
 
 ## 5. Install the Center
 
+### Quick install (one line, 0.9.0-rc.3+)
+
 ```bash
-VERSION=0.9.0-rc.1
-BASE=https://github.com/pepcompat/ppanel/releases/download/v$VERSION
+curl -fsSLO https://github.com/pepcompat/p-panel/releases/download/v0.9.0-rc.3/get-ppanel.sh && sudo bash get-ppanel.sh --domain panel.example.com --tls ops@example.com --install-docker
+```
+
+`get-ppanel.sh` installs the release it was published with. It is downloaded first and then run, never piped into a
+shell, so you can read it before running it. It:
+
+- checks root, Linux amd64/arm64 and the tools it needs;
+- with `--install-docker`, installs Docker Engine and Compose v2 from the Ubuntu archive (`docker.io`,
+  `docker-compose-v2`) on Ubuntu 22.04/24.04 when they are missing;
+- downloads the Center bundle and `SHA256SUMS` (plus the signature) over HTTPS;
+- verifies the checksum, which is mandatory, and the ed25519 signature on signed releases. The public key is
+  embedded at build time;
+- unpacks the bundle to `/opt/ppanel-installer/ppanel-center-<version>`, which is kept for `upgrade.sh` and
+  `rollback.sh`;
+- runs `install.sh` with every other option you gave (`--domain`, `--tls`, `--gateway-host`, `--gateway-bind`,
+  `--with-mcp`, …).
+
+Its own options:
+
+- `--version`;
+- `--download-base` (an https mirror) and `--from-dir` (offline);
+- `--pubkey`, `--workdir`;
+- `--dry-run` verifies and unpacks only.
+
+Without a public domain, use `--tls internal`. The manual steps below do the same thing by hand.
+
+### Manual install
+
+```bash
+VERSION=0.9.0-rc.3
+BASE=https://github.com/pepcompat/p-panel/releases/download/v$VERSION
 curl -fsSLO $BASE/ppanel-center-$VERSION.tar.gz -O $BASE/SHA256SUMS -O $BASE/SHA256SUMS.sig -O $BASE/ppanel-release.pub
 sha256sum -c --ignore-missing SHA256SUMS                       # mandatory
 # signed releases: compare ppanel-release.pub with the key published in the repository / release notes
@@ -176,8 +207,8 @@ On each managed host, with a fresh enrollment token:
 
 ```bash
 # the command shown by Servers → Enroll (installCommand):
-curl -fsSLO https://github.com/pepcompat/ppanel/releases/download/v0.8.0-rc.1/install-agent.sh \
-  && sudo bash install-agent.sh --center-url https://panel.example.com --token ppe_… --version 0.8.0-rc.1
+curl -fsSLO https://github.com/pepcompat/p-panel/releases/download/v0.9.0-rc.3/install-agent.sh \
+  && sudo bash install-agent.sh --center-url https://panel.example.com --token ppe_… --version 0.9.0-rc.3
 # signed releases: add --pubkey ppanel-release.pub (published with the release) to make the signature mandatory
 # Center installed with --tls internal: add --ca-file caddy-root.crt (copy of /opt/ppanel/secrets/caddy-root.crt)
 ```

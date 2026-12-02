@@ -1,5 +1,20 @@
 # pPanel release notes
 
+## 0.9.0-rc.3 — download URL fix and one-line installer (2026-12-02)
+
+- **Fixed:** release download URLs named `github.com/pepcompat/ppanel`, which does not exist (404). The repository is
+  `github.com/pepcompat/p-panel`. Affected: the agent install command shown by Servers → Enroll, the default
+  download base in `install-agent.sh`, the systemd unit and image `source` labels, and `INSTALL.md`. The lab never
+  hit it because it installs from a local mirror. A unit test now guards these files.
+- **If you installed 0.9.0-rc.1 or rc.2:** set
+  `PPANEL_AGENT_DOWNLOAD_BASE=https://github.com/pepcompat/p-panel/releases/download/v<version>/` in
+  `/opt/ppanel/.env`, or upgrade the Center to 0.9.0-rc.3. Agents that are already installed are not affected.
+- **New: one-line Center install.** `get-ppanel.sh` is published with every release:
+  `curl -fsSLO https://github.com/pepcompat/p-panel/releases/download/v0.9.0-rc.3/get-ppanel.sh && sudo bash get-ppanel.sh --domain panel.example.com --install-docker`.
+  It verifies the checksum (and the signature on signed releases) before running `install.sh`. See
+  `INSTALL.md` §5.
+- No other change from 0.9.0-rc.2: no migration, and the agent code is unchanged.
+
 ## 0.9.0-rc.2 — gap closure (2026-12-02)
 
 Small additive release on top of 0.9.0-rc.1. No database migration, and no agent change: 0.9.0-rc.1 agents are fully

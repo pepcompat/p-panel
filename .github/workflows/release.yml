@@ -173,6 +173,12 @@ jobs:
               echo "**UNSIGNED release**: no SHA256SUMS.sig. Verify SHA256SUMS over a trusted channel."
             fi
             echo
+            echo "Install the Center (one line; docs/INSTALL.md §5):"
+            echo
+            echo '```bash'
+            echo "curl -fsSLO https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/get-ppanel.sh && sudo bash get-ppanel.sh --domain panel.example.com --tls ops@example.com --install-docker"
+            echo '```'
+            echo
             echo "Install: docs/INSTALL.md. Upgrade: docs/UPGRADE_RUNBOOK.md."
           } > notes.md
           flags=(--title "pPanel ${VERSION}" --notes-file notes.md --verify-tag)

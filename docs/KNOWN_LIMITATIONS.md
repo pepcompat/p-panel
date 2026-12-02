@@ -1,4 +1,4 @@
-# Known limitations — pPanel 0.9.0-rc.2
+# Known limitations — pPanel 0.9.0-rc.3
 
 This list is part of the P14 gate (`docs/CERTIFICATION.md`). Nothing here is hidden behind a PASS. "BLOCKED" means
 the work needs something outside the lab (credentials, public DNS, real machines) and was not attempted.

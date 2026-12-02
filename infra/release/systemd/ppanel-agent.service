@@ -12,7 +12,7 @@
 
 [Unit]
 Description=pPanel Agent
-Documentation=https://github.com/pepcompat/ppanel/blob/main/docs/INSTALL.md
+Documentation=https://github.com/pepcompat/p-panel/blob/main/docs/INSTALL.md
 After=network-online.target docker.service nginx.service
 Wants=network-online.target
 ConditionPathExists=/var/lib/ppanel-agent/identity.json

@@ -14,7 +14,7 @@
 #   --skip-images / --skip-agent   build only part of the release
 #
 # Output (<out>/):
-#   ppanel-agent-linux-amd64, ppanel-agent-linux-arm64, install-agent.sh,
+#   ppanel-agent-linux-amd64, ppanel-agent-linux-arm64, install-agent.sh, get-ppanel.sh,
 #   ppanel-center-<v>.tar.gz (infra/release + Center backup scripts + VERSION),
 #   SHA256SUMS [, SHA256SUMS.sig, ppanel-release.pub] [, images/ppanel-{api,web,mcp}-<v>.tar]
 set -euo pipefail
@@ -106,6 +106,17 @@ if [ -n "$SIGN_KEY" ]; then
   chmod 0755 "$OUT/install-agent.sh"
 fi
 
+# ---------------------------------------------------------------- get-ppanel.sh (one-line Center installer)
+# stamped with this release's version and, when signed, the public key (same key as install-agent.sh)
+pub=""
+if [ -f "$OUT/ppanel-release.pub" ]; then pub="$(cat "$OUT/ppanel-release.pub")"; fi
+PUB="$pub" VER="$VERSION" awk '
+  /^GET_VERSION=/ { print "GET_VERSION='\''" ENVIRON["VER"] "'\''"; next }
+  /^EMBEDDED_PUBKEY=/ { print "EMBEDDED_PUBKEY='\''" ENVIRON["PUB"] "'\''"; next } { print }' \
+  "$ROOT/infra/release/get-ppanel.sh" >"$OUT/get-ppanel.sh"
+chmod 0755 "$OUT/get-ppanel.sh"
+grep -q "^GET_VERSION='$VERSION'\$" "$OUT/get-ppanel.sh" || die "get-ppanel.sh: version stamp failed"
+
 # ---------------------------------------------------------------- Center bundle
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
@@ -131,7 +142,7 @@ log "bundle $tarball"
 # ---------------------------------------------------------------- checksums + signature
 (
   cd "$OUT"
-  files=("$tarball" install-agent.sh)
+  files=("$tarball" install-agent.sh get-ppanel.sh)
   for a in ppanel-agent-linux-amd64 ppanel-agent-linux-arm64; do [ -f "$a" ] && files+=("$a"); done
   sha256 "${files[@]}" | sort -k2 >SHA256SUMS
 )

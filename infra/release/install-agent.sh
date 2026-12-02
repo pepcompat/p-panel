@@ -16,7 +16,7 @@
 #   --token TOKEN        one-time enrollment token (ppe_…); or env PPANEL_ENROLL_TOKEN
 #   --version V          release to install (default: latest release)
 #   --from-dir DIR       take ppanel-agent-linux-<arch>, SHA256SUMS[, SHA256SUMS.sig] from DIR (offline/lab)
-#   --download-base URL  release download base (default https://github.com/pepcompat/ppanel/releases/…)
+#   --download-base URL  release download base (default https://github.com/pepcompat/p-panel/releases/…)
 #   --pubkey FILE        ed25519 public key (PEM) — makes the signature check mandatory
 #   --ca-file FILE       CA bundle to trust for the Center API (Center installed with `--tls internal`)
 #   --force-enroll       re-enroll even if this host already has an identity
@@ -30,7 +30,7 @@ umask 022
 # is signed; empty = unsigned release (signature checked only with --pubkey).
 EMBEDDED_PUBKEY=''
 
-REPO_RELEASES="https://github.com/pepcompat/ppanel/releases"
+REPO_RELEASES="https://github.com/pepcompat/p-panel/releases"
 BIN=/usr/local/bin/ppanel-agent
 STATE=/var/lib/ppanel-agent
 ETC=/etc/ppanel-agent
@@ -69,7 +69,7 @@ unit_content() {
 
 [Unit]
 Description=pPanel Agent
-Documentation=https://github.com/pepcompat/ppanel/blob/main/docs/INSTALL.md
+Documentation=https://github.com/pepcompat/p-panel/blob/main/docs/INSTALL.md
 After=network-online.target docker.service nginx.service
 Wants=network-online.target
 ConditionPathExists=/var/lib/ppanel-agent/identity.json

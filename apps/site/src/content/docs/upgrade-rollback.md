@@ -14,7 +14,7 @@ change anything when a check fails.
 - **Center first, then agents.** A Center supports agents of its own minor release and the previous one.
   Never upgrade agents past the Center.
 - **One minor at a time**, for example 0.8 to 0.9, then 0.9 to 0.10. Release candidates of the same minor
-  (0.9.0-rc.1 to 0.9.0-rc.4) and patch releases are fine.
+  (0.9.0-rc.1 to 0.9.0-rc.5) and patch releases are fine.
 - **No downgrade through `upgrade.sh`.** Going back means `rollback.sh` with the pre-upgrade dump.
 - **The master key never changes** during an upgrade or a rollback.
 
@@ -123,6 +123,11 @@ sudo bash install-agent.sh --version <new>
 No re-enrollment: the script keeps the identity and prints `already enrolled …; not re-enrolling`. Check
 that the server comes back Online with the new agent version, then do the rest in batches. Agents on the
 previous minor keep working, but finish the fleet before the next Center upgrade.
+
+## Upgrading to 0.9.0-rc.5
+
+0.9.0-rc.5 has no database migration and no agent change. `upgrade.sh` also installs `ppanel.service`, so after the
+upgrade `sudo systemctl status ppanel` works ([Install the Center](/docs/install-center)).
 
 ## Upgrading from 0.9.0-rc.1, rc.2 or rc.3
 

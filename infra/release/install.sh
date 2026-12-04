@@ -20,7 +20,8 @@
 #   --with-mcp            also run the MCP server for AI clients (compose profile `mcp`, image ppanel-mcp;
 #                         same as PPANEL_ENABLE_MCP=1). Generates PPANEL_MCP_SERVICE_SECRET (never printed).
 #                         Once enabled it stays enabled (set PPANEL_ENABLE_MCP=0 in .env to turn it off).
-#   --no-start            write files only, do not start the stack
+#   --no-start            write files only, do not start the stack (ppanel.service is still enabled for boot)
+#   --no-service          do not install/enable the ppanel.service systemd unit (Docker restart policies only)
 #   -h | --help
 set -euo pipefail
 umask 022
@@ -35,6 +36,7 @@ VERSION=""
 IMAGE_PREFIX="__unset__"
 IMAGES_DIR=""
 START=1
+SERVICE=1
 WITH_MCP="${PPANEL_ENABLE_MCP:-0}"
 MIN_RAM_MB="${PPANEL_INSTALL_MIN_RAM_MB:-1900}"
 
@@ -60,6 +62,7 @@ while [ $# -gt 0 ]; do
     --image-prefix) IMAGE_PREFIX="${2-}"; shift 2 ;;
     --images-dir) IMAGES_DIR="${2:?}"; shift 2 ;;
     --no-start) START=0; shift ;;
+    --no-service) SERVICE=0; shift ;;
     --with-mcp) WITH_MCP=1; shift ;;
     -h | --help) usage 0 ;;
     *) warn "unknown option: $1"; usage 2 ;;
@@ -68,6 +71,29 @@ done
 
 ENV_FILE="$DIR/.env"
 compose() { docker compose --project-directory "$DIR" -f "$DIR/compose.yml" --env-file "$ENV_FILE" "$@"; }
+# ppanel.service (0.9.0-rc.5): systemctl start|stop|restart|status ppanel around the compose stack.
+# install_service <enable-now 0|1>: writes /etc/systemd/system/ppanel.service from $DIR/systemd/ppanel.service.
+install_service() {
+  local unit=/etc/systemd/system/ppanel.service src="$DIR/systemd/ppanel.service" tmp
+  [ -f "$src" ] || { log "no $src in this bundle; ppanel.service not installed"; return 0; }
+  if ! command -v systemctl >/dev/null 2>&1 || [ ! -d /run/systemd/system ]; then
+    log "systemd not running; ppanel.service not installed (Docker restart policies still start the stack at boot)"
+    return 0
+  fi
+  tmp="$(mktemp)"
+  sed "s#@DIR@#$DIR#g" "$src" >"$tmp"
+  if ! cmp -s "$tmp" "$unit" 2>/dev/null; then
+    install -m 0644 "$tmp" "$unit"
+    systemctl daemon-reload
+    log "installed $unit"
+  fi
+  rm -f "$tmp"
+  systemctl enable ppanel.service >/dev/null 2>&1 || die "systemctl enable ppanel.service failed"
+  if [ "$1" -eq 1 ]; then
+    systemctl start ppanel.service || die "systemctl start ppanel.service failed (journalctl -u ppanel)"
+  fi
+  log "ppanel.service enabled (starts at boot; systemctl status ppanel)"
+}
 
 # ---------------------------------------------------------------- .env helpers (values never in argv)
 env_get() {
@@ -271,7 +297,8 @@ if [ "$MCP" -eq 1 ]; then ensure_image PPANEL_MCP_IMAGE ppanel-mcp; fi
 
 compose config --quiet || die "compose configuration is invalid (see above)"
 if [ "$START" -eq 0 ]; then
-  log "files written; start with: cd $DIR && docker compose up -d --wait"
+  if [ "$SERVICE" -eq 1 ]; then install_service 0; fi
+  log "files written; start with: systemctl start ppanel (or cd $DIR && docker compose up -d --wait)"
   exit 0
 fi
 
@@ -325,6 +352,9 @@ fi
 ver_json="$(probe /api/v1/version)"
 printf '%s' "$ver_json" | grep -q "\"version\":\"$VERSION\"" || die "Center reports an unexpected version: $ver_json"
 log "healthy: $base (version $VERSION)"
+if [ "$SERVICE" -eq 1 ]; then
+  (install_service 1) || log "WARNING: ppanel.service not installed/started; the stack is running (journalctl -u ppanel)"
+fi
 if [ "$MCP" -eq 1 ]; then
   prm=""
   for _ in $(seq 1 15); do
@@ -344,6 +374,7 @@ cat >&2 <<EOF
 ================================================================================
  pPanel $VERSION is running at $base
    agent gateway (mTLS): $(env_get PPANEL_GATEWAY_HOST "$ENV_FILE"):4443 — allow it ONLY from managed hosts
+   service:              systemctl status ppanel (starts at boot; --no-service skips it)
    config + secrets:     $ENV_FILE (0600 root)
 
  !!! ESCROW NOW: copy PPANEL_MASTER_KEY from $ENV_FILE to OFFLINE storage, separate from database

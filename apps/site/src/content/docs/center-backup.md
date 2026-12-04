@@ -36,9 +36,9 @@ argument. The script checks that the dump is complete and prints a JSON line:
 
 ```json
 {
-  "file": "/opt/ppanel/backups/center-0.9.0-rc.4-20261202T101500Z.sql.gz",
+  "file": "/opt/ppanel/backups/center-0.9.0-rc.5-20261202T101500Z.sql.gz",
   "bytes": 482113,
-  "version": "0.9.0-rc.4",
+  "version": "0.9.0-rc.5",
   "schemaVersion": "…"
 }
 ```

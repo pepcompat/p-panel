@@ -399,6 +399,11 @@ def main():
          sec=upgrade_sec, summary=summary, version=v, pins=pins_new, mcp=mcp_health, secretPrinted=leaked,
          rollbackCommand=meta["upgrade"]["rollbackCommand"], tail=None if p.returncode == 0 else p.stderr[-2500:])
 
+    # 0.9.0-rc.5: upgrade.sh installs ppanel.service (the 0.8 install had none)
+    unit = dx(CENTER, "systemctl is-enabled ppanel; systemctl is-active ppanel", check=False).stdout.split()
+    step(f"upgrade.sh installs ppanel.service on an install that had none: enabled at boot, active",
+         unit[:2] == ["enabled", "active"], unit=unit)
+
     mig1, tables1 = migrations(), table_count()
     present = sql("SELECT string_agg(table_name, ',' ORDER BY table_name) FROM information_schema.tables WHERE "
                   "table_schema = 'public' AND table_name IN (" + ",".join(f"'{t}'" for t in NEW_TABLES) + ");")

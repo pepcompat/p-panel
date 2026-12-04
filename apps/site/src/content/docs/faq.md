@@ -7,7 +7,7 @@ order: 50
 
 ## Is pPanel ready for production?
 
-Not yet certified. 0.9.0-rc.4 is a release candidate that passes every test suite in a lab, but installs
+Not yet certified. 0.9.0-rc.5 is a release candidate that passes every test suite in a lab, but installs
 on real VMs, public ACME certificates for managed sites, the GitHub App and DigitalOcean have not been
 verified, releases are unsigned and there is no high availability. Try it on non-critical servers first.
 See [Known limitations](/docs/known-limitations).

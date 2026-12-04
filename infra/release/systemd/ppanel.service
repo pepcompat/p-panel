@@ -1,0 +1,29 @@
+# pPanel Center — systemd unit around the Docker Compose stack (0.9.0-rc.5, docs/INSTALL.md §5).
+# Installed by install.sh / upgrade.sh to /etc/systemd/system/ppanel.service with @DIR@ replaced by the install
+# root (default /opt/ppanel). The Center still runs in Docker: this unit only gives it the usual service commands
+#   systemctl start|stop|restart|reload|status ppanel     journalctl -u ppanel (start/stop output)
+# Container logs stay with Docker: cd @DIR@ && docker compose logs -f api
+# It starts the stack at boot (after Docker) and stops it cleanly at shutdown. upgrade.sh and rollback.sh keep
+# managing the stack directly; the unit does not get in their way. Opt out at install time with --no-service.
+
+[Unit]
+Description=pPanel Center (Docker Compose stack in @DIR@)
+Documentation=https://github.com/pepcompat/p-panel/blob/main/docs/INSTALL.md
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=@DIR@
+# up is idempotent: it starts what is stopped, keeps what runs, and waits until every service is healthy
+ExecStart=/usr/bin/docker compose --project-directory @DIR@ -f @DIR@/compose.yml --env-file @DIR@/.env up -d --wait --wait-timeout 420
+ExecReload=/usr/bin/docker compose --project-directory @DIR@ -f @DIR@/compose.yml --env-file @DIR@/.env up -d --wait --wait-timeout 420
+# stop (not down): containers, networks and volumes are kept
+ExecStop=/usr/bin/docker compose --project-directory @DIR@ -f @DIR@/compose.yml --env-file @DIR@/.env stop --timeout 60
+TimeoutStartSec=480
+TimeoutStopSec=180
+
+[Install]
+WantedBy=multi-user.target

@@ -556,6 +556,28 @@ def main():
     step("install.sh re-run is idempotent (no new secrets, .env unchanged, containers not recreated, still healthy)",
          p.returncode == 0 and "generated secrets" not in out2 and env0 == env1 and ids0 == ids1
          and "one-time setup token" not in out2 and s["data"]["bootstrapped"] is True, containers=len(ids1.split()))
+    # ------------------------------------------------------------ 8b. ppanel.service (0.9.0-rc.5)
+    unit = dx(CENTER, "systemctl is-enabled ppanel; systemctl is-active ppanel; "
+                      "grep -c '/opt/ppanel' /etc/systemd/system/ppanel.service", check=False).stdout.split()
+    step("ppanel.service installed by install.sh: enabled at boot, active, paths point at /opt/ppanel",
+         unit[:2] == ["enabled", "active"] and len(unit) > 2 and int(unit[2]) >= 3, unit=unit)
+    dx(CENTER, "systemctl stop ppanel", check=False, timeout=300)
+    running = dx(CENTER, "cd /opt/ppanel && docker compose ps --status running -q | wc -l", check=False).stdout.strip()
+    kept = dx(CENTER, "cd /opt/ppanel && docker compose ps -a -q | wc -l", check=False).stdout.strip()
+    inactive = dx(CENTER, "systemctl is-active ppanel", check=False).stdout.strip()
+    step("systemctl stop ppanel: every container stopped, containers + volumes kept, unit inactive",
+         running == "0" and int(kept or 0) >= 4 and inactive == "inactive", running=running, kept=kept, unit=inactive)
+    p = dx(CENTER, "systemctl start ppanel", check=False, timeout=600)
+    st_h = poll(lambda: api("GET", "/health")[0] == 200 or None, timeout=240) is not None
+    ids2 = dx(CENTER, "cd /opt/ppanel && docker compose ps -q | sort | tr '\\n' ' '").stdout
+    step("systemctl start ppanel: stack healthy again (same containers, data kept: owner still bootstrapped)",
+         p.returncode == 0 and st_h and ids2 == ids1 and api("GET", "/setup/status")[1]["data"]["bootstrapped"] is True)
+    p = dx(CENTER, "systemctl restart ppanel && systemctl is-active ppanel", check=False, timeout=600)
+    st_h = poll(lambda: api("GET", "/health")[0] == 200 or None, timeout=240) is not None
+    step("systemctl restart ppanel: active and healthy", p.returncode == 0 and "active" in p.stdout and st_h)
+    poll(lambda: (lambda r: r if r[0] == 200 and all(x["status"] == "online" for x in r[1]["data"]) else None)(
+        api("GET", "/servers?limit=100", token=tok)), timeout=180)
+
     st_v, ver2 = api("GET", "/version")
     p = dx(NODES[0], "bash /root/agent/install-agent.sh --from-dir /root/agent --pubkey /root/agent/ppanel-release.pub 2>&1",
            check=False, timeout=120)

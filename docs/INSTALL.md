@@ -99,7 +99,7 @@ secret; changing the master key is a manual re-encryption task (out of scope for
 ### Quick install (one line, 0.9.0-rc.3+)
 
 ```bash
-curl -fsSLO https://github.com/pepcompat/p-panel/releases/download/v0.9.0-rc.4/get-ppanel.sh && sudo bash get-ppanel.sh --domain panel.example.com --tls ops@example.com --install-docker
+curl -fsSLO https://github.com/pepcompat/p-panel/releases/download/v0.9.0-rc.5/get-ppanel.sh && sudo bash get-ppanel.sh --domain panel.example.com --tls ops@example.com --install-docker
 ```
 
 `get-ppanel.sh` installs the release it was published with. It is downloaded first and then run, never piped into a
@@ -128,7 +128,7 @@ Without a public domain, use `--tls internal`. The manual steps below do the sam
 ### Manual install
 
 ```bash
-VERSION=0.9.0-rc.4
+VERSION=0.9.0-rc.5
 BASE=https://github.com/pepcompat/p-panel/releases/download/v$VERSION
 curl -fsSLO $BASE/ppanel-center-$VERSION.tar.gz -O $BASE/SHA256SUMS -O $BASE/SHA256SUMS.sig -O $BASE/ppanel-release.pub
 sha256sum -c --ignore-missing SHA256SUMS                       # mandatory
@@ -157,7 +157,7 @@ What it does (idempotent, `set -euo pipefail`, no `curl | bash`):
 
 Options: `--with-mcp` (or `PPANEL_ENABLE_MCP=1`; see below), `--tls internal` (Caddy's own CA, for private networks/labs; the root CA is exported to
 `/opt/ppanel/secrets/caddy-root.crt`), `--images-dir DIR` (offline: `docker load` image tarballs first),
-`--image-prefix ''` (locally built images `ppanel-api:<v>`), `--no-start`, `--dir`. Re-running `install.sh`
+`--image-prefix ''` (locally built images `ppanel-api:<v>`), `--no-start`, `--no-service`, `--dir`. Re-running `install.sh`
 converges the stack and never changes the installed version (`upgrade.sh <version>` does that).
 
 **First boot**: open `https://<domain>/setup`, enter the setup token, create the owner (platform owner role)
@@ -166,6 +166,20 @@ enrolment in production (`PPANEL_REQUIRE_MFA`, empty = on). Until a user has con
 `GET /auth/me`, TOTP setup/confirm and sign-out answers 403 `MFA_ENROLLMENT_REQUIRED`; every further user you create
 goes through the same setup at their first sign-in. `PPANEL_REQUIRE_MFA=false` in `.env` turns this off (not
 recommended). Create further users with least privilege. The dev seed users (`dev`/`superadmin`/`admin`/`user1`) are **never** created by the installer.
+
+**Service (0.9.0-rc.5+).** `install.sh` also installs and enables `ppanel.service`, a systemd unit around the
+Compose stack. The Center still runs in Docker, but you manage it like any other service, and it starts at boot
+after Docker:
+
+```bash
+sudo systemctl status ppanel        # active (exited) = the stack was brought up and is running
+sudo systemctl restart ppanel       # stop + start the stack (containers and data are kept)
+sudo systemctl stop ppanel          # stop every container; volumes are kept
+journalctl -u ppanel                # start/stop output; container logs: cd /opt/ppanel && docker compose logs -f api
+```
+
+`upgrade.sh` installs or refreshes the unit, so an rc.4 install gets it by upgrading. `--no-service` skips the
+unit; the containers' `restart: unless-stopped` policy then still brings the stack back at boot.
 
 Day-2: `cd /opt/ppanel && sudo docker compose ps | logs -f api`. Observability (Prometheus + Loki, pinned):
 set `COMPOSE_PROFILES=observability` in `.env` and `sudo docker compose up -d`. Without it, metric series and
@@ -210,8 +224,8 @@ On each managed host, with a fresh enrollment token:
 
 ```bash
 # the command shown by Servers → Enroll (installCommand):
-curl -fsSLO https://github.com/pepcompat/p-panel/releases/download/v0.9.0-rc.4/install-agent.sh \
-  && sudo bash install-agent.sh --center-url https://panel.example.com --token ppe_… --version 0.9.0-rc.4
+curl -fsSLO https://github.com/pepcompat/p-panel/releases/download/v0.9.0-rc.5/install-agent.sh \
+  && sudo bash install-agent.sh --center-url https://panel.example.com --token ppe_… --version 0.9.0-rc.5
 # signed releases: add --pubkey ppanel-release.pub (published with the release) to make the signature mandatory
 # Center installed with --tls internal: add --ca-file caddy-root.crt (copy of /opt/ppanel/secrets/caddy-root.crt)
 ```

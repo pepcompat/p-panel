@@ -1,5 +1,14 @@
 # pPanel release notes
 
+## 0.9.0-rc.5 — `ppanel.service` (2026-12-04)
+
+- **New: the Center as a systemd service.** `install.sh` installs and enables `ppanel.service`, a unit around the
+  Docker Compose stack: `systemctl start|stop|restart|status ppanel`, started at boot after Docker. `upgrade.sh`
+  installs or refreshes it, so existing installs get it on upgrade; `--no-service` skips it. The Center still
+  runs in Docker (image-pinned upgrades and rollback are unchanged).
+- Release workflow jobs now time out (multi-arch image builds after 45 minutes) instead of hanging.
+- No migration; the agent is unchanged.
+
 ## 0.9.0-rc.4 — first-install fixes (2026-12-02)
 
 Fixes found while writing the public documentation (`apps/site`). No migration; the agent code is unchanged.

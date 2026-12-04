@@ -27,19 +27,20 @@ of the line unchanged.
 
 ## install.sh options
 
-| Option                | Default                          | Meaning                                                                                |
-| --------------------- | -------------------------------- | -------------------------------------------------------------------------------------- |
-| `--domain NAME`       | none (required on first install) | public DNS name of the web UI and API                                                  |
-| `--tls MODE`          | `internal`                       | an email address for ACME, or `internal` for Caddy's own CA                            |
-| `--gateway-host NAME` | the value of `--domain`          | name agents use to reach the agent gateway on port 4443; prefer a private name         |
-| `--gateway-bind IP`   | `0.0.0.0`                        | address port 4443 is published on; use a private IP when you can                       |
-| `--dir DIR`           | `/opt/ppanel`                    | install root                                                                           |
-| `--version V`         | the bundle's `VERSION` file      | release to install (only for a first install; it must match an existing install)       |
-| `--image-prefix P`    | `ghcr.io/pepcompat/`             | image registry prefix; `''` uses local images named `ppanel-api:<v>`                   |
-| `--images-dir DIR`    | none                             | `docker load` every `*.tar` and `*.tar.gz` in DIR first (offline installs)             |
-| `--with-mcp`          | off                              | also run the MCP server for AI clients (same as `PPANEL_ENABLE_MCP=1`)                 |
-| `--no-start`          | off                              | write the files only; start later with `cd /opt/ppanel && docker compose up -d --wait` |
-| `-h`, `--help`        |                                  | show help                                                                              |
+| Option                | Default                          | Meaning                                                                                                               |
+| --------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `--domain NAME`       | none (required on first install) | public DNS name of the web UI and API                                                                                 |
+| `--tls MODE`          | `internal`                       | an email address for ACME, or `internal` for Caddy's own CA                                                           |
+| `--gateway-host NAME` | the value of `--domain`          | name agents use to reach the agent gateway on port 4443; prefer a private name                                        |
+| `--gateway-bind IP`   | `0.0.0.0`                        | address port 4443 is published on; use a private IP when you can                                                      |
+| `--dir DIR`           | `/opt/ppanel`                    | install root                                                                                                          |
+| `--version V`         | the bundle's `VERSION` file      | release to install (only for a first install; it must match an existing install)                                      |
+| `--image-prefix P`    | `ghcr.io/pepcompat/`             | image registry prefix; `''` uses local images named `ppanel-api:<v>`                                                  |
+| `--images-dir DIR`    | none                             | `docker load` every `*.tar` and `*.tar.gz` in DIR first (offline installs)                                            |
+| `--with-mcp`          | off                              | also run the MCP server for AI clients (same as `PPANEL_ENABLE_MCP=1`)                                                |
+| `--no-start`          | off                              | write the files only; start later with `sudo systemctl start ppanel`                                                  |
+| `--no-service`        | off                              | do not install the `ppanel.service` systemd unit (0.9.0-rc.5+); Docker restart policies still start the stack at boot |
+| `-h`, `--help`        |                                  | show help                                                                                                             |
 
 The values you pass are saved in `/opt/ppanel/.env` (`PPANEL_DOMAIN`, `PPANEL_TLS`, `PPANEL_GATEWAY_HOST`,
 `PPANEL_GATEWAY_BIND`). On a re-run you only pass what you want to change.
@@ -103,8 +104,8 @@ For a host without internet access:
 
    ```bash
    for i in ppanel-api ppanel-web; do
-     docker pull ghcr.io/pepcompat/$i:0.9.0-rc.4
-     docker save -o $i-0.9.0-rc.4.tar ghcr.io/pepcompat/$i:0.9.0-rc.4
+     docker pull ghcr.io/pepcompat/$i:0.9.0-rc.5
+     docker save -o $i-0.9.0-rc.5.tar ghcr.io/pepcompat/$i:0.9.0-rc.5
    done
    ```
 
@@ -119,7 +120,7 @@ sudo bash get-ppanel.sh --from-dir /root/ppanel-release \
 `--from-dir` skips the download but still verifies the checksum. `--images-dir` is passed to `install.sh`,
 which loads the images before it pins them. Docker itself must already be installed.
 
-For an internal HTTPS mirror instead, use `--download-base https://mirror.example.com/ppanel/v0.9.0-rc.4`.
+For an internal HTTPS mirror instead, use `--download-base https://mirror.example.com/ppanel/v0.9.0-rc.5`.
 To make enrollment commands download `install-agent.sh` from your mirror too, set
 `PPANEL_AGENT_DOWNLOAD_BASE` in `/opt/ppanel/.env` and run `sudo docker compose up -d --wait`.
 

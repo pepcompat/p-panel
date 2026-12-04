@@ -1,0 +1,340 @@
+{
+  "test": "P8-T01 / P14-06 fresh install (Center + MCP server + 2 agents)",
+  "result": "PASS (lab substitute)",
+  "labSubstitute": true,
+  "note": "Ubuntu 24.04 systemd containers (infra/lab/ubuntu), not VMs; P8-T01 on a real VM stays BLOCKED",
+  "version": "0.9.0-rc.5",
+  "mcp": true,
+  "commit": "7e79023",
+  "dirtyTree": true,
+  "ranAt": "2026-12-04T04:27:13Z",
+  "durationSec": 272.1,
+  "steps": [
+    {
+      "step": "release artifacts built (images api/web/mcp linux/arm64, agent amd64+arm64, bundle, SHA256SUMS, signed)",
+      "ok": true,
+      "buildSec": 87,
+      "artifacts": {
+        "SHA256SUMS": 443,
+        "SHA256SUMS.sig": 64,
+        "get-ppanel.sh": 9280,
+        "install-agent.sh": 12244,
+        "ppanel-agent-linux-amd64": 9941154,
+        "ppanel-agent-linux-arm64": 9109666,
+        "ppanel-center-0.9.0-rc.5.tar.gz": 36322,
+        "ppanel-release.pub": 113
+      },
+      "images": {
+        "ppanel-api:0.9.0-rc.5": {
+          "bytes": 483460537,
+          "savedTarBytes": 119909376
+        },
+        "ppanel-web:0.9.0-rc.5": {
+          "bytes": 331916484,
+          "savedTarBytes": 80797184
+        },
+        "ppanel-mcp:0.9.0-rc.5": {
+          "bytes": 255874722,
+          "savedTarBytes": 63465472
+        }
+      }
+    },
+    {
+      "step": "SHA256SUMS verified + ed25519 signature verified (openssl pkeyutl -rawin)",
+      "ok": true,
+      "checked": 5
+    },
+    {
+      "step": "fresh Ubuntu systemd hosts up (center: Docker Engine; nodes: nginx), nothing pPanel installed",
+      "ok": true,
+      "ubuntu": "24.04",
+      "docker": "29.1.3",
+      "compose": "2.40.3+ds1-0ubuntu1~24.04.1",
+      "pid1": "systemd"
+    },
+    {
+      "step": "bundle verified on the center host (checksum + signature) and unpacked",
+      "ok": true
+    },
+    {
+      "step": "install.sh: prerequisites, secrets generated, stack healthy, setup token printed once, MCP server healthy (service secret never printed)",
+      "ok": true,
+      "installSec": 42,
+      "envFile": "600 root",
+      "services": [
+        "api healthy",
+        "mcp healthy",
+        "postgres healthy",
+        "proxy healthy",
+        "web healthy"
+      ],
+      "exit": 0,
+      "tail": null
+    },
+    {
+      "step": "images pinned by tag + digest in .env; 5 secrets generated; PPANEL_ENABLE_MCP=1, COMPOSE_PROFILES=mcp",
+      "ok": true,
+      "pins": [
+        "PPANEL_API_IMAGE=ppanel-api:0.9.0-rc.5@sha256:dd6733bac879c76083efc15cd0bacf4dffb0eab3e6b91c8ce3a86f58661947b7",
+        "PPANEL_WEB_IMAGE=ppanel-web:0.9.0-rc.5@sha256:e6efa19525c3d6daeb5fd79b1379c69f26158b91947f7ef544d715fe508e202f",
+        "PPANEL_MCP_IMAGE=ppanel-mcp:0.9.0-rc.5@sha256:ab83589cb4f3d16f8c80a0ea59ebaadff859ef41082e2d78e45433b00af7b7a7"
+      ],
+      "mcpEnv": ["PPANEL_ENABLE_MCP=1", "COMPOSE_PROFILES=mcp"]
+    },
+    {
+      "step": "health + /version through the TLS proxy (verified CA); web UI served; gateway :4443 asks for client certs",
+      "ok": true,
+      "version": {
+        "version": "0.9.0-rc.5",
+        "commit": "7e79023",
+        "buildDate": "2026-12-04T04:22:41.000Z",
+        "agentProtocol": "1",
+        "minAgentVersion": "0.8.0-0",
+        "schemaVersion": "20261203100000_p13_mcp"
+      },
+      "webLogin": "200",
+      "gatewayMtls": true
+    },
+    {
+      "step": "first boot: wrong token refused, setup token creates the owner once",
+      "ok": true,
+      "wrongToken": "SETUP_TOKEN_INVALID",
+      "second": "ALREADY_BOOTSTRAPPED"
+    },
+    {
+      "step": "owner enables TOTP; login now requires the second factor",
+      "ok": true
+    },
+    {
+      "step": "two enrollment tokens; installCommand is the install-agent.sh form",
+      "ok": true,
+      "installCommand": "curl -fsSLO https://github.com/pepcompat/p-panel/releases/download/v0.9.0-rc.5/install-agent.sh && sudo bash install-agent.sh --center-url https://center.ppanel.lab --token ppe_<redacted> --version 0.9.0-rc.5",
+      "enrollCommand": "sudo ppanel-agent enroll --center https://center.ppanel.lab --token ppe_<redacted>"
+    },
+    {
+      "step": "tampered binary \u2192 CHECKSUM MISMATCH; tampered SHA256SUMS \u2192 SIGNATURE FAILED; nothing installed",
+      "ok": true
+    },
+    {
+      "step": "install-agent.sh on ppanel-lab-ubuntu-node-1: signature + checksum OK, enrolled, service active",
+      "ok": true,
+      "serverId": "01a23f4c-e5bb-7ce5-a580-e9910fdc5266",
+      "modes": "700 750 600",
+      "tail": null
+    },
+    {
+      "step": "install-agent.sh on ppanel-lab-ubuntu-node-2: signature + checksum OK, enrolled, service active",
+      "ok": true,
+      "serverId": "01a23f4c-ee8c-7f42-a5cf-a02f69f1a674",
+      "modes": "700 750 600",
+      "tail": null
+    },
+    {
+      "step": "both agents online (fresh heartbeats over mTLS)",
+      "ok": true,
+      "statuses": [
+        ["ubuntu-node-1", "online", 76.9],
+        ["ubuntu-node-2", "online", 76.9]
+      ]
+    },
+    {
+      "step": "smoke: list servers",
+      "ok": true,
+      "total": 2
+    },
+    {
+      "step": "smoke: server facts (agent version = release, not outdated, Ubuntu 24.04, mTLS cert issued)",
+      "ok": true,
+      "facts": [
+        {
+          "hostname": "ubuntu-node-1",
+          "agentVersion": "0.9.0-rc.5",
+          "agentOutdated": false,
+          "os": {
+            "id": "ubuntu",
+            "arch": "arm64",
+            "name": "Ubuntu 24.04.5 LTS",
+            "kernel": "7.0.14-linuxkit",
+            "version": "24.04"
+          },
+          "capabilities": ["nginx", "systemd"],
+          "cert": true
+        },
+        {
+          "hostname": "ubuntu-node-2",
+          "agentVersion": "0.9.0-rc.5",
+          "agentOutdated": false,
+          "os": {
+            "id": "ubuntu",
+            "arch": "arm64",
+            "name": "Ubuntu 24.04.5 LTS",
+            "kernel": "7.0.14-linuxkit",
+            "version": "24.04"
+          },
+          "capabilities": ["nginx", "systemd"],
+          "cert": true
+        }
+      ]
+    },
+    {
+      "step": "smoke: read-only nginx discovery completed, config checksum + master PID unchanged",
+      "ok": true,
+      "summary": {
+        "listeners": 3,
+        "upstreams": 0,
+        "containers": 0,
+        "duplicates": 0,
+        "phpFpmPools": 0,
+        "manualReview": 0,
+        "nginxServers": 2,
+        "sourceStatus": {
+          "nginx": "ok",
+          "ports": "ok",
+          "docker": "unavailable",
+          "php-fpm": "unavailable",
+          "systemd": "ok"
+        },
+        "systemdUnits": 70
+      },
+      "domains": ["lab-site.example.lab"],
+      "nginx": ["50fe5cbe28c6377d", "70"]
+    },
+    {
+      "step": "smoke: fleet metrics from heartbeats (DB); Prometheus/Loki reads SKIPPED (observability profile off)",
+      "ok": true,
+      "fleetSampled": 2,
+      "metricsSeries": {
+        "status": 503,
+        "code": "METRICS_BACKEND_UNAVAILABLE"
+      },
+      "logsQuery": {
+        "status": 503,
+        "code": "LOGS_BACKEND_UNAVAILABLE"
+      },
+      "note": "enable COMPOSE_PROFILES=observability in /opt/ppanel/.env for metric series / log search"
+    },
+    {
+      "step": "MCP: RFC 9728 protected-resource metadata (/.well-known/oauth-protected-resource \u2192 mcp) points at the Center issuer whose RFC 8414 metadata (\u2192 api) offers S256 + client_credentials",
+      "ok": true,
+      "resource": "https://center.ppanel.lab/mcp",
+      "issuer": "https://center.ppanel.lab/api/v1/oauth",
+      "tokenEndpoint": "https://center.ppanel.lab/api/v1/oauth/token"
+    },
+    {
+      "step": "MCP: /mcp without a token \u2192 401 + WWW-Authenticate resource_metadata",
+      "ok": true,
+      "status": 401,
+      "wwwAuthenticate": "Bearer resource_metadata=\"https://center.ppanel.lab/.well-known/oauth-protected-resource/mcp\""
+    },
+    {
+      "step": "MCP: client registered by the owner with step-up (secret shown once); client_credentials token for the MCP resource (aud = https://<domain>/mcp, \u2264 10 min, scope fleet:read)",
+      "ok": true,
+      "clientStatus": 201,
+      "tokenStatus": 200,
+      "aud": "https://center.ppanel.lab/mcp",
+      "lifetimeSec": 600,
+      "clientId": "01a23f4d-510b-72bf-9983-24c6060afda2"
+    },
+    {
+      "step": "MCP: initialize (2025-11-25) \u2192 session; tools/list filtered to the token scope; tools/call w3_servers_list returns the enrolled servers via the Center",
+      "ok": true,
+      "protocolVersion": "2025-11-25",
+      "serverInfo": {
+        "name": "ppanel",
+        "title": "pPanel",
+        "version": "0.9.0-rc.5"
+      },
+      "tools": ["w3_server_get", "w3_server_health", "w3_servers_list"],
+      "callStatus": 200,
+      "isError": false,
+      "hostnamesFound": ["ubuntu-node-1", "ubuntu-node-2"]
+    },
+    {
+      "step": "MCP: a foreign browser Origin is refused (403)",
+      "ok": true,
+      "status": 403
+    },
+    {
+      "step": "MCP container hardening: non-root, read-only rootfs, cap_drop ALL, no-new-privileges, no published port, only on the internal `mcp` network, healthcheck /healthz healthy",
+      "ok": true,
+      "user": "1001:1001",
+      "readOnly": true,
+      "capDrop": ["ALL"],
+      "networks": ["ppanel_mcp"],
+      "internalNetwork": "true",
+      "health": "healthy",
+      "stepUpStatus": 200
+    },
+    {
+      "step": "systemd hardening active (systemctl show) and enforced (/usr read-only, /etc/nginx writable)",
+      "ok": true,
+      "props": {
+        "Restart": "always",
+        "CapabilityBoundingSet": "cap_chown cap_dac_override cap_dac_read_search cap_fowner cap_sys_ptrace",
+        "User": "root",
+        "ReadWritePaths": "/var/lib/ppanel-agent -/etc/nginx -/var/log/nginx -/var/lib/nginx -/var/cache/nginx -/run/nginx -/run/nginx.pid -/var/backups/ppanel-agent",
+        "PrivateTmp": "yes",
+        "ProtectHome": "read-only",
+        "ProtectSystem": "strict",
+        "NoNewPrivileges": "yes",
+        "SystemCallArchitectures": "native",
+        "LockPersonality": "yes",
+        "RestrictAddressFamilies": "AF_INET AF_INET6 AF_NETLINK AF_UNIX",
+        "RestrictSUIDSGID": "yes"
+      }
+    },
+    {
+      "step": "agent survives `systemctl restart` (new PID, fresh heartbeat, online)",
+      "ok": true,
+      "pidBefore": "356",
+      "pidAfter": "594"
+    },
+    {
+      "step": "Restart=always: killed agent is restarted by systemd",
+      "ok": true
+    },
+    {
+      "step": "install.sh re-run is idempotent (no new secrets, .env unchanged, containers not recreated, still healthy)",
+      "ok": true,
+      "containers": 5
+    },
+    {
+      "step": "ppanel.service installed by install.sh: enabled at boot, active, paths point at /opt/ppanel",
+      "ok": true,
+      "unit": ["enabled", "active", "8"]
+    },
+    {
+      "step": "systemctl stop ppanel: every container stopped, containers + volumes kept, unit inactive",
+      "ok": true,
+      "running": "0",
+      "kept": "5",
+      "unit": "inactive"
+    },
+    {
+      "step": "systemctl start ppanel: stack healthy again (same containers, data kept: owner still bootstrapped)",
+      "ok": true
+    },
+    {
+      "step": "systemctl restart ppanel: active and healthy",
+      "ok": true
+    },
+    {
+      "step": "install-agent.sh re-run without a token: verified, not re-enrolled, same server online",
+      "ok": true
+    },
+    {
+      "step": "install-agent.sh --uninstall: unit + binary removed, state kept (no --purge)",
+      "ok": true
+    },
+    {
+      "step": "install-agent.sh after --uninstall reuses the kept identity (not re-enrolled): same server online again",
+      "ok": true,
+      "tail": null
+    },
+    {
+      "step": "lab disk used inside the center host",
+      "ok": true,
+      "du": "1.2G:/var/lib/docker 1017M:/var/lib/containerd"
+    }
+  ]
+}

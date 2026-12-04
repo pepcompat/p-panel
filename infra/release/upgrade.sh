@@ -64,6 +64,29 @@ done
 
 ENV_FILE="$DIR/.env"
 compose() { docker compose --project-directory "$DIR" -f "$DIR/compose.yml" --env-file "$ENV_FILE" "$@"; }
+# ppanel.service (0.9.0-rc.5): systemctl start|stop|restart|status ppanel around the compose stack.
+# install_service <enable-now 0|1>: writes /etc/systemd/system/ppanel.service from $DIR/systemd/ppanel.service.
+install_service() {
+  local unit=/etc/systemd/system/ppanel.service src="$DIR/systemd/ppanel.service" tmp
+  [ -f "$src" ] || { log "no $src in this bundle; ppanel.service not installed"; return 0; }
+  if ! command -v systemctl >/dev/null 2>&1 || [ ! -d /run/systemd/system ]; then
+    log "systemd not running; ppanel.service not installed (Docker restart policies still start the stack at boot)"
+    return 0
+  fi
+  tmp="$(mktemp)"
+  sed "s#@DIR@#$DIR#g" "$src" >"$tmp"
+  if ! cmp -s "$tmp" "$unit" 2>/dev/null; then
+    install -m 0644 "$tmp" "$unit"
+    systemctl daemon-reload
+    log "installed $unit"
+  fi
+  rm -f "$tmp"
+  systemctl enable ppanel.service >/dev/null 2>&1 || die "systemctl enable ppanel.service failed"
+  if [ "$1" -eq 1 ]; then
+    systemctl start ppanel.service || die "systemctl start ppanel.service failed (journalctl -u ppanel)"
+  fi
+  log "ppanel.service enabled (starts at boot; systemctl status ppanel)"
+}
 
 # ---------------------------------------------------------------- helpers (.env values never in argv, never sourced)
 env_get() {
@@ -359,6 +382,8 @@ if [ "$st" != 200 ] || [ "$reported" != "$TARGET" ]; then
 fi
 api_healthy || die "GET /api/v1/health is not 200"
 trap - EXIT
+# 0.9.0-rc.5: install/refresh ppanel.service; the upgrade itself already succeeded, so a failure only warns
+(install_service 1) || log "WARNING: ppanel.service not installed/started; the stack is running (journalctl -u ppanel)"
 
 printf '{"upgraded":true,"from":"%s","to":"%s","schemaVersion":"%s","dump":"%s","mcp":%s}\n' \
   "$FROM" "$TARGET" "$schema" "$DUMP" "$([ "$MCP_TO" -eq 1 ] && echo true || echo false)"

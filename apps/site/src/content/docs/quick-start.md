@@ -28,7 +28,7 @@ You need:
 On the Center host, run:
 
 ```bash
-curl -fsSLO https://github.com/pepcompat/p-panel/releases/download/v0.9.0-rc.4/get-ppanel.sh && sudo bash get-ppanel.sh --domain panel.example.com --tls ops@example.com --install-docker
+curl -fsSLO https://github.com/pepcompat/p-panel/releases/download/v0.9.0-rc.5/get-ppanel.sh && sudo bash get-ppanel.sh --domain panel.example.com --tls ops@example.com --install-docker
 ```
 
 Replace `panel.example.com` with your DNS name and `ops@example.com` with the email for the ACME
@@ -40,8 +40,9 @@ the end it prints a summary like this:
 
 ```text
 ================================================================================
- pPanel 0.9.0-rc.4 is running at https://panel.example.com
+ pPanel 0.9.0-rc.5 is running at https://panel.example.com
    agent gateway (mTLS): panel.example.com:4443 — allow it ONLY from managed hosts
+   service:              systemctl status ppanel (starts at boot; --no-service skips it)
    config + secrets:     /opt/ppanel/.env (0600 root)
 
  !!! ESCROW NOW: copy PPANEL_MASTER_KEY from /opt/ppanel/.env to OFFLINE storage, separate from database
@@ -95,7 +96,7 @@ until you confirm a code, every other page brings you back here.
 4. On the server, run the copied command as root. It looks like this:
 
    ```bash
-   curl -fsSLO https://github.com/pepcompat/p-panel/releases/download/v0.9.0-rc.4/install-agent.sh && sudo bash install-agent.sh --center-url https://panel.example.com --token <one-time token> --version 0.9.0-rc.4
+   curl -fsSLO https://github.com/pepcompat/p-panel/releases/download/v0.9.0-rc.5/install-agent.sh && sudo bash install-agent.sh --center-url https://panel.example.com --token <one-time token> --version 0.9.0-rc.5
    ```
 
    If you installed the Center with `--tls internal`, copy `/opt/ppanel/secrets/caddy-root.crt` from the

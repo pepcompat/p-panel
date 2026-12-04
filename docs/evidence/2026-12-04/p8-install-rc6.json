@@ -79,10 +79,7 @@
         "PPANEL_WEB_IMAGE=ppanel-web:0.9.0-rc.6@sha256:e58c0019ab70e957a51ab347676e5ff29eaa28462fef320ca293386fe475a26f",
         "PPANEL_MCP_IMAGE=ppanel-mcp:0.9.0-rc.6@sha256:d03b78d07b46bae6c7d601d2f1aac9196fa06487cf2d2b54eb2f5fd2a59426b5"
       ],
-      "mcpEnv": [
-        "PPANEL_ENABLE_MCP=1",
-        "COMPOSE_PROFILES=mcp"
-      ]
+      "mcpEnv": ["PPANEL_ENABLE_MCP=1", "COMPOSE_PROFILES=mcp"]
     },
     {
       "step": "health + /version through the TLS proxy (verified CA); web UI served; gateway :4443 asks for client certs",
@@ -136,16 +133,8 @@
       "step": "both agents online (fresh heartbeats over mTLS)",
       "ok": true,
       "statuses": [
-        [
-          "ubuntu-node-1",
-          "online",
-          70.2
-        ],
-        [
-          "ubuntu-node-2",
-          "online",
-          70.2
-        ]
+        ["ubuntu-node-1", "online", 70.2],
+        ["ubuntu-node-2", "online", 70.2]
       ]
     },
     {
@@ -168,10 +157,7 @@
             "kernel": "7.0.14-linuxkit",
             "version": "24.04"
           },
-          "capabilities": [
-            "nginx",
-            "systemd"
-          ],
+          "capabilities": ["nginx", "systemd"],
           "cert": true
         },
         {
@@ -185,10 +171,7 @@
             "kernel": "7.0.14-linuxkit",
             "version": "24.04"
           },
-          "capabilities": [
-            "nginx",
-            "systemd"
-          ],
+          "capabilities": ["nginx", "systemd"],
           "cert": true
         }
       ]
@@ -213,13 +196,8 @@
         },
         "systemdUnits": 70
       },
-      "domains": [
-        "lab-site.example.lab"
-      ],
-      "nginx": [
-        "50fe5cbe28c6377d",
-        "70"
-      ]
+      "domains": ["lab-site.example.lab"],
+      "nginx": ["50fe5cbe28c6377d", "70"]
     },
     {
       "step": "smoke: fleet metrics from heartbeats (DB); Prometheus/Loki reads SKIPPED (observability profile off)",
@@ -266,17 +244,10 @@
         "title": "pPanel",
         "version": "0.9.0-rc.6"
       },
-      "tools": [
-        "w3_server_get",
-        "w3_server_health",
-        "w3_servers_list"
-      ],
+      "tools": ["w3_server_get", "w3_server_health", "w3_servers_list"],
       "callStatus": 200,
       "isError": false,
-      "hostnamesFound": [
-        "ubuntu-node-1",
-        "ubuntu-node-2"
-      ]
+      "hostnamesFound": ["ubuntu-node-1", "ubuntu-node-2"]
     },
     {
       "step": "MCP: a foreign browser Origin is refused (403)",
@@ -288,12 +259,8 @@
       "ok": true,
       "user": "1001:1001",
       "readOnly": true,
-      "capDrop": [
-        "ALL"
-      ],
-      "networks": [
-        "ppanel_mcp"
-      ],
+      "capDrop": ["ALL"],
+      "networks": ["ppanel_mcp"],
       "internalNetwork": "true",
       "health": "healthy",
       "stepUpStatus": 200
@@ -334,11 +301,7 @@
     {
       "step": "ppanel.service installed by install.sh: enabled at boot, active, paths point at /opt/ppanel",
       "ok": true,
-      "unit": [
-        "enabled",
-        "active",
-        "8"
-      ]
+      "unit": ["enabled", "active", "8"]
     },
     {
       "step": "systemctl stop ppanel: every container stopped, containers + volumes kept, unit inactive",
@@ -359,10 +322,7 @@
       "step": "install.sh --alt-host <IP>: .env keeps the domain, adds the IP + default SNI, IP probed healthy",
       "ok": true,
       "ip": "172.18.0.2",
-      "env": [
-        "PPANEL_ALT_HOSTS=172.18.0.2",
-        "PPANEL_DEFAULT_SNI=172.18.0.2"
-      ]
+      "env": ["PPANEL_ALT_HOSTS=172.18.0.2", "PPANEL_DEFAULT_SNI=172.18.0.2"]
     },
     {
       "step": "https://<IP> and https://<domain> both served with verified certificates (IP without SNI)",
@@ -386,10 +346,7 @@
     {
       "step": "install.sh --alt-host none: IP removed again, domain healthy, IP no longer has a certificate",
       "ok": true,
-      "env": [
-        "PPANEL_ALT_HOSTS=",
-        "PPANEL_DEFAULT_SNI="
-      ],
+      "env": ["PPANEL_ALT_HOSTS=", "PPANEL_DEFAULT_SNI="],
       "curl_exit": 60
     },
     {

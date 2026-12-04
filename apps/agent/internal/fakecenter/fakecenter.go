@@ -466,6 +466,12 @@ func (c *Center) handleTasks(w http.ResponseWriter, r *http.Request) {
 	}
 	select {
 	case g := <-c.tasks:
+		// the poller may already be gone (agent stopped mid long-poll): hand the grant to the next poll
+		// instead of writing it into a dead connection, where it would be lost
+		if r.Context().Err() != nil {
+			c.tasks <- g
+			return
+		}
 		writeOK(w, 200, map[string]any{"tasks": g})
 	case <-time.After(wait):
 		writeOK(w, 200, map[string]any{"tasks": []any{}})

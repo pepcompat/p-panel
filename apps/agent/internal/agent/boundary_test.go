@@ -105,6 +105,9 @@ func TestReplayedJobIDAfterRestartDifferentType(t *testing.T) {
 	c.Enqueue(c.Grant("job-replay", "inventory.collect", map[string]any{}, time.Minute))
 	waitResult(t, c, "job-replay", 1)
 	h.stop()
+	// let the stopped agent's last long-poll (≤ 300 ms in the fake Center) finish, so the replayed grant can
+	// only be delivered to the restarted agent
+	time.Sleep(400 * time.Millisecond)
 	start(t, c, dir, &calls)
 	g := c.Grant("job-replay", "service.restart", map[string]any{}, time.Minute)
 	g["leaseToken"] = "lease-other"

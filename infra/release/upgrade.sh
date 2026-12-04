@@ -104,6 +104,29 @@ env_set() {
   chmod 600 "$tmp"
   mv -f "$tmp" "$3"
 }
+# alt_hosts_sync (0.9.0-rc.6): normalise PPANEL_ALT_HOSTS (space separated, no duplicates, never the domain,
+# `auto` = IP of the default route) and derive PPANEL_DEFAULT_SNI = first IP of domain + alt hosts (browsers
+# send no SNI to an IP and Docker's NAT hides the dialled address, so Caddy needs it to pick that certificate).
+alt_hosts_sync() {
+  local domain raw h out="" sni=""
+  domain="$(env_get PPANEL_DOMAIN "$ENV_FILE")"
+  raw="$(env_get PPANEL_ALT_HOSTS "$ENV_FILE" | tr ',' ' ')"
+  for h in $raw; do
+    if [ "$h" = auto ]; then
+      h="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit }}')"
+      [ -n "$h" ] || { warn "alt host auto: no default route, skipped"; continue; }
+    fi
+    case "$h" in *[!A-Za-z0-9.:-]*) die "invalid alt host: $h" ;; esac
+    [ "$h" = "$domain" ] && continue
+    case " $out " in *" $h "*) continue ;; esac
+    out="${out:+$out }$h"
+  done
+  env_set PPANEL_ALT_HOSTS "$out" "$ENV_FILE"
+  for h in "$domain" $out; do
+    if printf '%s' "$h" | grep -Eq '^[0-9]+(\.[0-9]+){3}$|:'; then sni="$h"; break; fi
+  done
+  env_set PPANEL_DEFAULT_SNI "$sni" "$ENV_FILE"
+}
 
 SEMVER_RE='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
 # semver_cmp A B → prints -1 | 0 | 1 (SemVer 2.0 precedence; 0.8.0-rc.1 < 0.8.0)
@@ -347,6 +370,7 @@ if [ "$BUNDLE" != "$DIR" ] && [ "$RESUME" -eq 0 ]; then
   done <"$DIR/env.template"
   ROLLBACK_HINT="${ROLLBACK_HINT/#<bundle>/$DIR}"
 fi
+alt_hosts_sync
 env_set PPANEL_VERSION "$TARGET" "$ENV_FILE"
 env_set PPANEL_IMAGE_PREFIX "$IMAGE_PREFIX" "$ENV_FILE"
 env_set PPANEL_API_IMAGE "${NEW_REF[api]}" "$ENV_FILE"

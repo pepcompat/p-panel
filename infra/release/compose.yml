@@ -48,6 +48,7 @@ services:
       PPANEL_PUBLIC_API_URL: https://${PPANEL_DOMAIN:?set PPANEL_DOMAIN}
       PPANEL_PUBLIC_WEB_URL: https://${PPANEL_DOMAIN}
       WEB_ORIGIN: https://${PPANEL_DOMAIN}
+      PPANEL_ALT_HOSTS: ${PPANEL_ALT_HOSTS:-}
       PPANEL_GATEWAY_HOSTNAMES: ${PPANEL_GATEWAY_HOST:-${PPANEL_DOMAIN}}
       PPANEL_PUBLIC_GATEWAY_URL: https://${PPANEL_GATEWAY_HOST:-${PPANEL_DOMAIN}}:4443
       # only the proxy reaches :4000 (not published), so X-Forwarded-For can be trusted
@@ -141,6 +142,9 @@ services:
     environment:
       PPANEL_DOMAIN: ${PPANEL_DOMAIN}
       PPANEL_TLS: ${PPANEL_TLS:-internal}
+      # extra hosts (rc.6); the .invalid placeholder keeps the Caddyfile valid when none are set
+      PPANEL_ALT_HOSTS: ${PPANEL_ALT_HOSTS:-ppanel-no-alt-host.invalid}
+      PPANEL_DEFAULT_SNI: ${PPANEL_DEFAULT_SNI:-${PPANEL_DOMAIN}}
     ports:
       - '${PPANEL_HTTP_PORT:-80}:80'
       - '${PPANEL_HTTPS_PORT:-443}:443'

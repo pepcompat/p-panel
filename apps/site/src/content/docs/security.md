@@ -87,7 +87,7 @@ It never creates privileged containers. Restarts are limited to the units you li
 | Center compromise means fleet control                     | the Center can send privileged jobs to every server             | typed jobs only, approvals, step-up, audit; a minimal, isolated Center |
 | Docker socket access equals root                          | the agent needs it for container management                     | only enable Docker features on servers you trust pPanel with           |
 | CA key protected by software encryption                   | no hardware security module in this version                     | master key escrowed offline, never backed up with the database         |
-| Releases are not signed yet                               | the signing key is not configured for releases up to 0.9.0-rc.5 | verify checksums against the release page                              |
+| Releases are not signed yet                               | the signing key is not configured for releases up to 0.9.0-rc.6 | verify checksums against the release page                              |
 | Step-up tokens can be reused for 5 minutes                | within the same session, by design                              | sign out of shared machines                                            |
 | Rate limits are per process, in memory                    | a single Center process                                         | put the Center behind your own network controls                        |
 | Revoke and Private-only need step-up, not a second person | accepted design decision                                        | restrict the `servers.revoke` permission                               |

@@ -11,6 +11,9 @@
 # Options:
 #   --domain NAME         public DNS name for the web UI + API (required on first install)
 #   --tls MODE            `internal` (Caddy CA; lab/private) or an e-mail address for ACME (default: internal)
+#   --alt-host H          ALSO serve the web UI at H (repeatable / comma list): e.g. the server's IP, or `auto`
+#                         for the IP of the default route. Always Caddy's internal CA (browser warning). `none`
+#                         clears the list. Kept in PPANEL_ALT_HOSTS; the MCP server answers only at --domain.
 #   --gateway-host NAME   name agents use for the mTLS gateway :4443 (default: --domain; prefer a private name)
 #   --gateway-bind IP     address :4443 is published on (default 0.0.0.0; use a private IP if you can)
 #   --dir DIR             install root (default /opt/ppanel)
@@ -31,6 +34,7 @@ DIR=/opt/ppanel
 DOMAIN=""
 TLS=""
 GATEWAY_HOST=""
+ALT_HOSTS="__unset__"
 GATEWAY_BIND=""
 VERSION=""
 IMAGE_PREFIX="__unset__"
@@ -55,6 +59,11 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --domain) DOMAIN="${2:?}"; shift 2 ;;
     --tls) TLS="${2:?}"; shift 2 ;;
+    --alt-host)
+      if [ "${2:?}" = none ]; then ALT_HOSTS=""
+      elif [ "$ALT_HOSTS" = __unset__ ]; then ALT_HOSTS="$2"
+      else ALT_HOSTS="$ALT_HOSTS $2"; fi
+      shift 2 ;;
     --gateway-host) GATEWAY_HOST="${2:?}"; shift 2 ;;
     --gateway-bind) GATEWAY_BIND="${2:?}"; shift 2 ;;
     --dir) DIR="${2:?}"; shift 2 ;;
@@ -70,6 +79,29 @@ while [ $# -gt 0 ]; do
 done
 
 ENV_FILE="$DIR/.env"
+# alt_hosts_sync (0.9.0-rc.6): normalise PPANEL_ALT_HOSTS (space separated, no duplicates, never the domain,
+# `auto` = IP of the default route) and derive PPANEL_DEFAULT_SNI = first IP of domain + alt hosts (browsers
+# send no SNI to an IP and Docker's NAT hides the dialled address, so Caddy needs it to pick that certificate).
+alt_hosts_sync() {
+  local domain raw h out="" sni=""
+  domain="$(env_get PPANEL_DOMAIN "$ENV_FILE")"
+  raw="$(env_get PPANEL_ALT_HOSTS "$ENV_FILE" | tr ',' ' ')"
+  for h in $raw; do
+    if [ "$h" = auto ]; then
+      h="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit }}')"
+      [ -n "$h" ] || { warn "--alt-host auto: no default route, skipped"; continue; }
+    fi
+    case "$h" in *[!A-Za-z0-9.:-]*) die "invalid alt host: $h" ;; esac
+    [ "$h" = "$domain" ] && continue
+    case " $out " in *" $h "*) continue ;; esac
+    out="${out:+$out }$h"
+  done
+  env_set PPANEL_ALT_HOSTS "$out" "$ENV_FILE"
+  for h in "$domain" $out; do
+    if printf '%s' "$h" | grep -Eq '^[0-9]+(\.[0-9]+){3}$|:'; then sni="$h"; break; fi
+  done
+  env_set PPANEL_DEFAULT_SNI "$sni" "$ENV_FILE"
+}
 compose() { docker compose --project-directory "$DIR" -f "$DIR/compose.yml" --env-file "$ENV_FILE" "$@"; }
 # ppanel.service (0.9.0-rc.5): systemctl start|stop|restart|status ppanel around the compose stack.
 # install_service <enable-now 0|1>: writes /etc/systemd/system/ppanel.service from $DIR/systemd/ppanel.service.
@@ -219,9 +251,12 @@ chmod 600 "$ENV_FILE"
 [ -n "$TLS" ] && env_set PPANEL_TLS "$TLS" "$ENV_FILE"
 [ -n "$GATEWAY_HOST" ] && env_set PPANEL_GATEWAY_HOST "$GATEWAY_HOST" "$ENV_FILE"
 [ -n "$GATEWAY_BIND" ] && env_set PPANEL_GATEWAY_BIND "$GATEWAY_BIND" "$ENV_FILE"
+[ "$ALT_HOSTS" != __unset__ ] && env_set PPANEL_ALT_HOSTS "$ALT_HOSTS" "$ENV_FILE"
 DOMAIN="$(env_get PPANEL_DOMAIN "$ENV_FILE")"
 [ -n "$DOMAIN" ] || die "PPANEL_DOMAIN is empty in $ENV_FILE (use --domain)"
 env_default PPANEL_GATEWAY_HOST "$DOMAIN" "$ENV_FILE"
+alt_hosts_sync
+ALT="$(env_get PPANEL_ALT_HOSTS "$ENV_FILE")"
 env_set PPANEL_VERSION "$VERSION" "$ENV_FILE"
 
 generated=""
@@ -325,7 +360,7 @@ https_port="$(env_get PPANEL_HTTPS_PORT "$ENV_FILE")"
 https_port="${https_port:-443}"
 tls_mode="$(env_get PPANEL_TLS "$ENV_FILE")"
 curl_tls=()
-if [ "${tls_mode:-internal}" = internal ]; then
+if [ "${tls_mode:-internal}" = internal ] || [ -n "$ALT" ]; then
   # Caddy's internal root CA: agents need it for enrollment (install-agent.sh --ca-file)
   for _ in $(seq 1 30); do
     if compose exec -T proxy test -s /data/caddy/pki/authorities/local/root.crt 2>/dev/null; then break; fi
@@ -333,7 +368,7 @@ if [ "${tls_mode:-internal}" = internal ]; then
   done
   compose exec -T proxy cat /data/caddy/pki/authorities/local/root.crt >"$DIR/secrets/caddy-root.crt"
   chmod 0644 "$DIR/secrets/caddy-root.crt"
-  curl_tls=(--cacert "$DIR/secrets/caddy-root.crt")
+  [ "${tls_mode:-internal}" = internal ] && curl_tls=(--cacert "$DIR/secrets/caddy-root.crt")
 fi
 base="https://$DOMAIN:$https_port"
 [ "$https_port" = 443 ] && base="https://$DOMAIN"
@@ -352,6 +387,26 @@ fi
 ver_json="$(probe /api/v1/version)"
 printf '%s' "$ver_json" | grep -q "\"version\":\"$VERSION\"" || die "Center reports an unexpected version: $ver_json"
 log "healthy: $base (version $VERSION)"
+# every alt host answers too, with an internal-CA certificate for that name/IP (no SNI for IPs)
+alt_urls=""
+for h in $ALT; do
+  hb="$h"
+  case "$h" in *:*) hb="[$h]" ;; esac
+  u="https://$hb"
+  [ "$https_port" = 443 ] || u="$u:$https_port"
+  aok=0
+  for _ in $(seq 1 15); do
+    if curl -fsS --max-time 10 --cacert "$DIR/secrets/caddy-root.crt" \
+      --connect-to "$hb:$https_port:127.0.0.1:$https_port" "$u/api/v1/health" >/dev/null 2>&1; then
+      aok=1
+      break
+    fi
+    sleep 2
+  done
+  [ "$aok" -eq 1 ] || die "health check through the proxy failed for alt host: $u/api/v1/health"
+  log "healthy: $u (alt host, internal CA)"
+  alt_urls="${alt_urls:+$alt_urls }$u"
+done
 if [ "$SERVICE" -eq 1 ]; then
   (install_service 1) || log "WARNING: ppanel.service not installed/started; the stack is running (journalctl -u ppanel)"
 fi
@@ -372,7 +427,7 @@ status_json="$(probe /api/v1/setup/status || true)"
 cat >&2 <<EOF
 
 ================================================================================
- pPanel $VERSION is running at $base
+ pPanel $VERSION is running at $base${alt_urls:+ and $alt_urls}
    agent gateway (mTLS): $(env_get PPANEL_GATEWAY_HOST "$ENV_FILE"):4443 — allow it ONLY from managed hosts
    service:              systemctl status ppanel (starts at boot; --no-service skips it)
    config + secrets:     $ENV_FILE (0600 root)
@@ -390,7 +445,7 @@ if [ "${tls_mode:-internal}" = internal ]; then
 fi
 if printf '%s' "$status_json" | grep -q '"bootstrapped":false'; then
   if [ "$existing" -eq 0 ]; then
-    printf '\n First boot: open %s/login and use this one-time setup token (shown once):\n   %s\n' \
+    printf '\n First boot: open %s/login (or an alt host) and use this one-time setup token (shown once):\n   %s\n' \
       "$base" "$(env_get PPANEL_SETUP_TOKEN "$ENV_FILE")" >&2
   else
     printf '\n First boot not completed yet: the setup token is PPANEL_SETUP_TOKEN in %s\n' "$ENV_FILE" >&2

@@ -1,11 +1,11 @@
 ---
 title: Known limitations
-description: What 0.9.0-rc.5 does not do yet, what has only been verified in the lab, and behaviour to plan around.
+description: What 0.9.0-rc.6 does not do yet, what has only been verified in the lab, and behaviour to plan around.
 section: Reference
 order: 40
 ---
 
-pPanel 0.9.0-rc.5 is a release candidate. Everything listed here is known and tracked; nothing is hidden
+pPanel 0.9.0-rc.6 is a release candidate. Everything listed here is known and tracked; nothing is hidden
 behind a pass mark. Read this page before you use pPanel with production servers.
 
 ## Release status
@@ -76,7 +76,7 @@ need real machines, accounts or a design that the lab does not have:
 - Automated master-key rotation (manual re-encryption only).
 - The `fuzzy` filter operator and the `searchBy` / `searchType` query parameters ([API](/docs/api)).
 
-## Known issues in 0.9.0-rc.5
+## Known issues in 0.9.0-rc.6
 
 - Center recovery is covered by an automated test, not yet by a run on a separate host. On an installed host
   the restore helper needs `PPANEL_SKIP_MIGRATION_STATUS=1` (it expects a source checkout for its final
@@ -85,6 +85,8 @@ need real machines, accounts or a design that the lab does not have:
   refuses the policy there. Use **Private preferred** ([Network and Gateway](/docs/network-gateway)).
 - With `--tls internal`, agents need `--ca-file` with Caddy's root CA; the enrollment command in the UI does
   not add it ([Enroll servers](/docs/enroll-servers)).
+- Extra addresses from `--alt-host` always use Caddy's internal CA (browser warning), only the first IP works
+  for browsers, and the MCP server answers only at the domain ([Install the Center](/docs/install-center)).
 
 ## Related pages
 

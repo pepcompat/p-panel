@@ -60,7 +60,7 @@ export interface McpConfig {
   version: string;
 }
 
-export const MCP_VERSION = '0.9.0-rc.5';
+export const MCP_VERSION = '0.9.0-rc.6';
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): McpConfig {
   const parsed = EnvSchema.safeParse(env);

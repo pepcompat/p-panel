@@ -577,6 +577,49 @@ def main():
     step("systemctl restart ppanel: active and healthy", p.returncode == 0 and "active" in p.stdout and st_h)
     poll(lambda: (lambda r: r if r[0] == 200 and all(x["status"] == "online" for x in r[1]["data"]) else None)(
         api("GET", "/servers?limit=100", token=tok)), timeout=180)
+    # ------------------------------------------------------------ 8c. domain + IP at the same time (0.9.0-rc.6)
+    ip = dx(NODES[0], f"getent hosts {DOMAIN} | cut -d' ' -f1").stdout.strip()
+    bundle = f"/root/release/ppanel-center-{VERSION}"
+    p = dx(CENTER, f"./install.sh --alt-host {ip}", check=False, timeout=900, workdir=bundle)
+    out3 = p.stdout + p.stderr
+    envs = dx(CENTER, "grep -E '^PPANEL_(ALT_HOSTS|DEFAULT_SNI)=' /opt/ppanel/.env").stdout.split()
+    step("install.sh --alt-host <IP>: .env keeps the domain, adds the IP + default SNI, IP probed healthy",
+         p.returncode == 0 and envs == [f"PPANEL_ALT_HOSTS={ip}", f"PPANEL_DEFAULT_SNI={ip}"]
+         and f"healthy: https://{ip} (alt host" in out3 and "generated secrets" not in out3, ip=ip, env=envs)
+    # a browser sends no SNI to an IP: the certificate must still verify against Caddy's root for that IP
+    code_ip = dx(NODES[0], f"curl -sS -o /dev/null -w '%{{http_code}}' --cacert {CACERT} https://{ip}/api/v1/health",
+                 check=False).stdout.strip()
+    code_login = dx(NODES[0], f"curl -sS -o /dev/null -w '%{{http_code}}' --cacert {CACERT} https://{ip}/login",
+                    check=False).stdout.strip()
+    code_dom = str(api("GET", "/health")[0])
+    step("https://<IP> and https://<domain> both served with verified certificates (IP without SNI)",
+         code_ip == "200" and code_login == "200" and code_dom == "200",
+         ip_health=code_ip, ip_login=code_login, domain_health=code_dom)
+    st, h, _ = raw("OPTIONS", f"{URL}/auth/me", headers={"Origin": f"https://{ip}",
+                                                        "Access-Control-Request-Method": "GET"})
+    st2, h2, _ = raw("OPTIONS", f"{URL}/auth/me", headers={"Origin": "https://evil.example",
+                                                         "Access-Control-Request-Method": "GET"})
+    st_l, login = api("POST", "/auth/login", body={"email": "nobody@example.com", "password": "x" * 12},
+                      headers={"Origin": f"https://{ip}"})
+    step("API accepts the IP origin (CORS) and still refuses unknown origins",
+         h.get("access-control-allow-origin") == f"https://{ip}"
+         and h2.get("access-control-allow-origin") in (None, "") and st_l == 401,
+         allowed=h.get("access-control-allow-origin"), other=h2.get("access-control-allow-origin"), login=st_l)
+    san = dx(NODES[0], f"echo | openssl s_client -connect {ip}:4443 -servername {DOMAIN} 2>/dev/null "
+                       "| openssl x509 -noout -ext subjectAltName", check=False).stdout
+    back = poll(lambda: (lambda r: r if r[0] == 200 and r[1]["data"]
+                         and all(x["status"] in CONNECTED for x in r[1]["data"]) else None)(
+        api("GET", "/servers?limit=100", token=tok)), timeout=240) is not None
+    step("agent gateway certificate also names the IP; agents reconnect after the change",
+         f"IP Address:{ip}" in san and back, san=" ".join(san.split())[:200])
+    p = dx(CENTER, "./install.sh --alt-host none", check=False, timeout=900, workdir=bundle)
+    envs = dx(CENTER, "grep -E '^PPANEL_(ALT_HOSTS|DEFAULT_SNI)=' /opt/ppanel/.env").stdout.split()
+    gone = dx(NODES[0], f"curl -sS -o /dev/null --cacert {CACERT} https://{ip}/api/v1/health", check=False).returncode
+    step("install.sh --alt-host none: IP removed again, domain healthy, IP no longer has a certificate",
+         p.returncode == 0 and envs == ["PPANEL_ALT_HOSTS=", "PPANEL_DEFAULT_SNI="] and gone != 0
+         and api("GET", "/health")[0] == 200, env=envs, curl_exit=gone)
+    poll(lambda: (lambda r: r if r[0] == 200 and all(x["status"] == "online" for x in r[1]["data"]) else None)(
+        api("GET", "/servers?limit=100", token=tok)), timeout=240)
 
     st_v, ver2 = api("GET", "/version")
     p = dx(NODES[0], "bash /root/agent/install-agent.sh --from-dir /root/agent --pubkey /root/agent/ppanel-release.pub 2>&1",

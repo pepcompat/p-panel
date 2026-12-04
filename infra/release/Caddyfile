@@ -7,15 +7,19 @@
 # - everything else → web:3100.
 # - /internal/* (Prometheus scrape) is NEVER proxied.
 # - The agent gateway :4443 is NOT here: it is published directly by the api service (mTLS end to end).
+# - 0.9.0-rc.6: the same site is also served at PPANEL_ALT_HOSTS (e.g. the server's IP), always with Caddy's
+#   internal CA (ACME cannot vouch for a bare IP). Browsers send no SNI to an IP and Docker's NAT hides the
+#   address they dialled, so default_sni (PPANEL_DEFAULT_SNI, set by install.sh/upgrade.sh to the first IP in
+#   PPANEL_ALT_HOSTS) picks the certificate for those connections. Unset, compose passes harmless defaults.
 {
 	admin off
+	default_sni {$PPANEL_DEFAULT_SNI}
 	servers {
 		trusted_proxies static private_ranges
 	}
 }
 
-{$PPANEL_DOMAIN} {
-	tls {$PPANEL_TLS:internal}
+(ppanel_site) {
 	encode zstd gzip
 
 	@internal path /internal /internal/*
@@ -52,4 +56,15 @@
 		output stdout
 		format json
 	}
+}
+
+{$PPANEL_DOMAIN} {
+	tls {$PPANEL_TLS:internal}
+	import ppanel_site
+}
+
+# extra hosts (space separated)
+{$PPANEL_ALT_HOSTS} {
+	tls internal
+	import ppanel_site
 }

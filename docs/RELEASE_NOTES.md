@@ -1,5 +1,13 @@
 # pPanel release notes
 
+## 0.9.0-rc.6 — domain and IP at the same time (2026-12-04)
+
+- **New: `install.sh --alt-host`.** The Center also answers at extra addresses, typically the server's IP
+  (`--alt-host auto`), next to `--domain`. Extra addresses use Caddy's internal CA; each is an allowed origin for
+  the API and the SSH terminal and a SAN of the agent gateway certificate. `--alt-host none` removes them.
+  Stored as `PPANEL_ALT_HOSTS` in `/opt/ppanel/.env`; `upgrade.sh` keeps them.
+- No migration; the agent is unchanged.
+
 ## 0.9.0-rc.5 — `ppanel.service` (2026-12-04)
 
 - **New: the Center as a systemd service.** `install.sh` installs and enables `ppanel.service`, a unit around the

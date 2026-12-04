@@ -1,4 +1,4 @@
-# Known limitations — pPanel 0.9.0-rc.5
+# Known limitations — pPanel 0.9.0-rc.6
 
 This list is part of the P14 gate (`docs/CERTIFICATION.md`). Nothing here is hidden behind a PASS. "BLOCKED" means
 the work needs something outside the lab (credentials, public DNS, real machines) and was not attempted.
@@ -40,6 +40,9 @@ These need an explicit sign-off before a production release (`CERTIFICATION.md` 
 - Agents enrolling into a Center installed with `--tls internal` must be given Caddy's root CA
   (`install-agent.sh --ca-file`, copy `/opt/ppanel/secrets/caddy-root.crt`); the enrollment command shown in the
   UI does not include it.
+- Extra addresses from `install.sh --alt-host` (0.9.0-rc.6) always use Caddy's internal CA; only the first IP
+  in `PPANEL_ALT_HOSTS` gets its certificate for SNI-less (IP) connections; the MCP server answers only at
+  `PPANEL_DOMAIN`.
 - Center restore on an installed host is a manual, untested procedure (`RECOVERY_RUNBOOK.md` §5): it needs
   `PPANEL_SKIP_MIGRATION_STATUS=1` for `center-restore.sh`, takes the database URL with its password on the
   command line, and `backup-center.sh` has no restore subcommand.

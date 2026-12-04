@@ -43,6 +43,9 @@ const envSchema = z.object({
   JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
   PPANEL_SETUP_TOKEN: z.string().optional(),
   WEB_ORIGIN: z.string().default('http://localhost:3100'),
+  // 0.9.0-rc.6: extra names/IPs the Center is also reached at (proxy serves them too). Each adds the origin
+  // https://<host> (CORS, SSH terminal WebSocket) and a gateway certificate SAN. Comma or space separated.
+  PPANEL_ALT_HOSTS: z.string().default(''),
   BODY_LIMIT: z.string().default('256kb'),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error', 'fatal']).default('info'),
   COOKIE_SECURE: bool,
@@ -339,12 +342,11 @@ export function loadConfig(overrides: Record<string, string | undefined> = {}): 
     webhookHttpAllowlist: list(c.PPANEL_WEBHOOK_HTTP_ALLOWLIST),
     webhookAllowlist: list(c.PPANEL_WEBHOOK_ALLOWLIST),
     masterKey: Buffer.from(c.PPANEL_MASTER_KEY, 'base64'),
-    gatewayHostnames: c.PPANEL_GATEWAY_HOSTNAMES.split(',')
-      .map((h) => h.trim())
-      .filter(Boolean),
-    webOrigins: c.WEB_ORIGIN.split(',')
-      .map((h) => h.trim())
-      .filter(Boolean),
+    gatewayHostnames: uniq([
+      ...c.PPANEL_GATEWAY_HOSTNAMES.split(','),
+      ...altHosts(c.PPANEL_ALT_HOSTS),
+    ]),
+    webOrigins: uniq([...c.WEB_ORIGIN.split(','), ...altHosts(c.PPANEL_ALT_HOSTS).map(altOrigin)]),
     isProduction: c.NODE_ENV === 'production',
     build,
     minAgentVersion:
@@ -442,3 +444,20 @@ function doApiBases(raw: string, production: boolean): string[] {
 }
 
 export const APP_CONFIG = Symbol('APP_CONFIG');
+
+/** PPANEL_ALT_HOSTS → host list (comma and/or whitespace separated). */
+export function altHosts(raw: string): string[] {
+  return raw
+    .split(/[\s,]+/)
+    .map((h) => h.trim())
+    .filter(Boolean);
+}
+
+/** https origin of an alternate host (IPv6 literals are bracketed). */
+function altOrigin(host: string): string {
+  return isIP(host) === 6 ? `https://[${host}]` : `https://${host}`;
+}
+
+function uniq(items: string[]): string[] {
+  return [...new Set(items.map((h) => h.trim()).filter(Boolean))];
+}

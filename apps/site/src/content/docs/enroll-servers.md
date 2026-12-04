@@ -31,10 +31,10 @@ The page shows the **Install command**, with the token embedded. It is shown onl
 
 ## 2. Run the install command on the server
 
-Paste the command into a root shell on the server. For 0.9.0-rc.5 it looks like this:
+Paste the command into a root shell on the server. For 0.9.0-rc.6 it looks like this:
 
 ```bash
-curl -fsSLO https://github.com/pepcompat/p-panel/releases/download/v0.9.0-rc.5/install-agent.sh && sudo bash install-agent.sh --center-url https://panel.example.com --token <one-time token> --version 0.9.0-rc.5
+curl -fsSLO https://github.com/pepcompat/p-panel/releases/download/v0.9.0-rc.6/install-agent.sh && sudo bash install-agent.sh --center-url https://panel.example.com --token <one-time token> --version 0.9.0-rc.6
 ```
 
 If the Center was installed with `--tls internal`, the agent must trust Caddy's root CA. Copy
@@ -42,7 +42,7 @@ If the Center was installed with `--tls internal`, the agent must trust Caddy's 
 
 ```bash
 sudo bash install-agent.sh --center-url https://panel.example.com --token <one-time token> \
-  --version 0.9.0-rc.5 --ca-file caddy-root.crt
+  --version 0.9.0-rc.6 --ca-file caddy-root.crt
 ```
 
 `install-agent.sh`:

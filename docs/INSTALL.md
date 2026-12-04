@@ -99,7 +99,7 @@ secret; changing the master key is a manual re-encryption task (out of scope for
 ### Quick install (one line, 0.9.0-rc.3+)
 
 ```bash
-curl -fsSLO https://github.com/pepcompat/p-panel/releases/download/v0.9.0-rc.5/get-ppanel.sh && sudo bash get-ppanel.sh --domain panel.example.com --tls ops@example.com --install-docker
+curl -fsSLO https://github.com/pepcompat/p-panel/releases/download/v0.9.0-rc.6/get-ppanel.sh && sudo bash get-ppanel.sh --domain panel.example.com --tls ops@example.com --install-docker
 ```
 
 `get-ppanel.sh` installs the release it was published with. It is downloaded first and then run, never piped into a
@@ -128,7 +128,7 @@ Without a public domain, use `--tls internal`. The manual steps below do the sam
 ### Manual install
 
 ```bash
-VERSION=0.9.0-rc.5
+VERSION=0.9.0-rc.6
 BASE=https://github.com/pepcompat/p-panel/releases/download/v$VERSION
 curl -fsSLO $BASE/ppanel-center-$VERSION.tar.gz -O $BASE/SHA256SUMS -O $BASE/SHA256SUMS.sig -O $BASE/ppanel-release.pub
 sha256sum -c --ignore-missing SHA256SUMS                       # mandatory
@@ -203,6 +203,13 @@ fill them before rolling out firewall policies), `PPANEL_CATALOG_DIR=/catalog` +
 read-only into the API; empty = no catalog; the signing private key never goes on the Center). Then
 `docker compose up -d --wait`.
 
+**Domain and IP at the same time (0.9.0-rc.6+).** `--alt-host H` (repeatable or comma list; `auto` = IP of the
+default route; `none` clears) also serves the UI and API at H. Stored as `PPANEL_ALT_HOSTS`; the installer derives
+`PPANEL_DEFAULT_SNI` (first IP) because browsers send no SNI to an IP and Docker's NAT hides the dialled address.
+Extra hosts always use Caddy's internal CA. Each one becomes an allowed web origin (CORS, SSH terminal) and a SAN
+of the agent gateway certificate; the MCP server answers only at `PPANEL_DOMAIN`. Existing installs: re-run the
+bundle's `install.sh --alt-host auto` (no other change).
+
 ## 6. Certificates and the enrollment flow
 
 - **Web/API TLS (443)**: Caddy, ACME (`--tls <email>`) or internal CA (`--tls internal`). HSTS is sent.
@@ -224,8 +231,8 @@ On each managed host, with a fresh enrollment token:
 
 ```bash
 # the command shown by Servers → Enroll (installCommand):
-curl -fsSLO https://github.com/pepcompat/p-panel/releases/download/v0.9.0-rc.5/install-agent.sh \
-  && sudo bash install-agent.sh --center-url https://panel.example.com --token ppe_… --version 0.9.0-rc.5
+curl -fsSLO https://github.com/pepcompat/p-panel/releases/download/v0.9.0-rc.6/install-agent.sh \
+  && sudo bash install-agent.sh --center-url https://panel.example.com --token ppe_… --version 0.9.0-rc.6
 # signed releases: add --pubkey ppanel-release.pub (published with the release) to make the signature mandatory
 # Center installed with --tls internal: add --ca-file caddy-root.crt (copy of /opt/ppanel/secrets/caddy-root.crt)
 ```

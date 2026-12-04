@@ -8,13 +8,13 @@ order: 20
 This page installs one pPanel Center on a Linux host with Docker Compose. Do it once per Center. Check
 [Requirements](/docs/requirements) and [Network and ports](/docs/network-and-ports) first.
 
-> **Note** 0.9.0-rc.5 is a release candidate. The installer is tested end to end on Ubuntu 24.04 systemd
+> **Note** 0.9.0-rc.6 is a release candidate. The installer is tested end to end on Ubuntu 24.04 systemd
 > containers, not yet on real VMs. Try it on a disposable host before you rely on it.
 
 ## One-line install
 
 ```bash
-curl -fsSLO https://github.com/pepcompat/p-panel/releases/download/v0.9.0-rc.5/get-ppanel.sh && sudo bash get-ppanel.sh --domain panel.example.com --tls ops@example.com --install-docker
+curl -fsSLO https://github.com/pepcompat/p-panel/releases/download/v0.9.0-rc.6/get-ppanel.sh && sudo bash get-ppanel.sh --domain panel.example.com --tls ops@example.com --install-docker
 ```
 
 - `--domain`: the DNS name of the UI and API.
@@ -31,10 +31,10 @@ it: `less get-ppanel.sh`.
    `curl` are present.
 2. Checks for Docker Engine 24+ and Compose v2 2.20+. With `--install-docker` it installs `docker.io` and
    `docker-compose-v2` from the Ubuntu archive when they are missing; without it, it stops.
-3. Downloads `ppanel-center-0.9.0-rc.5.tar.gz`, `SHA256SUMS` and, if present, `SHA256SUMS.sig` over HTTPS.
+3. Downloads `ppanel-center-0.9.0-rc.6.tar.gz`, `SHA256SUMS` and, if present, `SHA256SUMS.sig` over HTTPS.
 4. Verifies the checksum (always) and the ed25519 signature (when the release is signed or you pass
    `--pubkey`).
-5. Unpacks the bundle to `/opt/ppanel-installer/ppanel-center-0.9.0-rc.5`. This copy is kept; you use it
+5. Unpacks the bundle to `/opt/ppanel-installer/ppanel-center-0.9.0-rc.6`. This copy is kept; you use it
    later for upgrades.
 6. Runs the bundle's `install.sh` with every option it does not handle itself (`--domain`, `--tls`,
    `--gateway-host`, `--gateway-bind`, `--with-mcp`, and so on).
@@ -61,10 +61,10 @@ template, and converges the stack. It never changes the installed version; use
 ### What you should see
 
 ```text
-[install] healthy: https://panel.example.com (version 0.9.0-rc.5)
+[install] healthy: https://panel.example.com (version 0.9.0-rc.6)
 
 ================================================================================
- pPanel 0.9.0-rc.5 is running at https://panel.example.com
+ pPanel 0.9.0-rc.6 is running at https://panel.example.com
    agent gateway (mTLS): panel.example.com:4443 — allow it ONLY from managed hosts
    service:              systemctl status ppanel (starts at boot; --no-service skips it)
    config + secrets:     /opt/ppanel/.env (0600 root)
@@ -110,7 +110,7 @@ Every release ships a `SHA256SUMS` file. Both installers refuse to continue on a
 Releases can also ship `SHA256SUMS.sig`, an ed25519 signature, and `ppanel-release.pub`. When a release is
 signed, its installers carry the public key and verify the signature automatically.
 
-> **Warning** Releases up to 0.9.0-rc.5 are **unsigned**. The installer prints
+> **Warning** Releases up to 0.9.0-rc.6 are **unsigned**. The installer prints
 > `WARNING: unsigned release — checksum verified, signature NOT verified`. The checksum proves the files
 > match `SHA256SUMS`, not who published them. Compare `SHA256SUMS` with the copy on the
 > [GitHub release page](https://github.com/pepcompat/p-panel/releases) over a trusted connection.
@@ -123,7 +123,7 @@ key with the one published in the repository or release notes.
 The one-liner automates these steps. Use them if you prefer to inspect each file or need a custom layout.
 
 ```bash
-VERSION=0.9.0-rc.5
+VERSION=0.9.0-rc.6
 BASE=https://github.com/pepcompat/p-panel/releases/download/v$VERSION
 curl -fsSLO $BASE/ppanel-center-$VERSION.tar.gz -O $BASE/SHA256SUMS
 sha256sum -c --ignore-missing SHA256SUMS
@@ -156,6 +156,30 @@ cd /opt/ppanel && sudo docker compose logs -f api   # application logs
 
 `upgrade.sh` installs or refreshes the unit, so an install from an earlier release gets it on upgrade. Pass
 `--no-service` to skip it; the containers' restart policy then still starts the stack at boot.
+
+## Reach it by IP as well as by name
+
+Since 0.9.0-rc.6 the Center can answer at its domain and at extra addresses at the same time, for example the
+server's IP while DNS is not set up yet. Run `install.sh` again from the unpacked bundle:
+
+```bash
+cd /opt/ppanel-installer/ppanel-center-0.9.0-rc.6
+sudo ./install.sh --alt-host auto            # auto = the IP of this server's default route
+sudo ./install.sh --alt-host 203.0.113.10    # or name it; repeat --alt-host for more
+sudo ./install.sh --alt-host none            # serve the domain only again
+```
+
+The installer checks each address and prints it next to the domain:
+`pPanel 0.9.0-rc.6 is running at https://panel.example.com and https://203.0.113.10`.
+
+- Extra addresses always use Caddy's internal CA, because public CAs do not issue certificates for a bare IP
+  here. Your browser shows a warning the first time; import `/opt/ppanel/secrets/caddy-root.crt` to avoid it.
+- Only the first IP in the list works for browsers, which send no server name to an IP. Extra DNS names have
+  no such limit.
+- The MCP server for AI clients answers only at the domain.
+- Agents connect to the agent gateway at `--gateway-host`, which defaults to the domain. If the domain does
+  not resolve yet, also pass `--gateway-host 203.0.113.10`; the gateway certificate already includes every
+  extra address.
 
 ## Escrow the master key
 
